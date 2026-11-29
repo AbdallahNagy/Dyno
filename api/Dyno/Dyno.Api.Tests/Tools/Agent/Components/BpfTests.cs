@@ -402,6 +402,41 @@ public sealed class BpfTests
     }
 
     [Fact]
+    public async Task Order_puts_the_flow_first_among_the_tables_flows_and_then_plans_nothing()
+    {
+        Entity Other(string name, int order) => world.Add(new Entity("workflow", Guid.NewGuid())
+        {
+            ["name"] = name,
+            ["type"] = new OptionSetValue(1),
+            ["category"] = new OptionSetValue(4),
+            ["businessprocesstype"] = new OptionSetValue(0),
+            ["primaryentity"] = "new_permit",
+            ["processorder"] = order,
+        });
+        var first = Other("Older flow", 1);
+        var second = Other("Another flow", 2);
+        world.Add(new Entity("workflow", Guid.NewGuid()) { ["name"] = "Elsewhere", ["type"] = new OptionSetValue(1), ["category"] = new OptionSetValue(4), ["primaryentity"] = "contact", ["processorder"] = 1 });
+        var ordered = new BpfApplySpec { Solution = "Core", Name = "Permit review", Table = "new_permit", Stages = Spec().Stages, Order = 1 };
+
+        var plan = await PlanAsync(ordered);
+        var step = plan.Steps.Single(s => s.Op == "orderBpf");
+        Assert.Contains("in order: Permit review, Older flow, Another flow", step.Detail);
+        var result = await world.ApplyAsync(Family, ordered);
+
+        Assert.True(result.Outcome == ApplyOutcome.Applied, JsonSerializer.Serialize(result));
+        Assert.Equal(1, FlowNamed(ordered.Name).GetAttributeValue<int>("processorder"));
+        Assert.Equal(2, world.Row("workflow", first.Id).GetAttributeValue<int>("processorder"));
+        Assert.Equal(3, world.Row("workflow", second.Id).GetAttributeValue<int>("processorder"));
+        Assert.Equal(1, world.Table("workflow").Single(f => (string)f["name"] == "Elsewhere").GetAttributeValue<int>("processorder"));
+        Assert.Empty((await PlanAsync(ordered)).Steps);
+
+        var last = await PlanAsync(new BpfApplySpec { Solution = "Core", Name = "Permit review", Table = "new_permit", Order = 9 });
+        Assert.Contains("in order: Older flow, Another flow, Permit review", Assert.Single(last.Steps).Detail);
+    }
+
+    private Entity FlowNamed(string name) => world.Table("workflow").Single(f => (string)f["name"] == name);
+
+    [Fact]
     public void Process_apply_points_a_business_process_flow_to_bpf_apply()
     {
         var row = new Entity("workflow") { ["name"] = "Permit review", ["category"] = new OptionSetValue(4), ["primaryentity"] = "new_permit" };
