@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **MCP: `bpf_apply` writes business process flows with branches.** A stage can send a record to another stage depending on a choice column the stage asks for; other records go on to the stage given as `next`, or the flow ends. Flows built this way in the designer now read back and can be changed. Loops, unreachable stages and paths that branch more than five times are refused before saving.
+
 ## [2.0.1] - 2026-11-29
 
 ### Added

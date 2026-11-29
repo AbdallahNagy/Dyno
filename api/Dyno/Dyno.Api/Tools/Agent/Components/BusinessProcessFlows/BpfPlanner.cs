@@ -220,10 +220,90 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
                     displayName));
             }
 
-            result.Add(new BpfStageModel(stageId, stageName, current is null ? "-1" : current.Category, steps));
+            result.Add(new BpfStageModel(stageId, stageName, current is null ? "-1" : current.Category, steps, null, []));
         }
 
-        return result;
+        return Route(given, result, table);
+    }
+
+    /// <summary>The most branching stages on one path, as the designer allows (Microsoft Learn: five levels deep).</summary>
+    internal const int MaxBranchDepth = 5;
+
+    /// <summary>
+    /// Where each stage goes next: its branches, then <see cref="BpfStage.Next"/>, the stage after it in the list, or
+    /// the end. Checks what the designer checks: a branch tests a choice column that is a step of its own stage, the
+    /// stages it names exist, every stage can be reached from the first, no path comes back to a stage, and no path
+    /// branches more than five times.
+    /// </summary>
+    private static List<BpfStageModel> Route(IReadOnlyList<BpfStage> given, List<BpfStageModel> stages, EntityMetadata table)
+    {
+        var byName = stages.ToDictionary(s => s.Name, s => s.Id, StringComparer.OrdinalIgnoreCase);
+        Guid Find(string stage, string? name, string what) =>
+            byName.TryGetValue(name?.Trim() ?? "", out var id) ? id : throw Invalid($"Stage {stage}: {what} names no stage {name}. Stages: {string.Join(", ", stages.Select(s => s.Name))}.");
+
+        var routed = new List<BpfStageModel>();
+        for (var i = 0; i < stages.Count; i++)
+        {
+            var stage = stages[i];
+            var spec = given[i];
+            if (spec.End == true && spec.Next is not null) throw Invalid($"Stage {stage.Name}: give next or end, not both.");
+            Guid? next = spec.End == true ? null : spec.Next is not null ? Find(stage.Name, spec.Next, "next") : i + 1 < stages.Count ? stages[i + 1].Id : null;
+
+            var branches = new List<BpfBranchModel>();
+            var values = new HashSet<int>();
+            foreach (var branch in spec.Branches ?? [])
+            {
+                var column = branch.Column?.Trim().ToLowerInvariant() ?? "";
+                if (stage.Steps.All(s => s.Column != column))
+                    throw Invalid($"Stage {stage.Name}: a branch tests {column}, which is not a step of this stage. A branch can only test a step of the stage it follows.");
+                if (branches.Count > 0 && branches[0].Column != column)
+                    throw Invalid($"Stage {stage.Name}: all branches of a stage test one column; this one tests {column}, the first tests {branches[0].Column}.");
+                var attribute = table.Attributes!.First(a => string.Equals(a.LogicalName, column, StringComparison.OrdinalIgnoreCase));
+                if (attribute is not PicklistAttributeMetadata choice)
+                    throw Invalid($"Stage {stage.Name}: {column} is a {attribute.AttributeType} column; branches test choice columns only for now.");
+                var options = choice.OptionSet?.Options.Where(o => o.Value is not null).Select(o => o.Value!.Value).ToList() ?? [];
+                if (options.Count > 0 && !options.Contains(branch.Value))
+                    throw Invalid($"Stage {stage.Name}: {branch.Value} is not an option of {column}. Options: {string.Join(", ", options)}.");
+                if (!values.Add(branch.Value)) throw Invalid($"Stage {stage.Name}: two branches test {column} = {branch.Value}.");
+                var target = Find(stage.Name, branch.Stage, "a branch");
+                if (target == stage.Id) throw Invalid($"Stage {stage.Name}: a branch cannot go back to its own stage.");
+                branches.Add(new BpfBranchModel(column, branch.Value, target));
+            }
+
+            if (next == stage.Id) throw Invalid($"Stage {stage.Name}: next cannot be the stage itself.");
+            routed.Add(stage with { Next = next, Branches = branches });
+        }
+
+        CheckPaths(routed);
+        return routed;
+    }
+
+    /// <summary>Every stage is reachable from the first, no path loops, and no path branches more than <see cref="MaxBranchDepth"/> times.</summary>
+    private static void CheckPaths(IReadOnlyList<BpfStageModel> stages)
+    {
+        var byId = stages.ToDictionary(s => s.Id);
+        var reached = new HashSet<Guid>();
+        void Walk(BpfStageModel stage, List<Guid> path, int depth)
+        {
+            if (path.Contains(stage.Id))
+            {
+                var loop = path.SkipWhile(id => id != stage.Id).Append(stage.Id).Select(id => byId[id].Name);
+                throw Invalid($"The stages loop: {string.Join(" → ", loop)}. A record moves forward only; users can still go back to an earlier stage by hand.");
+            }
+
+            if (stage.Branches.Count > 0 && ++depth > MaxBranchDepth)
+                throw Invalid($"The path to {stage.Name} branches more than {MaxBranchDepth} times, more than a business process flow allows.");
+            reached.Add(stage.Id);
+            path.Add(stage.Id);
+            foreach (var next in stage.Branches.Select(b => b.Stage).Append(stage.Next ?? Guid.Empty).Where(id => id != Guid.Empty).Distinct())
+                Walk(byId[next], path, depth);
+            path.RemoveAt(path.Count - 1);
+        }
+
+        Walk(stages[0], [], 0);
+        var unreached = stages.Where(s => !reached.Contains(s.Id)).Select(s => s.Name).ToList();
+        if (unreached.Count > 0)
+            throw Invalid($"No path reaches stage(s) {string.Join(", ", unreached)}. Point a branch or next at them, or set end on the stage before them.");
     }
 
     /// <summary>The form control class the designer uses for a column of each type.</summary>
@@ -254,7 +334,7 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
 
     /// <summary>What a user sees of a stage; control ids and classes the designer varies do not count.</summary>
     private static object Shape(BpfStageModel stage) =>
-        new { stage.Id, stage.Name, Steps = stage.Steps.Select(s => new { s.Id, s.Column, s.Label, s.Required }) };
+        new { stage.Id, stage.Name, Steps = stage.Steps.Select(s => new { s.Id, s.Column, s.Label, s.Required }), stage.Next, stage.Branches };
 
     private static IEnumerable<string> StageChanges(IReadOnlyList<BpfStageModel> current, IReadOnlyList<BpfStageModel> wanted)
     {
@@ -264,15 +344,25 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
             && JsonSerializer.Serialize(Shape(c)) != JsonSerializer.Serialize(Shape(w))).Select(w => w.Name).ToList();
         if (added.Count > 0) yield return $"adds stage(s) {string.Join(", ", added)}";
         if (removed.Count > 0) yield return $"removes stage(s) {string.Join(", ", removed)}; records at a removed stage lose their place in the flow";
-        if (changed.Count > 0) yield return $"changes the steps of {string.Join(", ", changed)}";
+        if (changed.Count > 0) yield return $"changes the steps or branches of {string.Join(", ", changed)}";
         var kept = wanted.Where(w => current.Any(c => c.Id == w.Id)).Select(w => w.Id).ToList();
         if (added.Count == 0 && removed.Count == 0 && !kept.SequenceEqual(current.Select(c => c.Id))) yield return "reorders the stages";
         yield return Summary(wanted);
     }
 
-    private static string Summary(IReadOnlyList<BpfStageModel> stages) =>
-        $"{stages.Count} stage(s): " + string.Join(" → ", stages.Select(s =>
-            $"{s.Name} ({(s.Steps.Count == 0 ? "no steps" : string.Join(", ", s.Steps.Select(t => t.Required ? $"{t.Column}*" : t.Column)))})"));
+    private static string Summary(IReadOnlyList<BpfStageModel> stages)
+    {
+        var names = stages.ToDictionary(s => s.Id, s => s.Name);
+        var linear = stages.Select((s, i) => s.Branches.Count == 0 && s.Next == (i + 1 < stages.Count ? stages[i + 1].Id : null)).All(x => x);
+        return $"{stages.Count} stage(s): " + string.Join(linear ? " → " : "; ", stages.Select((s, i) =>
+        {
+            var text = $"{s.Name} ({(s.Steps.Count == 0 ? "no steps" : string.Join(", ", s.Steps.Select(t => t.Required ? $"{t.Column}*" : t.Column)))})";
+            if (linear) return text;
+            var routes = s.Branches.Select(b => $"{b.Column} = {b.Value} → {names[b.Stage]}").ToList();
+            routes.Add((routes.Count > 0 ? "else " : "") + (s.Next is { } next ? $"→ {names[next]}" : "→ end"));
+            return $"{text} [{string.Join(", ", routes)}]";
+        }));
+    }
 
     // ── Saving ───────────────────────────────────────────────────────────────
 
@@ -317,15 +407,37 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
         };
         if (row.GetAttributeValue<string>("description") is { Length: > 0 } description) result["description"] = description;
         var reading = BpfXaml.Read(row.GetAttributeValue<string>("xaml") ?? "");
-        result["stages"] = reading.Stages.Select(stage => new Dictionary<string, object?>
+        var names = reading.Stages.ToDictionary(s => s.Id, s => s.Name);
+        result["stages"] = reading.Stages.Select((stage, i) =>
         {
-            ["name"] = stage.Name,
-            ["steps"] = stage.Steps.Select(step => new Dictionary<string, object?>
+            var described = new Dictionary<string, object?>
             {
-                ["column"] = step.Column,
-                ["label"] = step.Label,
-                ["required"] = step.Required,
-            }).ToList(),
+                ["name"] = stage.Name,
+                ["steps"] = stage.Steps.Select(step => new Dictionary<string, object?>
+                {
+                    ["column"] = step.Column,
+                    ["label"] = step.Label,
+                    ["required"] = step.Required,
+                }).ToList(),
+            };
+            if (stage.Branches.Count > 0)
+            {
+                described["branches"] = stage.Branches.Select(b => new Dictionary<string, object?>
+                {
+                    ["column"] = b.Column,
+                    ["value"] = b.Value,
+                    ["stage"] = names.GetValueOrDefault(b.Stage),
+                }).ToList();
+            }
+
+            Guid? following = i + 1 < reading.Stages.Count ? reading.Stages[i + 1].Id : null;
+            if (stage.Next != following)
+            {
+                if (stage.Next is { } next) described["next"] = names.GetValueOrDefault(next);
+                else described["end"] = true;
+            }
+
+            return described;
         }).ToList();
         result["state"] = row.GetAttributeValue<OptionSetValue>("statecode")?.Value == 1 ? "active" : "draft";
         if (row.GetAttributeValue<string>("uniquename") is { Length: > 0 } backing) result["progressTable"] = backing;

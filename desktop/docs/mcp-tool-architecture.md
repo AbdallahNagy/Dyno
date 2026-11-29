@@ -554,7 +554,9 @@ Decisions made while building:
 - **Stable ids.** A stage keeps its id when its name stays the same, and a step keeps its id when its column stays in the same stage, so records at a stage keep their place. New ids come from the flow, stage and column, so the plan hash is stable.
 - **The reader matches by local name**, so flows saved with `Version=7.0.0.0` namespaces read the same as new ones.
 
-Next: branches (step 2), then stage workflows, process order and stages on other tables (step 3). Flows with those read back with problems and are not rewritten.
+Step 2 (branches) built on 2026-11-29. A stage's branches test one choice column that is a step of the stage, one value each, in order; `next` (default: the following stage in the list) or `end` says where other records go. The XAML is a `ConditionSequence` after the stage's steps, with one `ConditionBranch` per branch whose `Then` is a `SetNextStage`; the client data has a `ConditionStep` and the form script (`CustomJavascriptStep`) the designer saves, which calls `reflow` on the form. Both designer fixtures with branches write back with the same client data, script included. The planner refuses loops, unreachable stages and more than five branching stages on a path; the designer's rule that peer branches all join one stage or all end is not checked. Not verified live yet.
+
+Next: other conditions (and/or, other operators and column types), then stage workflows, process order and stages on other tables (step 3). Flows with those read back with problems and are not rewritten.
 
 ## Open questions
 

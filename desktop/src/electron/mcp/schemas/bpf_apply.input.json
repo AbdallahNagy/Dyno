@@ -1,5 +1,5 @@
 {
-  "description": "A business process flow on one table: its stages in order, each with the columns users fill in. Written with SDK messages, so it works online and on-premises. The stages replace the flow\u0027s stages. See the guide dyno://guides/business-process-flows.",
+  "description": "A business process flow on one table: its stages in order, each with the columns users fill in, and branches that pick the next stage from a choice column. Written with SDK messages, so it works online and on-premises. The stages replace the flow\u0027s stages. See the guide dyno://guides/business-process-flows.",
   "type": "object",
   "properties": {
     "solution": {
@@ -51,6 +51,41 @@
               ],
               "additionalProperties": false
             }
+          },
+          "branches": {
+            "description": "Branches, checked in order: the first whose value the choice column has sends the record to its stage. All branches of a stage test one choice column that is a step of this stage.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "column": {
+                  "description": "Logical name of a choice column that is a step of this stage.",
+                  "type": "string"
+                },
+                "value": {
+                  "description": "The option value that sends the record down this branch.",
+                  "type": "integer"
+                },
+                "stage": {
+                  "description": "Name of the stage the record goes to.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "column",
+                "value",
+                "stage"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next": {
+            "description": "The stage that comes next when no branch matches. Default: the stage after this one in the list.",
+            "type": "string"
+          },
+          "end": {
+            "description": "true ends the flow after this stage when no branch matches, for the last stage of a branch that does not join the others.",
+            "type": "boolean"
           }
         },
         "required": [

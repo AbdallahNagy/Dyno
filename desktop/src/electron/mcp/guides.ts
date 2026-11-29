@@ -182,13 +182,35 @@ online and on-premises.
   "state": "active"
 }
 
-- Stages run in the order given. Stage names are unique in the flow.
+- Stages run in the order given, unless a stage says otherwise (see Branches). Stage names are unique in the flow.
 - A step's label defaults to the column's display name; required defaults to false.
 - Steps can show text, number, money, date, yes/no, choice, choices, status reason and lookup (customer and owner
   too) columns. A column can appear in more than one stage.
 - The stages replace the flow's stages. A stage that keeps its name keeps its id, so records at it stay there; a
   renamed stage is a new stage. A step that keeps its column keeps its label and required setting unless given.
 - Removing a stage is destructive: records at it lose their place in the flow.
+
+## Branches
+
+A stage can send a record down another path depending on a choice column that is a step of that stage:
+
+{
+  "name": "Apply",
+  "steps": [ { "column": "contoso_kind", "required": true } ],
+  "branches": [ { "column": "contoso_kind", "value": 2, "stage": "Event check" } ]
+},
+{ "name": "Site visit", "steps": [ { "column": "contoso_visitdate" } ], "next": "Decide" },
+{ "name": "Event check", "steps": [ { "column": "contoso_urgent" } ] },
+{ "name": "Decide" }
+
+- Branches are checked in order; the first whose value the column has wins. Otherwise the record goes to next.
+- next defaults to the stage after this one in the list, so a stage at the end of a branch usually needs next (to
+  join the main path) or end: true (to finish the flow there).
+- All branches of a stage test the same choice column, one value each. Other conditions (and, or, other operators,
+  yes/no or lookup columns) are not written yet.
+- bpf_apply refuses a path that reaches a stage twice, a stage no path reaches, and a path that branches more than
+  five times. The designer also wants peer branches to all join one stage or all end; keep to that, it is not
+  checked.
 
 ## What happens
 
@@ -205,8 +227,8 @@ progressTable. Add solution and send it back. Remove a flow with remove kind pro
 
 ## Not written yet
 
-Branches (conditions that choose the next stage), stage workflows, stages on other tables, and task flows. A flow
-that has them reads back with problems, and bpf_apply refuses to rewrite its stages (it can still activate or
+Conditions other than a choice column equal to one value, stage workflows, stages on other tables, and task
+flows. A flow that has them reads back with problems, and bpf_apply refuses to rewrite its stages (it can still activate or
 deactivate it). Build those in the designer.
 `;
 
