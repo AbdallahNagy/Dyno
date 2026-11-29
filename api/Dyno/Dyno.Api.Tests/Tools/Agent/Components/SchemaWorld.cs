@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Xml.Linq;
 using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
@@ -84,6 +86,7 @@ internal sealed class SchemaWorld
             IsRenameable = new BooleanManagedProperty(true),
             CanChangeTrackingBeEnabled = new BooleanManagedProperty(true),
         };
+        table.MetadataId = Guid.NewGuid();
         Set(table, "PrimaryIdAttribute", logical + "id");
         Set(table, "PrimaryNameAttribute", primaryName);
         Set(table, "IsManaged", false);
@@ -115,6 +118,7 @@ internal sealed class SchemaWorld
     public T AddColumn<T>(string table, T attribute) where T : AttributeMetadata
     {
         attribute.LogicalName ??= attribute.SchemaName!.ToLowerInvariant();
+        attribute.MetadataId ??= Guid.NewGuid();
         attribute.DisplayName ??= new Label(attribute.LogicalName, English);
         attribute.Description ??= new Label("", English);
         attribute.RequiredLevel ??= new AttributeRequiredLevelManagedProperty(AttributeRequiredLevel.None);
@@ -127,6 +131,31 @@ internal sealed class SchemaWorld
         Set(metadata, "Attributes", (metadata.Attributes ?? []).Where(a => a.LogicalName != attribute.LogicalName).Append(attribute).ToArray());
         return attribute;
     }
+
+    /// <summary>statecode and statuscode as a new custom table gets them: Active (0) with Active (1), Inactive (1) with Inactive (2).</summary>
+    public StatusAttributeMetadata AddStatus(string table)
+    {
+        var state = new StateAttributeMetadata { SchemaName = "statecode", OptionSet = new OptionSetMetadata { OptionSetType = OptionSetType.State } };
+        state.OptionSet.Options.Add(new StateOptionMetadata { Value = 0, Label = new Label("Active", English) });
+        state.OptionSet.Options.Add(new StateOptionMetadata { Value = 1, Label = new Label("Inactive", English) });
+        var status = new StatusAttributeMetadata { SchemaName = "statuscode", OptionSet = new OptionSetMetadata { OptionSetType = OptionSetType.Status } };
+        status.OptionSet.Options.Add(new StatusOptionMetadata(1, 0) { Label = new Label("Active", English) });
+        status.OptionSet.Options.Add(new StatusOptionMetadata(2, 1) { Label = new Label("Inactive", English) });
+        AddColumn(table, state);
+        AddColumn(table, status);
+        Set(Tables[table], "IsStateModelAware", true);
+        Set(Tables[table], "EnforceStateTransitions", false);
+        return status;
+    }
+
+    public StatusOptionMetadata StatusReason(string table, int value) =>
+        ((StatusAttributeMetadata)Column(table, "statuscode")).OptionSet.Options.OfType<StatusOptionMetadata>().Single(o => o.Value == value);
+
+    /// <summary>The solution files imported, in order.</summary>
+    public List<byte[]> Imports { get; } = [];
+
+    /// <summary>The components added to solutions, in order.</summary>
+    public List<AddSolutionComponentRequest> SolutionComponents { get; } = [];
 
     public AttributeMetadata Column(string table, string column) =>
         Tables[table].Attributes.Single(a => a.LogicalName == column);
@@ -200,6 +229,16 @@ internal sealed class SchemaWorld
             case UpdateOptionValueRequest update:
                 UpdateOption(update);
                 break;
+            case InsertStatusValueRequest insert:
+                OptionsOf(insert.EntityLogicalName, insert.AttributeLogicalName).Options.Add(new StatusOptionMetadata(insert.Value!.Value, insert.StateCode) { Label = insert.Label });
+                break;
+            case AddSolutionComponentRequest component:
+                SolutionComponents.Add(component);
+                break;
+            case ExportSolutionRequest export:
+                return new ExportSolutionResponse { Results = new ParameterCollection { ["ExportSolutionFile"] = Export(export.SolutionName) } };
+            case ExecuteAsyncRequest { Request: ImportSolutionRequest import }:
+                return Import(import);
             case CreateOneToManyRequest lookup:
                 AddLookup(lookup.Lookup, [lookup.OneToManyRelationship]);
                 break;
@@ -268,6 +307,7 @@ internal sealed class SchemaWorld
         if (entity.ChangeTrackingEnabled is not null) table.ChangeTrackingEnabled = entity.ChangeTrackingEnabled;
         Set(table, "HasNotes", create.HasNotes);
         Set(table, "HasActivities", create.HasActivities);
+        AddStatus(table.LogicalName);
         var name = (StringAttributeMetadata)Column(table.LogicalName, primary.SchemaName.ToLowerInvariant());
         name.MaxLength = primary.MaxLength;
         name.DisplayName = primary.DisplayName;
@@ -285,6 +325,72 @@ internal sealed class SchemaWorld
         if (entity.IsBusinessProcessEnabled is not null) table.IsBusinessProcessEnabled = entity.IsBusinessProcessEnabled;
         if (update.Parameters.Contains("HasNotes")) Set(table, "HasNotes", update.HasNotes);
         if (update.Parameters.Contains("HasActivities")) Set(table, "HasActivities", update.HasActivities);
+    }
+
+    // ── Solution export and import, for status reason transitions ──────────
+
+    /// <summary>An unmanaged export of a solution's tables, holding each one's statuscode column as Dataverse writes it.</summary>
+    private byte[] Export(string solution)
+    {
+        var entities = new XElement("Entities");
+        foreach (var component in SolutionComponents.Where(c => c.SolutionUniqueName == solution && c.ComponentType == 1))
+        {
+            var table = Tables.Values.Single(t => t.MetadataId == component.ComponentId);
+            var status = (StatusAttributeMetadata)Column(table.LogicalName, "statuscode");
+            var options = new XElement("options", status.OptionSet.Options.OfType<StatusOptionMetadata>().Select(o =>
+            {
+                var element = new XElement("status", new XAttribute("value", o.Value!.Value), new XAttribute("state", o.State!.Value));
+                if (o.TransitionData is not null) element.Add(new XAttribute("TransitionData", o.TransitionData));
+                element.Add(new XElement("labels", new XElement("label", new XAttribute("description", o.Label.LocalizedLabels[0].Label), new XAttribute("languagecode", English))));
+                return element;
+            }));
+            entities.Add(new XElement("Entity",
+                new XElement("Name", table.LogicalName),
+                new XElement("EntityInfo", new XElement("entity", new XAttribute("Name", table.LogicalName),
+                    new XElement("attributes", new XElement("attribute", new XAttribute("PhysicalName", "statuscode"),
+                        new XElement("Type", "status"),
+                        new XElement("LogicalName", "statuscode"),
+                        new XElement("optionset", new XElement("OptionSetType", "status"), options))),
+                    new XElement("EnforceStateTransitions", table.EnforceStateTransitions == true ? "1" : "0")))));
+        }
+
+        using var output = new MemoryStream();
+        using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            Write(zip, "solution.xml", new XElement("ImportExportXml", new XElement("SolutionManifest", new XElement("UniqueName", solution), new XElement("Version", "1.0.0.0"), new XElement("Managed", "0"))));
+            Write(zip, "customizations.xml", new XElement("ImportExportXml", entities));
+        }
+
+        return output.ToArray();
+    }
+
+    private static void Write(ZipArchive zip, string name, XElement content)
+    {
+        using var stream = zip.CreateEntry(name).Open();
+        new XDocument(content).Save(stream);
+    }
+
+    /// <summary>Imports the transitions and the enforcement flag of each table in the file, as an import job that succeeds.</summary>
+    private OrganizationResponse Import(ImportSolutionRequest import)
+    {
+        Imports.Add(import.CustomizationFile);
+        using var zip = new ZipArchive(new MemoryStream(import.CustomizationFile), ZipArchiveMode.Read);
+        using var stream = zip.GetEntry("customizations.xml")!.Open();
+        foreach (var entity in XDocument.Load(stream).Descendants("entity"))
+        {
+            var table = Tables[(string)entity.Attribute("Name")!];
+            foreach (var status in entity.Descendants("status"))
+                StatusReason(table.LogicalName, (int)status.Attribute("value")!).TransitionData = (string?)status.Attribute("TransitionData");
+            Set(table, "EnforceStateTransitions", entity.Element("EnforceStateTransitions")!.Value == "1");
+        }
+
+        var operation = Guid.NewGuid();
+        Client.Records[("asyncoperation", operation)] = new Entity("asyncoperation", operation)
+        {
+            ["statecode"] = new OptionSetValue(3),
+            ["statuscode"] = new OptionSetValue(30),
+        };
+        return new ExecuteAsyncResponse { Results = new ParameterCollection { ["AsyncJobId"] = operation } };
     }
 
     private OptionSetMetadata OptionsOf(string table, string column) =>

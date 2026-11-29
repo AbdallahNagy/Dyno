@@ -70,6 +70,17 @@ public static partial class TableSpecRules
             if (key.Columns.Distinct(StringComparer.OrdinalIgnoreCase).Count() != key.Columns.Count)
                 throw Invalid($"{at}.columns lists a column twice.");
         }
+
+        var reasonLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var reasonValues = new HashSet<int>();
+        foreach (var (reason, index) in (spec.Table.StatusReasons ?? []).Select((r, i) => (r, i)))
+        {
+            var at = $"table.statusReasons[{index}]";
+            if (reason is null || string.IsNullOrWhiteSpace(reason.Label)) throw Invalid($"{at}.label is required.");
+            if (!reasonLabels.Add(reason.Label.Trim())) throw Invalid($"{at}: status reason '{reason.Label}' is listed twice.");
+            if (reason.Value is { } value && !reasonValues.Add(value)) throw Invalid($"{at}: status reason value {value} is listed twice.");
+            if (reason.To?.Any(string.IsNullOrWhiteSpace) == true) throw Invalid($"{at}.to has an empty entry.");
+        }
     }
 
     private static void Column(ColumnDefinition column, string at)

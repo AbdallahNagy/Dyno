@@ -571,6 +571,18 @@ Built on 2026-11-29 in `Components/Tables` (gap analysis, column types and relat
 
 Formula, calculated, rollup and prompt columns (`SourceType` 1 to 4) are not authored: Microsoft supports changing `FormulaDefinition` only in the Power Apps editor. `inspect_schema` marks them with `computed`, and `table_apply` changes only their display name, description and auditing; any other change is blocked with that reason.
 
+## Status reasons and transitions
+
+Built on 2026-11-29 in `Components/Tables/StatusReasons.cs` (gap analysis, medium list item 5):
+
+| Part | How |
+|---|---|
+| `table.statusReasons[]` new | `InsertStatusValueRequest` with the state (by label or number); value from the publisher's choice prefix |
+| Relabel | `UpdateOptionValueRequest` on statuscode. A status reason's status is fixed, so a change is blocked |
+| `to` and `table.enforceStatusTransitions` | Not settable through the SDK or Web API. A temporary solution `DynoStatus<guid>` (the target solution's publisher) holds the table and its statuscode column without subcomponents; it is exported, its customizations.xml gets `TransitionData` on each `<status>` and `<EnforceStateTransitions>`, imported with overwrite, and deleted. Same path as the Dataverse MCP's `set_status_transitions` |
+
+Enforcement needs a path from every active status reason to an inactive one (Microsoft's rule); the plan refuses a spec without one. Tables that are not state-model aware (system tables other than Case) are blocked. `inspect_schema` describes the status reasons with status and transitions by label. Not verified live yet.
+
 ## Open questions
 
 1. **On-premises versions.** Which Dynamics 365 on-premises versions must be supported (for example 9.0 and 9.1 only)? This decides several lines of the parity table.

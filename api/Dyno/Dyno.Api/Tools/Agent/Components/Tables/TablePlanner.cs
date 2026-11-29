@@ -38,6 +38,7 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
 
         if (current is null) run.NewTable();
         else run.UpdateTable();
+        run.StatusReasons();
 
         foreach (var (column, index) in (spec.Columns ?? []).Select((c, i) => (c, i)))
             await run.ColumnAsync(column, index, ct);
@@ -230,6 +231,151 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             }
 
             if (definition.PrimaryName is { } primary) PrimaryName(primary, existing);
+        }
+
+        // ── Status reasons ───────────────────────────────────────────────────
+
+        public void StatusReasons()
+        {
+            var definition = spec.Table;
+            if (definition.StatusReasons is null && definition.EnforceStatusTransitions is null) return;
+            if (!Tables.StatusReasons.HasStatus(current))
+                throw TableSpecRules.Invalid($"Table {table} has no status reason column.");
+
+            var reasons = Tables.StatusReasons.Read(current, language);
+            var states = Tables.StatusReasons.States(current, language);
+            var used = new HashSet<int>(reasons.Select(r => r.Value));
+            foreach (var value in (definition.StatusReasons ?? []).Select(r => r.Value).OfType<int>()) used.Add(value);
+            var blocked = false;
+
+            // Match each listed status reason, add the new ones and relabel the rest.
+            var matched = new List<(StatusReasonDefinition Wanted, int Value)>();
+            foreach (var wanted in definition.StatusReasons ?? [])
+            {
+                var label = wanted.Label.Trim();
+                var found = wanted.Value is { } value
+                    ? reasons.FirstOrDefault(r => r.Value == value)
+                    : reasons.FirstOrDefault(r => string.Equals(r.Label, label, StringComparison.OrdinalIgnoreCase));
+                int? state = wanted.State is { } stateText ? StateOf(stateText, states) : null;
+                if (found is null)
+                {
+                    if (state is null)
+                        throw TableSpecRules.Invalid($"Status reason '{label}' is new; give its state ({string.Join(", ", states.Select(s => $"{s.Label}={s.Value}"))}).");
+                    var added = wanted.Value ?? NextValue(used);
+                    reasons.Add(new StatusReasonModel(added, state.Value, label, []));
+                    matched.Add((wanted, added));
+                    Steps.Add(new PlanStep
+                    {
+                        Op = "addStatusReason",
+                        Target = $"{Tables.StatusReasons.Column}={added}",
+                        Detail = $"{Quote(label)}, status {states.First(s => s.Value == state).Label}",
+                        Request = new InsertStatusValueRequest
+                        {
+                            EntityLogicalName = table,
+                            AttributeLogicalName = Tables.StatusReasons.Column,
+                            Value = added,
+                            StateCode = state.Value,
+                            Label = Labels.Make(label, language),
+                        },
+                        Publishes = Publish,
+                    });
+                    continue;
+                }
+
+                matched.Add((wanted, found.Value));
+                if (state is { } wantedState && wantedState != found.State)
+                {
+                    blocked = true;
+                    Steps.Add(PlanStep.Blocked("updateStatusReason", $"{Tables.StatusReasons.Column}={found.Value}",
+                        $"Status reason {Quote(found.Label)} ({found.Value}) belongs to status {StateName(found.State, states)}, which is fixed once created. Add a new status reason instead."));
+                }
+
+                if (!string.Equals(found.Label, label, StringComparison.Ordinal))
+                {
+                    Steps.Add(UpdateOption(Tables.StatusReasons.Column, found.Value, found.Label, label));
+                    reasons[reasons.IndexOf(found)] = found with { Label = label };
+                }
+            }
+
+            // The transitions: listed status reasons get theirs, the rest keep what they have.
+            var moves = reasons.ToDictionary(r => r.Value, r => r.To);
+            foreach (var (wanted, value) in matched)
+            {
+                if (wanted.To is null) continue;
+                var targets = new List<int>();
+                foreach (var to in wanted.To)
+                {
+                    var target = ReasonOf(to.Trim(), reasons);
+                    if (target == value) throw TableSpecRules.Invalid($"Status reason '{wanted.Label}' cannot move to itself.");
+                    if (!targets.Contains(target)) targets.Add(target);
+                }
+
+                moves[value] = targets;
+            }
+
+            var enforcedNow = current?.EnforceStateTransitions ?? false;
+            var enforce = definition.EnforceStatusTransitions ?? enforcedNow;
+            if (current is { IsStateModelAware: false } && (enforce != enforcedNow || matched.Any(m => m.Wanted.To is not null)))
+            {
+                Steps.Add(PlanStep.Blocked("setStatusTransitions", table,
+                    $"Table {table} does not support status reason transitions; only custom tables and Case do."));
+                return;
+            }
+
+            if (enforce && Tables.StatusReasons.Stuck(reasons, moves) is { Count: > 0 } stuck)
+            {
+                throw TableSpecRules.Invalid("With enforceStatusTransitions every active status reason needs a path to an inactive one; none from "
+                    + string.Join(", ", stuck.Select(v => $"{Quote(reasons.First(r => r.Value == v).Label)} ({v})")) + ".");
+            }
+
+            var names = reasons.ToDictionary(r => r.Value, r => r.Label);
+            string Names(IReadOnlyList<int> values) => values.Count == 0 ? "none" : string.Join(", ", values.Select(v => names.GetValueOrDefault(v, v.ToString())));
+            var changes = reasons
+                .Where(r => !r.To.ToHashSet().SetEquals(moves[r.Value]))
+                .Select(r => $"{names[r.Value]} → {Names(moves[r.Value])}" + (r.To.Count > 0 ? $" (was {Names(r.To)})" : ""))
+                .ToList();
+            if (enforce != enforcedNow) changes.Add($"enforced {OnOff(enforcedNow)} → {OnOff(enforce)}");
+            if (changes.Count == 0) return;
+
+            if (blocked)
+            {
+                Steps.Add(PlanStep.Blocked("setStatusTransitions", table, "A status reason above is blocked; fix it first."));
+                return;
+            }
+
+            var publisher = solution.Publisher;
+            var capabilities = context.Capabilities;
+            var saved = moves.ToDictionary(m => m.Key, m => m.Value);
+            Steps.Add(new PlanStep
+            {
+                Op = "setStatusTransitions",
+                Target = table,
+                Detail = string.Join("; ", changes) + " (through a temporary solution import)",
+                Action = (step, token) => Tables.StatusReasons.SaveAsync(step.Client, capabilities, table, publisher, saved, enforce, null, token),
+                Publishes = Publish,
+            });
+        }
+
+        private static int StateOf(string text, List<(int Value, string Label)> states)
+        {
+            var trimmed = text.Trim();
+            if (int.TryParse(trimmed, out var number) && states.Any(s => s.Value == number)) return number;
+            var hits = states.Where(s => string.Equals(s.Label, trimmed, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (hits.Count == 1) return hits[0].Value;
+            throw TableSpecRules.Invalid($"Status '{trimmed}' does not exist. Statuses: {string.Join(", ", states.Select(s => $"{s.Label}={s.Value}"))}.");
+        }
+
+        private static string StateName(int value, List<(int Value, string Label)> states) =>
+            states.FirstOrDefault(s => s.Value == value).Label ?? value.ToString();
+
+        private static int ReasonOf(string text, List<StatusReasonModel> reasons)
+        {
+            if (int.TryParse(text, out var number) && reasons.Any(r => r.Value == number)) return number;
+            var hits = reasons.Where(r => string.Equals(r.Label, text, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (hits.Count == 1) return hits[0].Value;
+            throw TableSpecRules.Invalid($"Status reason '{text}' "
+                + (hits.Count > 1 ? "is ambiguous; use its value" : "does not exist")
+                + $". Status reasons: {string.Join(", ", reasons.Select(r => $"{r.Label}={r.Value}"))}.");
         }
 
         private void PrimaryName(PrimaryNameDefinition primary, EntityMetadata existing)

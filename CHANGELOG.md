@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Dyno MCP: `table_apply` adds and relabels status reasons, sets which status reasons each one may move to, and turns transition enforcement on or off. `inspect_schema` shows them.
 - Dyno MCP: `inspect_schema` marks formula, calculated, rollup and prompt columns, and `table_apply` explains that their definition changes only in the Power Apps editor instead of trying to change it.
 
 - **MCP: `table_apply` makes more kinds of columns and sets relationship behavior.** Agents can create customer columns (account or contact), lookups to several tables, and autonumber text columns such as `INV-{SEQNUM:5}`. A lookup's `relationshipBehavior` sets what deleting, assigning or sharing the row it points to does: referential (the default), restrictDelete, or parental. Existing lookups can change behavior, and a multi-table lookup can get more tables. A second parental lookup on one table is refused with the reason.

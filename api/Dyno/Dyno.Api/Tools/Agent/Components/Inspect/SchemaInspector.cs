@@ -135,6 +135,8 @@ public sealed class SchemaInspector(IAgentClient client)
             ChangeTracking = table.ChangeTrackingEnabled,
             Notes = table.HasNotes,
             Activities = table.HasActivities,
+            StatusReasons = StatusReasonsOf(table, language),
+            EnforceStatusTransitions = StatusReasons.HasStatus(table) ? table.EnforceStateTransitions ?? false : null,
         };
 
         var columns = new List<ColumnDefinition>();
@@ -160,6 +162,24 @@ public sealed class SchemaInspector(IAgentClient client)
             .ToList();
 
         return new TableDescription(table.LogicalName, table.IsManaged == true, table.IsCustomizable?.Value != false, definition, columns, manyToMany, keys, others);
+    }
+
+    /// <summary>The status reasons in table_apply's shape, with their status and transitions by label.</summary>
+    private static List<StatusReasonDefinition>? StatusReasonsOf(EntityMetadata table, int language)
+    {
+        if (!StatusReasons.HasStatus(table)) return null;
+        var reasons = StatusReasons.Read(table, language);
+        var states = StatusReasons.States(table, language);
+        var labels = reasons.ToDictionary(r => r.Value, r => r.Label);
+        return reasons
+            .Select(r => new StatusReasonDefinition
+            {
+                Label = r.Label,
+                Value = r.Value,
+                State = states.FirstOrDefault(s => s.Value == r.State).Label ?? r.State.ToString(),
+                To = r.To.Count == 0 ? null : [.. r.To.Select(v => labels.GetValueOrDefault(v, v.ToString()))],
+            })
+            .ToList();
     }
 
     /// <summary>A column in table_apply's shape, or null for a type table_apply does not manage.</summary>

@@ -62,6 +62,42 @@
         "activities": {
           "description": "Activities can be regarding this table. Cannot be turned off once on.",
           "type": "boolean"
+        },
+        "statusReasons": {
+          "description": "Status reasons to add, relabel or give transitions. Status reasons not listed are kept.",
+          "type": "array",
+          "items": {
+            "description": "A status reason (statuscode option). value finds it, else label.",
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "description": "Default for a new one: the next value of the publisher\u0027s choice prefix.",
+                "type": "integer"
+              },
+              "state": {
+                "description": "The status it belongs to, by label (Active, Inactive) or number. Needed for a new status reason; fixed once created.",
+                "type": "string"
+              },
+              "to": {
+                "description": "The status reasons a row at this one may move to, by label or value. Leave out to keep the current ones; [] allows none.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "enforceStatusTransitions": {
+          "description": "Only the transitions in statusReasons[].to are allowed. Custom tables and Case only. Every active status reason then needs a path to an inactive one.",
+          "type": "boolean"
         }
       },
       "required": [
