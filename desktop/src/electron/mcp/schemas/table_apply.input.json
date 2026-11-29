@@ -205,6 +205,10 @@
             "description": "text only: makes the column an autonumber, for example INV-{SEQNUM:5}-{RANDSTRING:3}. Needs {SEQNUM:n}.",
             "type": "string"
           },
+          "computed": {
+            "description": "Read only, from inspect_schema: formula, calculated, rollup or prompt. Such a column is made and defined in the Power Apps editor; table_apply changes only its display name, description and auditing, and ignores this property.",
+            "type": "string"
+          },
           "relationshipName": {
             "description": "lookup only: the relationship\u0027s schema name. Default \u003Cprefix\u003E_\u003Ctarget\u003E_\u003Ctable\u003E_\u003Ccolumn\u003E.",
             "type": "string"

@@ -315,6 +315,34 @@ public sealed class TablePlannerTests
         Assert.True((await world.PlanAsync(spec)).IsEmpty);
     }
 
+    [Fact]
+    public async Task A_formula_column_takes_only_its_display_name_description_and_auditing()
+    {
+        world.AddTable("new_Project");
+        var total = world.AddColumn("new_project", new DecimalAttributeMetadata { SchemaName = "new_Total", Precision = 2, MinValue = 0, MaxValue = 1000 });
+        SchemaWorld.Set(total, "SourceType", 3);
+        var changesValues = Spec(columns:
+        [
+            new() { SchemaName = "new_Total", Type = ColumnType.Decimal, DisplayName = "Grand total", Precision = 4 },
+        ]);
+
+        var blocked = Assert.Single((await world.PlanAsync(changesValues)).Steps);
+        Assert.Equal(PlanStepKind.Blocked, blocked.Kind);
+        Assert.Contains("new_total is a formula column: its definition sets its precision,", blocked.Reason);
+        Assert.Contains("only in the Power Apps editor", blocked.Reason);
+
+        var renames = Spec(columns:
+        [
+            new() { SchemaName = "new_Total", Type = ColumnType.Decimal, DisplayName = "Grand total", Precision = 2 },
+        ]);
+        var step = Assert.Single((await world.PlanAsync(renames)).Steps);
+        Assert.Equal(("updateColumn", "new_total"), (step.Op, step.Target));
+        Assert.Equal(ApplyOutcome.Applied, (await world.ApplyAsync(renames)).Outcome);
+        Assert.Equal("Grand total", world.Column("new_project", "new_total").DisplayName.LocalizedLabels[0].Label);
+        Assert.Equal(2, ((DecimalAttributeMetadata)world.Column("new_project", "new_total")).Precision);
+        Assert.True((await world.PlanAsync(renames)).IsEmpty);
+    }
+
     // ── Choices ──────────────────────────────────────────────────────────────
 
     [Fact]

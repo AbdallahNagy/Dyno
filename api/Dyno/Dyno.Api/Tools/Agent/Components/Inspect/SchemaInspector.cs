@@ -258,6 +258,7 @@ public sealed class SchemaInspector(IAgentClient client)
             Target = target,
             Targets = targets,
             AutoNumberFormat = autoNumber,
+            Computed = TableColumns.Computed(attribute),
             MaxSizeInKb = maxSize,
         };
     }

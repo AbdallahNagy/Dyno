@@ -282,12 +282,46 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                 return;
             }
 
+            if (Computed(existing) is { } computed)
+            {
+                ComputedColumn(column, existing, computed);
+                return;
+            }
+
             UpdateColumn(column, existing);
             if (existing is LookupAttributeMetadata lookup)
             {
                 if (column.Targets is { } targets) await AddLookupTargetsAsync(column, lookup, targets, ct);
                 if (column.RelationshipBehavior is { } behavior) await RelationshipBehaviorAsync(logical, behavior, ct);
             }
+        }
+
+        /// <summary>
+        /// A formula, calculated, rollup or prompt column: only its label, description and auditing change here. Its
+        /// definition, and settings that come from it, change only in the Power Apps editor, so asking for one is blocked.
+        /// </summary>
+        private void ComputedColumn(ColumnDefinition column, AttributeMetadata existing, string computed)
+        {
+            var logical = existing.LogicalName;
+            var others = Changes(column, existing, language).Where(c => !ComputedChanges.Contains(c.Field)).Select(c => c.Field).ToList();
+            if (column.Options is not null || column.GlobalChoice is not null) others.Add("options");
+            if (column.TrueLabel is not null || column.FalseLabel is not null) others.Add("yes and no labels");
+            if (column.RelationshipBehavior is not null || column.Targets is not null) others.Add("relationship");
+            if (others.Count > 0)
+            {
+                Steps.Add(PlanStep.Blocked("updateColumn", logical,
+                    $"{logical} is a {computed} column: its definition sets its {string.Join(", ", others.Distinct())}, and Microsoft supports changing that definition only in the Power Apps editor. table_apply changes only its display name, description and auditing."));
+                return;
+            }
+
+            UpdateColumn(new ColumnDefinition
+            {
+                SchemaName = column.SchemaName,
+                Type = column.Type,
+                DisplayName = column.DisplayName,
+                Description = column.Description,
+                AuditEnabled = column.AuditEnabled,
+            }, existing);
         }
 
         private void UpdateColumn(ColumnDefinition column, AttributeMetadata existing)

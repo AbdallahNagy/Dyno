@@ -569,7 +569,7 @@ Built on 2026-11-29 in `Components/Tables` (gap analysis, column types and relat
 
 `inspect_schema` describes customer columns, `targets` and `autoNumberFormat`; the relationship behavior is not in the column shape yet. Not verified live yet.
 
-Next: formula, calculated and rollup columns.
+Formula, calculated, rollup and prompt columns (`SourceType` 1 to 4) are not authored: Microsoft supports changing `FormulaDefinition` only in the Power Apps editor. `inspect_schema` marks them with `computed`, and `table_apply` changes only their display name, description and auditing; any other change is blocked with that reason.
 
 ## Open questions
 

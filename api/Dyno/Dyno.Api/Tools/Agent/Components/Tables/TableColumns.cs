@@ -56,6 +56,22 @@ public static class TableColumns
         _ => null,
     };
 
+    /// <summary>
+    /// What computes a column's value: calculated, rollup, formula or prompt (AttributeMetadata.SourceType 1 to 4), or
+    /// null for a column users fill in. Microsoft supports changing such a definition only in the Power Apps editor.
+    /// </summary>
+    public static string? Computed(AttributeMetadata attribute) => attribute.SourceType switch
+    {
+        1 => "calculated",
+        2 => "rollup",
+        3 => "formula",
+        4 => "prompt",
+        _ => null,
+    };
+
+    /// <summary>The changes table_apply makes to a computed column: its label, description and auditing.</summary>
+    public static readonly IReadOnlySet<string> ComputedChanges = new HashSet<string>(StringComparer.Ordinal) { "display name", "description", "audit" };
+
     /// <summary>The cascades of a relationship behavior, as the maker portal sets them (Merge and rollup stay as given).</summary>
     public static CascadeConfiguration Cascade(LookupBehavior behavior)
     {

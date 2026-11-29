@@ -187,6 +187,9 @@ public sealed class ColumnDefinition
     [Description("text only: makes the column an autonumber, for example INV-{SEQNUM:5}-{RANDSTRING:3}. Needs {SEQNUM:n}.")]
     public string? AutoNumberFormat { get; init; }
 
+    [Description("Read only, from inspect_schema: formula, calculated, rollup or prompt. Such a column is made and defined in the Power Apps editor; table_apply changes only its display name, description and auditing, and ignores this property.")]
+    public string? Computed { get; init; }
+
     [Description("lookup only: the relationship's schema name. Default <prefix>_<target>_<table>_<column>.")]
     public string? RelationshipName { get; init; }
 
