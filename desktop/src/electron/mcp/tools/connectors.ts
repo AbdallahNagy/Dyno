@@ -292,3 +292,96 @@ export const connectorInspect: AgentTool = {
     }, conn.displayName);
   },
 };
+
+interface ConnectorCall {
+  where: string;
+  name: string;
+  trigger: boolean;
+  block: Json;
+}
+
+/** Every action and trigger that calls a connector, with where it sits, for messages. */
+function connectorCalls(definition: Json): ConnectorCall[] {
+  const found: ConnectorCall[] = [];
+  const visit = (scope: unknown, where: string, trigger: boolean) => {
+    for (const [name, raw] of Object.entries(obj(scope))) {
+      const block = obj(raw);
+      if (text(obj(obj(block.inputs).host).operationId)) found.push({ where, name, trigger, block });
+      if (trigger) continue;
+      visit(block.actions, `${name}.actions`, false);
+      visit(obj(block.else).actions, `${name}.else`, false);
+      visit(obj(block.default).actions, `${name}.default`, false);
+      for (const [caseName, body] of Object.entries(obj(block.cases))) visit(obj(body).actions, `${name}.cases.${caseName}`, false);
+    }
+  };
+  visit(definition.triggers, "triggers", true);
+  visit(definition.actions, "actions", false);
+  return found;
+}
+
+/**
+ * flow_apply's check before saving: each connector action and trigger against the connector's live definition.
+ * The operation must exist and be of the right kind, required parameters must be given and unknown ones are named.
+ * What cannot be checked (no sign-in for the Power Automate API) comes back as a warning, never a silent pass.
+ */
+export async function checkFlowOperations(args: Record<string, unknown>, ctx: AgentToolContext, conn: ResolvedConnection): Promise<string[]> {
+  const flowDefinition = obj(args.definition);
+  if (!Object.keys(flowDefinition).length || conn.auth.crmType !== "online") return [];
+  const calls = connectorCalls(flowDefinition);
+  if (!calls.length) return [];
+  if (!ctx.powerPlatform) return ["Connector actions were not checked: this Dyno cannot reach the Power Automate API."];
+
+  const references = obj(args.connectionReferences);
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  for (const call of calls) {
+    const label = `${call.trigger ? "Trigger" : "Action"} "${call.name}"`;
+    const inputs = obj(call.block.inputs);
+    const host = obj(inputs.host);
+    const operationId = text(host.operationId)!;
+    let connector: string;
+    try {
+      connector = connectorName(text(obj(references[text(host.connectionName) ?? ""]).connector) ?? text(host.apiId));
+    } catch {
+      problems.push(`${label} names no connector: give inputs.host.apiId or a connectionReferences entry for its connectionName.`);
+      continue;
+    }
+
+    let definitionOf: ConnectorDefinition;
+    try {
+      definitionOf = await definition(ctx, conn, connector);
+    } catch (error) {
+      if (error instanceof AgentToolError && error.code === "Cancelled") throw error;
+      warnings.push(`${label} was not checked against ${connector}: ${error instanceof Error ? error.message : String(error)}.`);
+      continue;
+    }
+
+    const entry = operationIndex(definitionOf.swagger).get(operationId);
+    if (!entry) {
+      problems.push(`${label} (${call.where}): ${connector} has no operation ${operationId}. Find it with connector_inspect mode operations.`);
+      continue;
+    }
+    const isTrigger = operationKind(entry.operation) !== "action";
+    if (isTrigger !== call.trigger) {
+      problems.push(`${label}: ${operationId} is ${isTrigger ? "a trigger" : "an action"} of ${connector}; it belongs under ${isTrigger ? "triggers" : "actions"}.`);
+      continue;
+    }
+
+    const parameters = operationParameters(definitionOf.swagger, entry);
+    const given = Object.keys(obj(inputs.parameters));
+    const missing = parameters
+      .filter((p) => p.required && p.visibility !== "internal" && p.key !== "connectionId" && p.default === undefined)
+      .filter((p) => !given.includes(p.key) && !given.some((key) => key.startsWith(`${p.key}/`)))
+      .map((p) => p.key);
+    if (missing.length) problems.push(`${label}: ${operationId} needs ${missing.join(", ")}.`);
+    const known = new Set(parameters.map((p) => p.key));
+    const open = parameters.filter((p) => p.dynamic || p.type === "object").map((p) => `${p.key}/`);
+    const unknown = given.filter((key) => !known.has(key) && !open.some((prefix) => key.startsWith(prefix)));
+    if (unknown.length) problems.push(`${label}: ${operationId} has no parameter ${unknown.join(", ")}. See connector_inspect mode operation for the keys.`);
+  }
+
+  if (problems.length) {
+    throw new AgentToolError("InvalidRequest", `The definition has ${problems.length} connector problem(s); nothing was saved. ${problems.map((p, i) => `${i + 1}) ${p}`).join(" ")}`);
+  }
+  return warnings;
+}

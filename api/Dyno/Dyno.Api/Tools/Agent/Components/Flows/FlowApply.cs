@@ -81,7 +81,13 @@ public sealed class FlowPlanner : IComponentPlanner<FlowApplySpec>
         var client = context.Client;
         var references = spec.ConnectionReferences ?? [];
         JsonObject? definition = spec.Definition is { } given ? Normalize(given) : null;
-        if (definition is not null) CheckReferences(definition, references);
+        if (definition is not null)
+        {
+            CheckReferences(definition, references);
+            var problems = FlowDefinitionCheck.Check(definition);
+            if (problems.Count > 0)
+                throw Invalid($"The definition has {problems.Count} problem(s); nothing was saved. " + string.Join(" ", problems.Select((p, i) => $"{i + 1}) {p}")));
+        }
 
         var existing = await ComponentKinds.FindAsync(client, ComponentKind.Flow, name, null, ct);
         if (existing is null && definition is null) throw Invalid($"Flow {name} does not exist yet; a new flow needs definition.");
