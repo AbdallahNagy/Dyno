@@ -8,6 +8,7 @@ import { startHttpHost, type HttpHost } from "./httpHost.js";
 import { createMcpRequestHandler, type McpRequestHandler } from "./mcpServer.js";
 import { createAgentToolRegistry, type AgentToolInfo } from "./registry.js";
 import { createSidecarCaller } from "./sidecarCaller.js";
+import { createPowerPlatformCaller } from "./powerPlatform.js";
 import { AGENT_TOOLS } from "./tools/index.js";
 import type { SidecarAuth } from "../sidecarHeaders.js";
 import { AGENT_TOOL_GROUPS, type AgentToolGroup } from "./types.js";
@@ -36,6 +37,8 @@ export interface McpServiceDeps {
   sidecar: { baseUrl: string; secret: string };
   connections: {
     resolveConnectionAuth(id: string): Promise<SidecarAuth | { error: string }>;
+    /** A token for another audience (Power Automate, Power Apps) for an online connection's account. */
+    resolveAudienceToken?(id: string, audience: string): Promise<{ token: string } | { error: string }>;
     listConnectionSummaries(): ConnectionSummaryLike[];
     activeConnectionId(): string | null;
   };
@@ -92,6 +95,10 @@ export function createMcpService(deps: McpServiceDeps): McpService {
     fetch: deps.fetch,
     refresh: resolver.refresh,
   });
+  const resolveAudienceToken = deps.connections.resolveAudienceToken;
+  const powerPlatform = resolveAudienceToken
+    ? createPowerPlatformCaller({ tokenFor: (id, audience) => resolveAudienceToken(id, audience), fetch: deps.fetch })
+    : undefined;
   let memoryGroups: Partial<Record<AgentToolGroup, boolean>> = {};
   const readGroups = () => (deps.readGroups ? deps.readGroups() : memoryGroups);
   let memoryDisabledTools: string[] = [];
@@ -133,6 +140,7 @@ export function createMcpService(deps: McpServiceDeps): McpService {
           refreshConnection: resolver.refresh,
           callSidecar,
           listConnections: resolver.list,
+          powerPlatform,
         }),
         log,
         gate,

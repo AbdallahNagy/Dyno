@@ -1,6 +1,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { EffectClass } from "../communityTools/messageEffects.js";
 import type { SidecarAuth } from "../sidecarHeaders.js";
+import type { PowerPlatformCaller } from "./powerPlatform.js";
 
 export type AgentErrorCode =
   | "NoConnection"
@@ -65,6 +66,8 @@ export interface AgentToolContext {
     signal?: AbortSignal,
   ): Promise<unknown>;
   listConnections(): ConnectionListing[];
+  /** Power Automate and Power Apps APIs as the connection's user. Online only; missing when the host offers none. */
+  powerPlatform?: PowerPlatformCaller;
   /**
    * Fresh auth for a connection already resolved. The server calls it after the user answers an approval, since
    * the wait can outlast a token that was close to expiring when the plan was built.
