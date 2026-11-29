@@ -343,6 +343,37 @@ public sealed class TablePlannerTests
         Assert.True((await world.PlanAsync(renames)).IsEmpty);
     }
 
+    [Fact]
+    public async Task Table_settings_turn_on_and_off_except_connections_and_queues()
+    {
+        var spec = Spec(new TableDefinition
+        {
+            SchemaName = "new_Project",
+            DisplayName = "Project",
+            PluralName = "Projects",
+            AccessTeams = true,
+            QuickCreate = true,
+            Queues = true,
+        });
+        var created = Assert.Single((await world.PlanAsync(spec)).Steps);
+        Assert.Contains("access teams on, quick create on, queues on, notes off", created.Detail);
+        Assert.Equal(ApplyOutcome.Applied, (await world.ApplyAsync(spec)).Outcome);
+        Assert.True((await world.PlanAsync(spec)).IsEmpty);
+
+        var change = Spec(new TableDefinition { SchemaName = "new_Project", AccessTeams = false, DuplicateDetection = true, Connections = true, MailMerge = false });
+        var step = Assert.Single((await world.PlanAsync(change)).Steps);
+        Assert.Equal("access teams on → off; duplicate detection off → on; connections off → on", step.Detail);
+        Assert.Equal(ApplyOutcome.Applied, (await world.ApplyAsync(change)).Outcome);
+        Assert.True((await world.PlanAsync(change)).IsEmpty);
+
+        var off = await world.PlanAsync(Spec(new TableDefinition { SchemaName = "new_Project", Queues = false, Connections = false }));
+        Assert.Equal(
+            ["Connections on new_project cannot be turned off once on.", "Queues on new_project cannot be turned off once on."],
+            off.Steps.Select(s => s.Reason).Order());
+        var described = await new Dyno.Api.Tools.Agent.Components.Inspect.SchemaInspector(world.Client).DescribeTableAsync("new_project", English, CancellationToken.None);
+        Assert.Equal((false, true, true, true, true), (described.Table.AccessTeams, described.Table.QuickCreate, described.Table.DuplicateDetection, described.Table.Connections, described.Table.Queues));
+    }
+
     // ── Status reasons ───────────────────────────────────────────────────────
 
     private static TableApplySpec Approvals(bool? enforce = true) => Spec(new TableDefinition

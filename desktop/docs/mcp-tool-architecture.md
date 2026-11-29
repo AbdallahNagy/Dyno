@@ -583,6 +583,10 @@ Built on 2026-11-29 in `Components/Tables/StatusReasons.cs` (gap analysis, mediu
 
 Enforcement needs a path from every active status reason to an inactive one (Microsoft's rule); the plan refuses a spec without one. Tables that are not state-model aware (system tables other than Case) are blocked. `inspect_schema` describes the status reasons with status and transitions by label. Not verified live yet.
 
+## Table settings
+
+Built on 2026-11-29 (gap analysis, medium list item 7): `table.accessTeams` (`AutoCreateAccessTeams`), `quickCreate`, `duplicateDetection`, `mailMerge`, `connections` and `queues` (`IsValidForQueue`) are set on create and changed with `UpdateEntityRequest`. Connections and queues cannot be turned off once on, so that change is blocked; a managed property that cannot change is blocked too. `inspect_schema` describes them. Not verified live yet.
+
 ## Open questions
 
 1. **On-premises versions.** Which Dynamics 365 on-premises versions must be supported (for example 9.0 and 9.1 only)? This decides several lines of the parity table.

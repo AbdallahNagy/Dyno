@@ -63,6 +63,29 @@
           "description": "Activities can be regarding this table. Cannot be turned off once on.",
           "type": "boolean"
         },
+        "accessTeams": {
+          "description": "Access teams are made for each row from team templates.",
+          "type": "boolean"
+        },
+        "quickCreate": {
+          "description": "Quick create forms can be used.",
+          "type": "boolean"
+        },
+        "duplicateDetection": {
+          "description": "Duplicate detection rules apply to this table.",
+          "type": "boolean"
+        },
+        "mailMerge": {
+          "type": "boolean"
+        },
+        "connections": {
+          "description": "Rows can take part in connections. Cannot be turned off once on.",
+          "type": "boolean"
+        },
+        "queues": {
+          "description": "Rows can be added to queues. Cannot be turned off once on.",
+          "type": "boolean"
+        },
         "statusReasons": {
           "description": "Status reasons to add, relabel or give transitions. Status reasons not listed are kept.",
           "type": "array",

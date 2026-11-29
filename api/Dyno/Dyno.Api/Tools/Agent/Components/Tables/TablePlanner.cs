@@ -125,6 +125,12 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             if (definition.Description is { } description) entity.Description = Labels.Make(description, language);
             if (definition.AuditEnabled is { } audit) entity.IsAuditEnabled = new BooleanManagedProperty(audit);
             if (definition.ChangeTracking is { } tracking) entity.ChangeTrackingEnabled = tracking;
+            if (definition.AccessTeams is { } accessTeams) entity.AutoCreateAccessTeams = accessTeams;
+            if (definition.QuickCreate is { } quickCreate) entity.IsQuickCreateEnabled = quickCreate;
+            if (definition.DuplicateDetection is { } duplicates) entity.IsDuplicateDetectionEnabled = new BooleanManagedProperty(duplicates);
+            if (definition.MailMerge is { } mailMerge) entity.IsMailMergeEnabled = new BooleanManagedProperty(mailMerge);
+            if (definition.Connections is { } connections) entity.IsConnectionsEnabled = new BooleanManagedProperty(connections);
+            if (definition.Queues is { } queues) entity.IsValidForQueue = new BooleanManagedProperty(queues);
 
             var request = new CreateEntityRequest
             {
@@ -150,6 +156,15 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             if (definition.Description is { } text) detail.Add($"description {Quote(text)}");
             if (definition.AuditEnabled is { } auditOn) detail.Add($"audit {OnOff(auditOn)}");
             if (definition.ChangeTracking is { } trackingOn) detail.Add($"change tracking {OnOff(trackingOn)}");
+            foreach (var (name, on) in new[]
+            {
+                ("access teams", definition.AccessTeams), ("quick create", definition.QuickCreate), ("duplicate detection", definition.DuplicateDetection),
+                ("mail merge", definition.MailMerge), ("connections", definition.Connections), ("queues", definition.Queues),
+            })
+            {
+                if (on is { } value) detail.Add($"{name} {OnOff(value)}");
+            }
+
             detail.Add($"notes {OnOff(definition.Notes ?? false)}");
             detail.Add($"activities {OnOff(definition.Activities ?? false)}");
 
@@ -220,6 +235,27 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                 changes.Add("activities off → on");
                 request.HasActivities = true;
             }
+
+            void Setting(bool? wanted, bool? now, bool? canChange, string name, bool oneWay, Action<bool> set)
+            {
+                if (wanted is not { } on || (now ?? false) == on) return;
+                var title = char.ToUpperInvariant(name[0]) + name[1..];
+                if (canChange == false) blocked.Add($"{title} of {table} cannot be changed (managed property).");
+                if (oneWay && !on) blocked.Add($"{title} on {table} cannot be turned off once on.");
+                changes.Add($"{name} {OnOff(!on)} → {OnOff(on)}");
+                set(on);
+            }
+
+            Setting(definition.AccessTeams, existing.AutoCreateAccessTeams, null, "access teams", false, on => update.AutoCreateAccessTeams = on);
+            Setting(definition.QuickCreate, existing.IsQuickCreateEnabled, null, "quick create", false, on => update.IsQuickCreateEnabled = on);
+            Setting(definition.DuplicateDetection, existing.IsDuplicateDetectionEnabled?.Value, existing.IsDuplicateDetectionEnabled?.CanBeChanged,
+                "duplicate detection", false, on => update.IsDuplicateDetectionEnabled = new BooleanManagedProperty(on));
+            Setting(definition.MailMerge, existing.IsMailMergeEnabled?.Value, existing.IsMailMergeEnabled?.CanBeChanged,
+                "mail merge", false, on => update.IsMailMergeEnabled = new BooleanManagedProperty(on));
+            Setting(definition.Connections, existing.IsConnectionsEnabled?.Value, existing.IsConnectionsEnabled?.CanBeChanged,
+                "connections", true, on => update.IsConnectionsEnabled = new BooleanManagedProperty(on));
+            Setting(definition.Queues, existing.IsValidForQueue?.Value, existing.IsValidForQueue?.CanBeChanged,
+                "queues", true, on => update.IsValidForQueue = new BooleanManagedProperty(on));
 
             if (blocked.Count > 0)
             {

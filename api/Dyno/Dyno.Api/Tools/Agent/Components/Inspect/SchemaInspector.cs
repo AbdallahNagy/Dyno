@@ -135,6 +135,12 @@ public sealed class SchemaInspector(IAgentClient client)
             ChangeTracking = table.ChangeTrackingEnabled,
             Notes = table.HasNotes,
             Activities = table.HasActivities,
+            AccessTeams = table.AutoCreateAccessTeams,
+            QuickCreate = table.IsQuickCreateEnabled,
+            DuplicateDetection = table.IsDuplicateDetectionEnabled?.Value,
+            MailMerge = table.IsMailMergeEnabled?.Value,
+            Connections = table.IsConnectionsEnabled?.Value,
+            Queues = table.IsValidForQueue?.Value,
             StatusReasons = StatusReasonsOf(table, language),
             EnforceStatusTransitions = StatusReasons.HasStatus(table) ? table.EnforceStateTransitions ?? false : null,
         };

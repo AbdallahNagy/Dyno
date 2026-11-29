@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Dyno MCP: `table_apply` turns access teams, quick create, duplicate detection, mail merge, connections and queues on or off for a table.
 - Dyno MCP: `table_apply` adds and relabels status reasons, sets which status reasons each one may move to, and turns transition enforcement on or off. `inspect_schema` shows them.
 - Dyno MCP: `inspect_schema` marks formula, calculated, rollup and prompt columns, and `table_apply` explains that their definition changes only in the Power Apps editor instead of trying to change it.
 

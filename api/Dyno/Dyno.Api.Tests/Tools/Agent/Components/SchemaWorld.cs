@@ -305,12 +305,24 @@ internal sealed class SchemaWorld
         if (entity.Description is not null) table.Description = entity.Description;
         if (entity.IsAuditEnabled is not null) table.IsAuditEnabled = entity.IsAuditEnabled;
         if (entity.ChangeTrackingEnabled is not null) table.ChangeTrackingEnabled = entity.ChangeTrackingEnabled;
+        Settings(table, entity);
         Set(table, "HasNotes", create.HasNotes);
         Set(table, "HasActivities", create.HasActivities);
         AddStatus(table.LogicalName);
         var name = (StringAttributeMetadata)Column(table.LogicalName, primary.SchemaName.ToLowerInvariant());
         name.MaxLength = primary.MaxLength;
         name.DisplayName = primary.DisplayName;
+    }
+
+    /// <summary>The table settings an entity in a create or update request sets; the rest stay.</summary>
+    private static void Settings(EntityMetadata table, EntityMetadata entity)
+    {
+        if (entity.AutoCreateAccessTeams is not null) table.AutoCreateAccessTeams = entity.AutoCreateAccessTeams;
+        if (entity.IsQuickCreateEnabled is not null) table.IsQuickCreateEnabled = entity.IsQuickCreateEnabled;
+        if (entity.IsDuplicateDetectionEnabled is not null) table.IsDuplicateDetectionEnabled = entity.IsDuplicateDetectionEnabled;
+        if (entity.IsMailMergeEnabled is not null) table.IsMailMergeEnabled = entity.IsMailMergeEnabled;
+        if (entity.IsConnectionsEnabled is not null) table.IsConnectionsEnabled = entity.IsConnectionsEnabled;
+        if (entity.IsValidForQueue is not null) table.IsValidForQueue = entity.IsValidForQueue;
     }
 
     private void UpdateTable(UpdateEntityRequest update)
@@ -323,6 +335,7 @@ internal sealed class SchemaWorld
         if (entity.IsAuditEnabled is not null) table.IsAuditEnabled = entity.IsAuditEnabled;
         if (entity.ChangeTrackingEnabled is not null) table.ChangeTrackingEnabled = entity.ChangeTrackingEnabled;
         if (entity.IsBusinessProcessEnabled is not null) table.IsBusinessProcessEnabled = entity.IsBusinessProcessEnabled;
+        Settings(table, entity);
         if (update.Parameters.Contains("HasNotes")) Set(table, "HasNotes", update.HasNotes);
         if (update.Parameters.Contains("HasActivities")) Set(table, "HasActivities", update.HasActivities);
     }

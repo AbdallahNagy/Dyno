@@ -61,6 +61,23 @@ public sealed class TableDefinition
     [Description("Activities can be regarding this table. Cannot be turned off once on.")]
     public bool? Activities { get; init; }
 
+    [Description("Access teams are made for each row from team templates.")]
+    public bool? AccessTeams { get; init; }
+
+    [Description("Quick create forms can be used.")]
+    public bool? QuickCreate { get; init; }
+
+    [Description("Duplicate detection rules apply to this table.")]
+    public bool? DuplicateDetection { get; init; }
+
+    public bool? MailMerge { get; init; }
+
+    [Description("Rows can take part in connections. Cannot be turned off once on.")]
+    public bool? Connections { get; init; }
+
+    [Description("Rows can be added to queues. Cannot be turned off once on.")]
+    public bool? Queues { get; init; }
+
     [Description("Status reasons to add, relabel or give transitions. Status reasons not listed are kept.")]
     public List<StatusReasonDefinition>? StatusReasons { get; init; }
 
