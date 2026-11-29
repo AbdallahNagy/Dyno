@@ -48,7 +48,7 @@ const swagger = {
 
 function context(answer: (path: string) => unknown) {
   const call = vi.fn(async (_conn: ResolvedConnection, _api: string, _method: string, path: string) => answer(path));
-  const powerPlatform: PowerPlatformCaller = { environmentId: async () => "env", call };
+  const powerPlatform: PowerPlatformCaller = { environmentId: async () => "env", call, firstPartySignIn: async () => false };
   const ctx: AgentToolContext = {
     resolveConnection: async () => conn,
     callSidecar: async () => null,

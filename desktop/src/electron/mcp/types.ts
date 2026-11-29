@@ -131,6 +131,11 @@ export interface AgentTool {
   plan?(args: Record<string, unknown>, ctx: AgentToolContext): Promise<PlanPreview>;
   /** For apply tools: the dialog title, "An agent wants to <summary>". Defaults to the tool title. */
   describePlan?(args: Record<string, unknown>, plan: PlanPreview): string;
+  /**
+   * Asks the user even on a connection that lets agents make changes without asking, for a change that acts as the
+   * user outside Dataverse (such as signing a connector connection in).
+   */
+  alwaysAsks?: boolean;
   /** A long operation: report progress to a client that asked for it with a progress token. */
   reportsProgress?: boolean;
   /** What the approval dialog says. Required for a tool whose effect can be other than read. */
