@@ -385,3 +385,46 @@ export async function checkFlowOperations(args: Record<string, unknown>, ctx: Ag
   }
   return warnings;
 }
+
+/**
+ * flow_apply's ready-to-turn-on check: when the spec turns the flow on, each existing connection reference's
+ * connection must be Connected, not just set. A connection in error would make turning on fail after saving,
+ * so the plan says so up front. Missing connections are already a blocked step in the sidecar's plan.
+ */
+export async function checkFlowReadiness(args: Record<string, unknown>, ctx: AgentToolContext, conn: ResolvedConnection): Promise<string[]> {
+  if (args.state !== "on" || conn.auth.crmType !== "online" || !ctx.powerPlatform) return [];
+  const warnings: string[] = [];
+  for (const raw of Object.values(obj(args.connectionReferences))) {
+    const logical = text(obj(raw).logicalName)?.trim().toLowerCase();
+    if (!logical) continue;
+    let connectionId: string | undefined;
+    let connector: string;
+    try {
+      const found = obj(await ctx.callSidecar(conn, "POST", "/api/agent/inspect/solution", { kind: "connectionreference", name: logical }, ctx.signal));
+      connectionId = text(found.connectionid);
+      connector = connectorName(text(found.connectorid) ?? text(obj(raw).connector));
+    } catch {
+      continue; // A new reference: the sidecar's plan creates it and blocks turning on until it has a connection.
+    }
+    if (!connectionId) continue;
+    try {
+      const path = `/providers/Microsoft.PowerApps/apis/${connector}/connections/${encodeURIComponent(connectionId)}?${API_VERSION}&%24filter=environment%20eq%20%27{environment}%27`;
+      const connection = obj(await ctx.powerPlatform.call(conn, "powerapps", "GET", path, undefined, ctx.signal));
+      const statuses = Array.isArray(obj(connection.properties).statuses) ? (obj(connection.properties).statuses as unknown[]).map(obj) : [];
+      const bad = statuses.find((status) => text(status.status) !== "Connected");
+      if (bad || statuses.length === 0) {
+        const why = bad ? `${text(bad.status) ?? "unknown"}${text(obj(bad.error).code) ? ` (${text(obj(bad.error).code)})` : ""}` : "unknown";
+        warnings.push(`Not ready to turn on: connection reference ${logical} uses connection ${connectionId}, whose status is ${why}. The flow can be saved, but turning it on will fail until the user fixes that connection in the maker portal (Connections).`);
+      }
+    } catch (error) {
+      if (error instanceof AgentToolError && error.code === "Cancelled") throw error;
+      warnings.push(`The connection of reference ${logical} was not checked: ${error instanceof Error ? error.message : String(error)}.`);
+    }
+  }
+  return warnings;
+}
+
+/** Everything flow_apply checks in main before the sidecar plans. */
+export async function precheckFlow(args: Record<string, unknown>, ctx: AgentToolContext, conn: ResolvedConnection): Promise<string[]> {
+  return [...(await checkFlowOperations(args, ctx, conn)), ...(await checkFlowReadiness(args, ctx, conn))];
+}

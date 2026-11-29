@@ -569,7 +569,9 @@ Step 0 (tokens for the Power Automate and Power Apps APIs) and step 1 (`connecto
 | Step 2, shape checks before saving: one trigger, unique names, `runAfter` siblings, statuses and cycles, expression references | `Components/Flows/FlowDefinitionCheck.cs` |
 | Step 2, connector checks before planning, in main (`applyTool` `precheck`): operation exists, trigger or action, required and unknown parameters; unchecked ones become plan warnings | `checkFlowOperations` in `tools/connectors.ts` |
 
-Open: whether Dyno's client id gets tokens for `service.flow.microsoft.com` without a new app registration. Next: the ready-to-turn-on check (step 3), the Power Automate flow checker, and Dataverse table and custom API names inside flow actions.
+Open: whether Dyno's client id gets tokens for `service.flow.microsoft.com` without a new app registration. Step 3, ready to turn on: existing references outside the solution are added to it (`FlowApply.cs`); with `state: on`, each reference's connection status comes from the Power Apps API and a connection that is not Connected becomes a plan warning (`checkFlowReadiness` in `tools/connectors.ts`).
+
+Next: `connection_apply` (step 4), the Power Automate flow checker, and Dataverse table and custom API names inside flow actions.
 
 ## Open questions
 

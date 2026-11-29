@@ -168,6 +168,26 @@ public sealed class FlowPlannerTests
     }
 
     [Fact]
+    public async Task An_existing_reference_outside_the_solution_is_added_to_it_so_the_flow_exports_whole()
+    {
+        world.Add(new Entity("solutioncomponentdefinition") { ["primaryentityname"] = "connectionreference", ["solutioncomponenttype"] = 10132 });
+        var reference = world.Add(new Entity("connectionreference", Guid.NewGuid())
+        {
+            ["connectionreferencelogicalname"] = "new_dataverse",
+            ["connectorid"] = "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps",
+            ["connectionid"] = "shared-commondataser-1234",
+        });
+
+        var plan = await PlanAsync(Spec());
+        var add = Assert.Single(plan.Steps, s => s.Op == "addComponent");
+        Assert.Equal("new_dataverse", add.Target);
+        await world.ApplyAsync(Family, Spec());
+
+        Assert.Contains(world.Table("solutioncomponent"), r => (Guid)r["objectid"] == reference.Id && (Guid)r["solutionid"] == world.CoreSolutionId);
+        Assert.DoesNotContain((await PlanAsync(Spec())).Steps, s => s.Op == "addComponent");
+    }
+
+    [Fact]
     public async Task A_reference_that_exists_for_another_connector_is_refused()
     {
         world.Add(new Entity("connectionreference")

@@ -128,6 +128,7 @@ public sealed class FlowPlanner : IComponentPlanner<FlowApplySpec>
             if (!string.Equals(found.GetAttributeValue<string>("connectorid"), connector, StringComparison.OrdinalIgnoreCase))
                 throw Invalid($"Connection reference {logical} uses connector {found.GetAttributeValue<string>("connectorid")}, not {connector}. Give another logical name.");
             if (string.IsNullOrWhiteSpace(found.GetAttributeValue<string>("connectionid"))) unconnected.Add((logical, ShortName(connector)));
+            if (await NotInSolutionAsync(client, spec.Solution, logical, ct) is { } add) steps.Add(add);
         }
 
         var clientData = definition is null ? null : ClientData(definition, references);
@@ -230,6 +231,32 @@ public sealed class FlowPlanner : IComponentPlanner<FlowApplySpec>
             Target = name,
             SolutionAware = false,
             Action = (step, token) => SetStateAsync(step.Client, id, on: true, token),
+        };
+    }
+
+    /// <summary>
+    /// An existing reference the flow uses must travel with the flow's solution, or the flow imports elsewhere without
+    /// it and cannot turn on. Adds it when it is not there.
+    /// </summary>
+    private static async Task<PlanStep?> NotInSolutionAsync(IAgentClient client, string solutionName, string logical, CancellationToken ct)
+    {
+        var solution = await Solutions.SolutionPlanner.FindSolutionAsync(client, solutionName, ct);
+        var found = await ComponentKinds.FindAsync(client, ComponentKind.ConnectionReference, logical, null, ct);
+        if (solution is null || found is null || found.ComponentType == 0) return null;
+        if (await ComponentKinds.InSolutionAsync(client, solution.Id, found.Id, ct)) return null;
+        return new PlanStep
+        {
+            Op = "addComponent",
+            Target = logical,
+            Detail = $"connection reference {logical} is not in solution {solutionName.Trim()} yet",
+            SolutionAware = false,
+            Request = new AddSolutionComponentRequest
+            {
+                ComponentId = found.Id,
+                ComponentType = found.ComponentType,
+                SolutionUniqueName = solutionName.Trim(),
+                AddRequiredComponents = false,
+            },
         };
     }
 
