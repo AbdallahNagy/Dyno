@@ -33,6 +33,7 @@
     <None Include="Tools\Agent\TestFixtures\ClassicWorkflows\**\*" CopyToOutputDirectory="PreserveNewest" />
     <!-- Designer-made business process flows that bpf_apply reads and writes back. -->
     <None Include="Tools\Agent\TestFixtures\BusinessProcessFlows\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Tools\Agent\TestFixtures\BusinessRules\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Plugin Registration inspects real plugin assemblies. Build the fixture projects and copy them to

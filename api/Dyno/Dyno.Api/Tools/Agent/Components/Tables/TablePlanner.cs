@@ -1,6 +1,7 @@
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
+using Dyno.Api.Tools.Agent.Components.Processes;
 using Dyno.Api.Tools.Agent.Kernel;
 using Dyno.Api.Tools.PolymorphicLookup;
 using static Dyno.Api.Tools.Agent.Components.Tables.TableColumns;
@@ -48,6 +49,8 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             run.Key(key, this);
         if (spec.DuplicateRules is { Count: > 0 } rules)
             await run.DuplicateRulesAsync(rules, ct);
+        if (spec.BusinessRules is { Count: > 0 } businessRules)
+            await run.BusinessRulesAsync(businessRules, ct);
 
         if (current?.IsCustomizable is { Value: false }) run.BlockAll($"Table {table} is managed and not customizable.");
         return new Plan(run.Steps, run.Warnings, [LockKey(table)]);
@@ -411,6 +414,134 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                     },
                 });
             }
+        }
+
+        // ── Business rules ───────────────────────────────────────────────────
+
+        public async Task BusinessRulesAsync(List<BusinessRuleDefinition> rules, CancellationToken ct)
+        {
+            var existing = current is null ? [] : await Tables.BusinessRules.ReadAsync(context.Client, table, ct);
+            foreach (var wanted in rules)
+            {
+                var name = wanted.Name.Trim();
+                var branches = Tables.BusinessRules.Branches(wanted, RuleColumn);
+                var scope = wanted.Scope ?? BusinessRuleScope.AllForms;
+                var active = wanted.Active ?? true;
+                var found = existing.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));
+                var id = found?.Row.Id ?? Tables.BusinessRules.NewId(table, name);
+                var xaml = Tables.BusinessRules.Write(id, table, branches);
+                var clientData = Tables.BusinessRules.ClientData(id, branches);
+                var summary = Tables.BusinessRules.Summary(branches);
+                var triggerScope = scope == BusinessRuleScope.Entity ? Tables.BusinessRules.EntityScope : Tables.BusinessRules.FormScope;
+                var scopeText = scope == BusinessRuleScope.Entity ? "entity (forms and server)" : "all forms";
+
+                if (found is null)
+                {
+                    Steps.Add(new PlanStep
+                    {
+                        Op = "createBusinessRule",
+                        Target = name,
+                        Detail = $"{scopeText}; {summary}{(active ? "; activated" : "; left in draft")}",
+                        Action = async (step, token) =>
+                        {
+                            var row = new Entity("workflow", id)
+                            {
+                                ["name"] = name,
+                                ["type"] = new OptionSetValue(1),
+                                ["category"] = new OptionSetValue(Tables.BusinessRules.Category),
+                                ["mode"] = new OptionSetValue(0),
+                                ["scope"] = new OptionSetValue(4),
+                                ["primaryentity"] = table,
+                                ["processtriggerscope"] = new OptionSetValue(triggerScope),
+                                ["languagecode"] = language,
+                                ["xaml"] = xaml,
+                                ["clientdata"] = clientData,
+                            };
+                            if (wanted.Description is { } description) row["description"] = description;
+                            await step.Client.CreateAsync(row, token);
+                            step.Ids.Add(id.ToString());
+                            await Tables.BusinessRules.AddToSolutionAsync(step, id, token);
+                            if (active) await Tables.BusinessRules.SetStateAsync(step.Client, id, activate: true, token);
+                        },
+                    });
+                    continue;
+                }
+
+                if (found.Managed)
+                {
+                    Steps.Add(PlanStep.Blocked("updateBusinessRule", name, $"Business rule {name} is managed; change it in its source environment."));
+                    continue;
+                }
+
+                var reading = Tables.BusinessRules.Read(found.Row.GetAttributeValue<string>("xaml") ?? "");
+                var changes = new List<string>();
+                var update = new Entity("workflow", id);
+                if (reading.Problems.Count > 0 || !Tables.BusinessRules.Same(reading.Branches, branches))
+                {
+                    changes.Add(reading.Problems.Count > 0
+                        ? $"replaces logic table_apply cannot read ({string.Join(" ", reading.Problems)}) with: {summary}"
+                        : $"logic: {summary}");
+                    update["xaml"] = xaml;
+                    update["clientdata"] = clientData;
+                }
+
+                var currentDescription = found.Row.GetAttributeValue<string>("description") ?? "";
+                if (wanted.Description is { } newDescription && newDescription != currentDescription)
+                {
+                    changes.Add($"description {Quote(currentDescription)} → {Quote(newDescription)}");
+                    update["description"] = newDescription;
+                }
+
+                if (found.Scope != scope || found.OneForm)
+                {
+                    changes.Add($"scope {(found.OneForm ? "one form" : found.Scope == BusinessRuleScope.Entity ? "entity" : "all forms")} → {scopeText}");
+                    update["processtriggerscope"] = new OptionSetValue(triggerScope);
+                    if (found.OneForm) update["processtriggerformid"] = null;
+                }
+
+                if (changes.Count == 0 && active == found.Active) continue;
+                var wasActive = found.Active;
+                if (changes.Count == 0)
+                {
+                    Steps.Add(new PlanStep
+                    {
+                        Op = active ? "activateBusinessRule" : "deactivateBusinessRule",
+                        Target = name,
+                        SolutionAware = false,
+                        Action = (step, token) => Tables.BusinessRules.SetStateAsync(step.Client, id, active, token),
+                    });
+                    continue;
+                }
+
+                Steps.Add(new PlanStep
+                {
+                    Op = "updateBusinessRule",
+                    Target = name,
+                    Effect = reading.Problems.Count > 0 && update.Contains("xaml") ? PlanEffect.Destructive : PlanEffect.Change,
+                    Detail = string.Join("; ", changes) + (wasActive ? "; deactivated while it is saved" : "") + (active ? "; active after" : "; left in draft"),
+                    Action = async (step, token) =>
+                    {
+                        if (wasActive) await Tables.BusinessRules.SetStateAsync(step.Client, id, activate: false, token);
+                        await step.Client.UpdateAsync(update, token);
+                        await Tables.BusinessRules.AddToSolutionAsync(step, id, token);
+                        if (active) await Tables.BusinessRules.SetStateAsync(step.Client, id, activate: true, token);
+                    },
+                });
+            }
+        }
+
+        /// <summary>Whether a column exists (or the spec adds it), the kind a rule compares it as, and its options.</summary>
+        private (bool Exists, ValueKind? Kind, IReadOnlyCollection<int>? Options) RuleColumn(string column)
+        {
+            if ((spec.Columns ?? []).FirstOrDefault(c => string.Equals(c.SchemaName, column, StringComparison.OrdinalIgnoreCase)) is { } given)
+                return (true, Tables.BusinessRules.KindOf(given.Type), null);
+            if (newColumns.Contains(column)) return (true, ValueKind.Text, null);
+            var attribute = current?.Attributes?.FirstOrDefault(a => string.Equals(a.LogicalName, column, StringComparison.OrdinalIgnoreCase));
+            if (attribute is null) return (false, null, null);
+            var options = attribute is PicklistAttributeMetadata picklist
+                ? picklist.OptionSet?.Options?.Where(o => o.Value is not null).Select(o => o.Value!.Value).ToList()
+                : null;
+            return (true, Tables.BusinessRules.KindOf(attribute), options);
         }
 
         // ── Status reasons ───────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Dyno.Api.Tools.Agent.Components.Tables;
@@ -13,6 +14,7 @@ public static partial class TableSpecRules
     public const int MaxFileSizeKb = 10_485_760;
     public const int MaxOptions = 400;
     public const int MaxKeyColumns = 16;
+    public const int MaxRuleBranches = 10;
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]*$")]
     private static partial Regex SchemaNamePattern();
@@ -98,6 +100,30 @@ public static partial class TableSpecRules
                     throw Invalid($"{where}.characters is only for firstCharacters and lastCharacters.");
                 }
             }
+        }
+
+        var businessRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (rule, index) in (spec.BusinessRules ?? []).Select((r, i) => (r, i)))
+        {
+            var at = $"businessRules[{index}]";
+            if (rule is null || string.IsNullOrWhiteSpace(rule.Name)) throw Invalid($"{at}.name is required.");
+            if (!businessRules.Add(rule.Name.Trim())) throw Invalid($"{at}: business rule '{rule.Name}' is listed twice.");
+            if (rule.Branches is not { Count: > 0 }) throw Invalid($"{at}.branches needs at least one branch.");
+            if (rule.Branches.Count > MaxRuleBranches) throw Invalid($"{at}.branches can have at most {MaxRuleBranches} branches.");
+            foreach (var (branch, b) in rule.Branches.Select((x, i) => (x, i)))
+            {
+                var where = $"{at}.branches[{b}]";
+                if (branch?.When is null) throw Invalid($"{where}.when is required.");
+                LogicalName(branch.When.Column, $"{where}.when.column");
+                var valued = branch.When.Operator is BusinessRuleOperator.Equals or BusinessRuleOperator.NotEquals;
+                if (valued && branch.When.Value is not { ValueKind: not JsonValueKind.Null })
+                    throw Invalid($"{where}.when.value is required for {(branch.When.Operator == BusinessRuleOperator.Equals ? "equals" : "notEquals")}.");
+                if (!valued && branch.When.Value is { ValueKind: not JsonValueKind.Null })
+                    throw Invalid($"{where}.when.value is only for equals and notEquals.");
+                RuleActions(branch.Then, $"{where}.then", required: true);
+            }
+
+            RuleActions(rule.Otherwise, $"{at}.otherwise", required: false);
         }
 
         var reasonLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -220,6 +246,20 @@ public static partial class TableSpecRules
     {
         if (string.IsNullOrWhiteSpace(value) || !SchemaNamePattern().IsMatch(value))
             throw Invalid($"{at} must be a schema name: letters, digits and underscores, starting with a letter.");
+    }
+
+    private static void RuleActions(List<BusinessRuleAction>? actions, string at, bool required)
+    {
+        if (required && actions is not { Count: > 0 }) throw Invalid($"{at} needs at least one action.");
+        foreach (var (action, a) in (actions ?? []).Select((x, i) => (x, i)))
+        {
+            var where = $"{at}[{a}]";
+            if (action is null) throw Invalid($"{where} is empty.");
+            LogicalName(action.Column, $"{where}.column");
+            var setting = action.Action == BusinessRuleActionKind.SetValue;
+            if (setting && action.Value is not { ValueKind: not JsonValueKind.Null }) throw Invalid($"{where}.value is required for setValue.");
+            if (!setting && action.Value is { ValueKind: not JsonValueKind.Null }) throw Invalid($"{where}.value is only for setValue.");
+        }
     }
 
     private static void LogicalName(string? value, string at)

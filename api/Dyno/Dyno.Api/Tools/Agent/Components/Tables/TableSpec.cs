@@ -27,6 +27,9 @@ public sealed class TableApplySpec : IApplySpec
 
     [Description("Duplicate detection rules for this table's rows. Rules not listed are kept.")]
     public List<DuplicateRuleDefinition>? DuplicateRules { get; init; }
+
+    [Description("Business rules on this table's forms. Rules not listed are kept.")]
+    public List<BusinessRuleDefinition>? BusinessRules { get; init; }
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<TableOwnership>))]

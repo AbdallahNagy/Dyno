@@ -596,3 +596,10 @@ Built on 2026-11-29 in `Components/Tables/DuplicateRules.cs` (gap analysis, medi
 1. **On-premises versions.** Which Dynamics 365 on-premises versions must be supported (for example 9.0 and 9.1 only)? This decides several lines of the parity table.
 2. **On-premises sandbox.** Is there an on-premises server the live tests and evals can use, or do we set one up?
 3. **Layers on-premises.** Do the current `solutions_list_layers` and `solutions_remove_active_layer` tools work on-premises today? The Dataverse expert checks this in Phase 0.
+
+## Business rules
+
+Built on 2026-11-29 in `Components/Tables/BusinessRules.cs` (gap analysis, medium list item 6): `businessRules[]` on a table spec, found by name among the table's business rules (workflow rows of category 2, type 1). A rule is branches in order, each one condition on a text, choice or yes/no column (`equals`, `notEquals`, `hasValue`, `noValue`) with actions `show`, `hide` or `setValue`, then an optional `otherwise`. Scope is all forms (`processtriggerscope` 1) or entity (2, which also runs on the server).
+
+The XAML and the form script are written in the layout the designer saves. That layout was read from 34 of Microsoft's own business rules on the PL400 dev environment; six are kept as fixtures in `Dyno.Api.Tests/Tools/Agent/TestFixtures/BusinessRules`, and the tests check that the XAML written for each one matches the designer's apart from step labels. Like the designer's script, the form script does nothing when a column it uses is not on the form. An active rule is deactivated while it is saved and activated again. A rule that uses more than this (and/or groups, lock, required level, error messages, recommendations, other column types, one form only) is reported by `inspect_schema` under `otherBusinessRules`, and replacing it is a destructive step. Those need designer samples first. Not verified live yet.
+

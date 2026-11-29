@@ -412,6 +412,110 @@
         ],
         "additionalProperties": false
       }
+    },
+    "businessRules": {
+      "description": "Business rules on this table\u0027s forms. Rules not listed are kept.",
+      "type": "array",
+      "items": {
+        "description": "A business rule on this table; name finds it. The first branch whose condition holds acts, else otherwise. Its logic replaces the rule\u0027s logic.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "scope": {
+            "description": "allForms (default): every form. entity: also on the server at every save.",
+            "enum": [
+              "allForms",
+              "entity"
+            ]
+          },
+          "active": {
+            "description": "Default true.",
+            "type": "boolean"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "when": {
+                  "type": "object",
+                  "properties": {
+                    "column": {
+                      "description": "Logical name of a text, choice or yes/no column of this table.",
+                      "type": "string"
+                    },
+                    "operator": {
+                      "enum": [
+                        "equals",
+                        "notEquals",
+                        "hasValue",
+                        "noValue"
+                      ]
+                    },
+                    "value": {
+                      "description": "equals and notEquals: text, a choice value, or true/false."
+                    }
+                  },
+                  "required": [
+                    "column",
+                    "operator"
+                  ],
+                  "additionalProperties": false
+                },
+                "then": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "show",
+                          "hide",
+                          "setValue"
+                        ]
+                      },
+                      "column": {
+                        "description": "Logical name of a column of this table. setValue: a text, choice or yes/no column.",
+                        "type": "string"
+                      },
+                      "value": {
+                        "description": "setValue only: text, a choice value, or true/false."
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "column"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "when",
+                "then"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "otherwise": {
+            "description": "Actions when no branch\u0027s condition holds.",
+            "type": "array",
+            "items": {
+              "$ref": "#/properties/businessRules/items/properties/branches/items/properties/then/items"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "branches"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [

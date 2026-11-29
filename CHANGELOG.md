@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Dyno MCP: `table_apply` creates and changes business rules that show, hide or set columns when text, choice or yes/no columns match, and `inspect_schema` lists them.
 - Dyno MCP: `table_apply` creates, changes and publishes duplicate detection rules for a table, and `inspect_schema` lists them.
 - Dyno MCP: `table_apply` turns access teams, quick create, duplicate detection, mail merge, connections and queues on or off for a table.
 - Dyno MCP: `table_apply` adds and relabels status reasons, sets which status reasons each one may move to, and turns transition enforcement on or off. `inspect_schema` shows them.
