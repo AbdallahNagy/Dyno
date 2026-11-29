@@ -201,8 +201,19 @@ internal sealed class SchemaWorld
                 UpdateOption(update);
                 break;
             case CreateOneToManyRequest lookup:
-                lookup.Lookup.Targets = [lookup.OneToManyRelationship.ReferencedEntity];
-                AddColumn(lookup.OneToManyRelationship.ReferencingEntity, lookup.Lookup);
+                AddLookup(lookup.Lookup, [lookup.OneToManyRelationship]);
+                break;
+            case CreateCustomerRelationshipsRequest customer:
+                Set(customer.Lookup, "AttributeType", AttributeTypeCode.Customer);
+                AddLookup(customer.Lookup, customer.OneToManyRelationships);
+                break;
+            case { RequestName: "CreatePolymorphicLookupAttribute" }:
+                AddLookup((LookupAttributeMetadata)request.Parameters["Lookup"], (OneToManyRelationshipMetadata[])request.Parameters["OneToManyRelationships"]);
+                break;
+            case RetrieveRelationshipRequest retrieve:
+                return new RetrieveRelationshipResponse { Results = new ParameterCollection { ["RelationshipMetadata"] = FindRelationship(retrieve.Name) } };
+            case UpdateRelationshipRequest update:
+                FindRelationship(update.Relationship.SchemaName).CascadeConfiguration = ((OneToManyRelationshipMetadata)update.Relationship).CascadeConfiguration;
                 break;
             case CreateManyToManyRequest relationship:
                 var metadata = relationship.ManyToManyRelationship;
@@ -220,6 +231,27 @@ internal sealed class SchemaWorld
 
         return new OrganizationResponse();
     }
+
+    /// <summary>
+    /// A lookup column and its relationships, as Dataverse keeps them: the column (new, or an existing one that gets a
+    /// table more) lists every table it points to, and each relationship sits on the referencing table.
+    /// </summary>
+    private void AddLookup(LookupAttributeMetadata lookup, IEnumerable<OneToManyRelationshipMetadata> relationships)
+    {
+        foreach (var relationship in relationships)
+        {
+            var table = relationship.ReferencingEntity;
+            var logical = (lookup.LogicalName ?? lookup.SchemaName!).ToLowerInvariant();
+            var column = Tables[table].Attributes.OfType<LookupAttributeMetadata>().FirstOrDefault(a => a.LogicalName == logical) ?? AddColumn(table, lookup);
+            column.Targets = [.. (column.Targets ?? []).Append(relationship.ReferencedEntity).Distinct()];
+            relationship.ReferencingAttribute = logical;
+            relationship.IsCustomizable ??= new BooleanManagedProperty(true);
+            Set(Tables[table], "ManyToOneRelationships", Tables[table].ManyToOneRelationships.Append(relationship).ToArray());
+        }
+    }
+
+    public OneToManyRelationshipMetadata FindRelationship(string name) =>
+        Tables.Values.SelectMany(t => t.ManyToOneRelationships ?? []).First(r => string.Equals(r.SchemaName, name, StringComparison.OrdinalIgnoreCase));
 
     private void CreateTable(CreateEntityRequest create)
     {

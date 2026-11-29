@@ -49,10 +49,54 @@ public static class TableColumns
         DateTimeAttributeMetadata date => date.Format == DateTimeFormat.DateOnly ? ColumnType.DateOnly : ColumnType.DateTime,
         MultiSelectPicklistAttributeMetadata => ColumnType.MultiChoice,
         PicklistAttributeMetadata => ColumnType.Choice,
+        LookupAttributeMetadata { AttributeType: AttributeTypeCode.Customer } => ColumnType.Customer,
         LookupAttributeMetadata => ColumnType.Lookup,
         FileAttributeMetadata => ColumnType.File,
         ImageAttributeMetadata => ColumnType.Image,
         _ => null,
+    };
+
+    /// <summary>The cascades of a relationship behavior, as the maker portal sets them (Merge and rollup stay as given).</summary>
+    public static CascadeConfiguration Cascade(LookupBehavior behavior)
+    {
+        var all = behavior == LookupBehavior.Parental ? CascadeType.Cascade : CascadeType.NoCascade;
+        return new CascadeConfiguration
+        {
+            Assign = all,
+            Reparent = all,
+            Share = all,
+            Unshare = all,
+            Delete = behavior switch
+            {
+                LookupBehavior.Parental => CascadeType.Cascade,
+                LookupBehavior.RestrictDelete => CascadeType.Restrict,
+                _ => CascadeType.RemoveLink,
+            },
+            Merge = CascadeType.NoCascade,
+            RollupView = CascadeType.NoCascade,
+        };
+    }
+
+    /// <summary>The behavior a relationship's cascades match, or null when they are configured one by one.</summary>
+    public static LookupBehavior? BehaviorOf(CascadeConfiguration? cascade) =>
+        cascade is null ? null : Enum.GetValues<LookupBehavior>().Cast<LookupBehavior?>().FirstOrDefault(b =>
+        {
+            var wanted = Cascade(b!.Value);
+            return cascade.Assign == wanted.Assign && cascade.Reparent == wanted.Reparent && cascade.Share == wanted.Share
+                && cascade.Unshare == wanted.Unshare && cascade.Delete == wanted.Delete;
+        });
+
+    /// <summary>A cascade that makes the referencing table a child: anything but no cascade on assign, reparent, share or unshare, or cascading delete.</summary>
+    public static bool IsParental(CascadeConfiguration? cascade) =>
+        cascade is not null && (cascade.Delete == CascadeType.Cascade
+            || new[] { cascade.Assign, cascade.Reparent, cascade.Share, cascade.Unshare }.Any(c => c is CascadeType.Cascade or CascadeType.Active or CascadeType.UserOwned));
+
+    public static string RelationshipBehaviorName(LookupBehavior? behavior) => behavior switch
+    {
+        LookupBehavior.RestrictDelete => "restrictDelete",
+        LookupBehavior.Parental => "parental",
+        LookupBehavior.Referential => "referential",
+        _ => "custom",
     };
 
     public static AttributeRequiredLevel Level(RequiredLevel level) => level switch
@@ -115,6 +159,7 @@ public static class TableColumns
             {
                 MaxLength = column.MaxLength ?? 100,
                 FormatName = Format(column.Format ?? TextFormat.Text),
+                AutoNumberFormat = column.AutoNumberFormat,
             },
             ColumnType.Memo => new MemoAttributeMetadata { MaxLength = column.MaxLength ?? 2000, Format = StringFormat.TextArea },
             ColumnType.Integer => new IntegerAttributeMetadata
@@ -176,6 +221,7 @@ public static class TableColumns
             case ColumnType.Text:
                 parts.Add($"max length {column.MaxLength ?? 100}");
                 parts.Add($"format {FormatName(Format(column.Format ?? TextFormat.Text))}");
+                if (column.AutoNumberFormat is { } autoNumber) parts.Add($"autonumber {Quote(autoNumber)}");
                 break;
             case ColumnType.Memo:
                 parts.Add($"max length {column.MaxLength ?? 2000}");
@@ -263,6 +309,12 @@ public static class TableColumns
                 {
                     changes.Add(new ColumnChange("format", FormatName(text.FormatName), FormatName(Format(format)),
                         a => ((StringAttributeMetadata)a).FormatName = Format(format)));
+                }
+
+                if (column.AutoNumberFormat is { } autoNumberFormat && text.AutoNumberFormat != autoNumberFormat)
+                {
+                    changes.Add(new ColumnChange("autonumber", Quote(text.AutoNumberFormat), Quote(autoNumberFormat),
+                        a => ((StringAttributeMetadata)a).AutoNumberFormat = autoNumberFormat));
                 }
 
                 break;

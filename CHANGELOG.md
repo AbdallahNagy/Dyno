@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **MCP: `table_apply` makes more kinds of columns and sets relationship behavior.** Agents can create customer columns (account or contact), lookups to several tables, and autonumber text columns such as `INV-{SEQNUM:5}`. A lookup's `relationshipBehavior` sets what deleting, assigning or sharing the row it points to does: referential (the default), restrictDelete, or parental. Existing lookups can change behavior, and a multi-table lookup can get more tables. A second parental lookup on one table is refused with the reason.
+
 ## [2.0.1] - 2026-11-29
 
 ### Added

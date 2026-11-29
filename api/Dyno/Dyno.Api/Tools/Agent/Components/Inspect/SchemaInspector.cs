@@ -178,7 +178,8 @@ public sealed class SchemaInspector(IAgentClient client)
         int? precision = null;
         DateBehavior? behavior = null;
         List<OptionDefinition>? options = null;
-        string? globalChoice = null, trueLabel = null, falseLabel = null, target = null;
+        string? globalChoice = null, trueLabel = null, falseLabel = null, target = null, autoNumber = null;
+        List<string>? targets = null;
         int? maxSize = null;
 
         switch (attribute)
@@ -196,6 +197,7 @@ public sealed class SchemaInspector(IAgentClient client)
                     "textarea" => TextFormat.TextArea,
                     _ => TextFormat.Text,
                 };
+                if (text.AutoNumberFormat is { Length: > 0 } autoNumberFormat) autoNumber = autoNumberFormat;
                 break;
             case IntegerAttributeMetadata integer:
                 (min, max) = (integer.MinValue, integer.MaxValue);
@@ -226,8 +228,9 @@ public sealed class SchemaInspector(IAgentClient client)
                 if (choice.OptionSet?.IsGlobal == true) globalChoice = choice.OptionSet.Name;
                 else options = Options(choice.OptionSet, language);
                 break;
-            case LookupAttributeMetadata lookup:
-                target = lookup.Targets?.FirstOrDefault();
+            case LookupAttributeMetadata lookup when type == ColumnType.Lookup:
+                if (lookup.Targets is { Length: > 1 } several) targets = [.. several];
+                else target = lookup.Targets?.FirstOrDefault();
                 break;
             case FileAttributeMetadata file:
                 maxSize = file.MaxSizeInKB;
@@ -253,6 +256,8 @@ public sealed class SchemaInspector(IAgentClient client)
             TrueLabel = trueLabel,
             FalseLabel = falseLabel,
             Target = target,
+            Targets = targets,
+            AutoNumberFormat = autoNumber,
             MaxSizeInKb = maxSize,
         };
     }

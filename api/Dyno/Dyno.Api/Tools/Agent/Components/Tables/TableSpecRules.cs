@@ -93,6 +93,11 @@ public static partial class TableSpecRules
         Only(column.FalseLabel is not null, "falseLabel", "boolean", ColumnType.Boolean);
         Only(column.Target is not null, "target", "lookup", ColumnType.Lookup);
         Only(column.RelationshipName is not null, "relationshipName", "lookup", ColumnType.Lookup);
+        Only(column.Targets is not null, "targets", "lookup", ColumnType.Lookup);
+        Only(column.RelationshipBehavior is not null, "relationshipBehavior", "lookup and customer", ColumnType.Lookup, ColumnType.Customer);
+        Only(column.AutoNumberFormat is not null, "autoNumberFormat", "text", ColumnType.Text);
+        if (column.AutoNumberFormat is { } autoNumber && !autoNumber.Contains("{SEQNUM:", StringComparison.Ordinal))
+            throw Invalid($"{at}.autoNumberFormat needs a sequence number, for example {{SEQNUM:5}}.");
         Only(column.MaxSizeInKb is not null, "maxSizeInKb", "file", ColumnType.File);
 
         if (column.MaxLength is { } length)
@@ -139,8 +144,21 @@ public static partial class TableSpecRules
 
         if (type == ColumnType.Lookup)
         {
-            if (string.IsNullOrWhiteSpace(column.Target)) throw Invalid($"{at}.target is required for a lookup.");
-            LogicalName(column.Target!, $"{at}.target");
+            if (column.Targets is { } targets)
+            {
+                if (column.Target is not null) throw Invalid($"{at}: give target or targets, not both.");
+                if (targets.Count < 2) throw Invalid($"{at}.targets needs two or more tables; for one table use target.");
+                foreach (var name in targets) LogicalName(name, $"{at}.targets");
+                if (targets.Distinct(StringComparer.OrdinalIgnoreCase).Count() != targets.Count) throw Invalid($"{at}.targets lists a table twice.");
+                if (column.RelationshipName is not null) throw Invalid($"{at}: a multi-table lookup names its relationships itself; leave relationshipName out.");
+                if (column.RelationshipBehavior == LookupBehavior.Parental) throw Invalid($"{at}: a multi-table lookup cannot be parental.");
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(column.Target)) throw Invalid($"{at}.target is required for a lookup.");
+                LogicalName(column.Target!, $"{at}.target");
+            }
+
             if (column.RelationshipName is { } relationship) SchemaName(relationship, $"{at}.relationshipName");
         }
     }

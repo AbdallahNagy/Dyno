@@ -89,6 +89,7 @@ public enum ColumnType
     [JsonStringEnumMemberName("choice")] Choice,
     [JsonStringEnumMemberName("multichoice")] MultiChoice,
     [JsonStringEnumMemberName("lookup")] Lookup,
+    [JsonStringEnumMemberName("customer")] Customer,
     [JsonStringEnumMemberName("file")] File,
     [JsonStringEnumMemberName("image")] Image,
 }
@@ -117,6 +118,14 @@ public enum DateBehavior
     [JsonStringEnumMemberName("userLocal")] UserLocal,
     [JsonStringEnumMemberName("dateOnly")] DateOnly,
     [JsonStringEnumMemberName("timeZoneIndependent")] TimeZoneIndependent,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<LookupBehavior>))]
+public enum LookupBehavior
+{
+    [JsonStringEnumMemberName("referential")] Referential,
+    [JsonStringEnumMemberName("restrictDelete")] RestrictDelete,
+    [JsonStringEnumMemberName("parental")] Parental,
 }
 
 [Description("A column. schemaName finds it; its type cannot change once created.")]
@@ -168,6 +177,15 @@ public sealed class ColumnDefinition
 
     [Description("lookup only: the logical name of the table it points to. Fixed once created.")]
     public string? Target { get; init; }
+
+    [Description("lookup only, instead of target: two or more tables, for a lookup that can point to any of them. Tables can be added later, not taken away.")]
+    public List<string>? Targets { get; init; }
+
+    [Description("lookup and customer: what the row it points to does to rows of this table. referential (default): deleting it clears the lookup. restrictDelete: it cannot be deleted while rows point to it. parental: deleting, assigning, sharing and reparenting it carry down to these rows; a table has at most one parental lookup.")]
+    public LookupBehavior? RelationshipBehavior { get; init; }
+
+    [Description("text only: makes the column an autonumber, for example INV-{SEQNUM:5}-{RANDSTRING:3}. Needs {SEQNUM:n}.")]
+    public string? AutoNumberFormat { get; init; }
 
     [Description("lookup only: the relationship's schema name. Default <prefix>_<target>_<table>_<column>.")]
     public string? RelationshipName { get; init; }

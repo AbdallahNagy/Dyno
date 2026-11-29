@@ -556,6 +556,21 @@ Decisions made while building:
 
 Next: branches (step 2), then stage workflows, process order and stages on other tables (step 3). Flows with those read back with problems and are not rewritten.
 
+## Table column types status
+
+Built on 2026-11-29 in `Components/Tables` (gap analysis, column types and relationship behavior):
+
+| Part | How |
+|---|---|
+| `customer` columns | `CreateCustomerRelationshipsRequest`: one lookup, relationships `<prefix>_account_<table>_<column>` and `<prefix>_contact_<table>_<column>` |
+| Lookups to several tables (`targets`) | `CreatePolymorphicLookupAttribute`, one relationship per table named like a single-table lookup's; unsupported before 9.2. More tables are added with `CreateOneToManyRequest` on the existing column; a single-table lookup is not turned into one |
+| `relationshipBehavior` on lookups and customer columns | referential (delete removes the link), restrictDelete, parental (assign, reparent, share, unshare and delete cascade), as the maker portal presets. Existing relationships change with `UpdateRelationshipRequest`, keeping merge and rollup. A second parental lookup on a table, or a custom parent of a system table, is blocked with the reason |
+| `autoNumberFormat` on text columns | `StringAttributeMetadata.AutoNumberFormat`; needs `{SEQNUM:n}` |
+
+`inspect_schema` describes customer columns, `targets` and `autoNumberFormat`; the relationship behavior is not in the column shape yet. Not verified live yet.
+
+Next: formula, calculated and rollup columns.
+
 ## Open questions
 
 1. **On-premises versions.** Which Dynamics 365 on-premises versions must be supported (for example 9.0 and 9.1 only)? This decides several lines of the parity table.

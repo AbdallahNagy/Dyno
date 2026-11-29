@@ -531,8 +531,99 @@ public sealed class TablePlannerTests
         ]));
 
         Assert.Equal(PlanStepKind.Run, plan.Steps[1].Kind);
-        Assert.Equal("lookup to new_project, 'Parent', relationship new_new_project_new_project_parentid, required none", plan.Steps[1].Detail);
+        Assert.Equal("lookup to new_project, 'Parent', relationship new_new_project_new_project_parentid, required none, behavior referential", plan.Steps[1].Detail);
         Assert.Equal((PlanStepKind.Blocked, "Table new_vendor does not exist. Create it first, then apply this spec again."), (plan.Steps[2].Kind, plan.Steps[2].Reason));
+    }
+
+    [Fact]
+    public async Task Creates_parental_customer_multi_table_and_autonumber_columns_and_then_plans_nothing()
+    {
+        world.AddTable("account", "Account", "Accounts", primary: "name");
+        world.AddTable("contact", "Contact", "Contacts", primary: "fullname");
+        world.AddTable("new_Vendor", "Vendor", "Vendors");
+        var spec = Spec(columns:
+        [
+            new() { SchemaName = "new_ProgramId", Type = ColumnType.Lookup, DisplayName = "Program", Target = "account", RelationshipBehavior = LookupBehavior.Parental },
+            new() { SchemaName = "new_CustomerId", Type = ColumnType.Customer, DisplayName = "Customer" },
+            new() { SchemaName = "new_PartyId", Type = ColumnType.Lookup, DisplayName = "Party", Targets = ["account", "new_vendor"], RelationshipBehavior = LookupBehavior.RestrictDelete },
+            new() { SchemaName = "new_Number", Type = ColumnType.Text, DisplayName = "Number", AutoNumberFormat = "PRJ-{SEQNUM:5}" },
+        ]);
+
+        var plan = await world.PlanAsync(spec);
+        Assert.Contains(plan.Steps, s => s.Op == "createLookup" && s.Detail!.EndsWith("behavior parental", StringComparison.Ordinal));
+        Assert.Contains(plan.Steps, s => s.Op == "createCustomer" && s.Detail!.StartsWith("customer (account or contact), 'Customer', relationships new_account_new_project_customerid, new_contact_new_project_customerid", StringComparison.Ordinal));
+        Assert.Contains(plan.Steps, s => s.Op == "createLookup" && s.Detail!.StartsWith("lookup to account, new_vendor, 'Party', relationships new_account_new_project_partyid, new_new_vendor_new_project_partyid", StringComparison.Ordinal));
+        Assert.Contains(plan.Steps, s => s.Op == "createColumn" && s.Detail!.Contains("autonumber 'PRJ-{SEQNUM:5}'", StringComparison.Ordinal));
+
+        var result = await world.ApplyAsync(spec);
+
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        var relationships = world.Tables["new_project"].ManyToOneRelationships;
+        Assert.Equal(CascadeType.Cascade, relationships.Single(r => r.ReferencingAttribute == "new_programid").CascadeConfiguration.Delete);
+        Assert.Equal(2, relationships.Count(r => r.ReferencingAttribute == "new_customerid"));
+        Assert.Equal(AttributeTypeCode.Customer, world.Column("new_project", "new_customerid").AttributeType);
+        Assert.Equal(["account", "new_vendor"], ((LookupAttributeMetadata)world.Column("new_project", "new_partyid")).Targets);
+        Assert.All(relationships.Where(r => r.ReferencingAttribute == "new_partyid"), r => Assert.Equal(CascadeType.Restrict, r.CascadeConfiguration.Delete));
+        Assert.Equal("PRJ-{SEQNUM:5}", ((StringAttributeMetadata)world.Column("new_project", "new_number")).AutoNumberFormat);
+        Assert.Empty((await world.PlanAsync(spec)).Steps);
+    }
+
+    [Fact]
+    public async Task Changes_a_lookups_behavior_and_refuses_a_second_parent()
+    {
+        world.AddTable("account", "Account", "Accounts", primary: "name");
+        world.AddTable("contact", "Contact", "Contacts", primary: "fullname");
+        var first = Spec(columns:
+        [
+            new() { SchemaName = "new_AccountId", Type = ColumnType.Lookup, DisplayName = "Account", Target = "account" },
+            new() { SchemaName = "new_ContactId", Type = ColumnType.Lookup, DisplayName = "Contact", Target = "contact" },
+        ]);
+        await world.ApplyAsync(first);
+        var parental = Spec(columns:
+        [
+            new() { SchemaName = "new_AccountId", Type = ColumnType.Lookup, Target = "account", RelationshipBehavior = LookupBehavior.Parental },
+        ]);
+
+        var step = Assert.Single((await world.PlanAsync(parental)).Steps);
+        Assert.Equal(("updateRelationship", "new_account_new_project_accountid"), (step.Op, step.Target));
+        Assert.StartsWith("behavior referential → parental (account → new_project.new_accountid); deleting a account row then deletes its new_project rows", step.Detail);
+        Assert.Equal(ApplyOutcome.Applied, (await world.ApplyAsync(parental)).Outcome);
+        Assert.Equal(CascadeType.Cascade, world.FindRelationship("new_account_new_project_accountid").CascadeConfiguration.Assign);
+        Assert.Empty((await world.PlanAsync(parental)).Steps);
+
+        var second = await world.PlanAsync(Spec(columns:
+        [
+            new() { SchemaName = "new_ContactId", Type = ColumnType.Lookup, Target = "contact", RelationshipBehavior = LookupBehavior.Parental },
+        ]));
+        var blocked = Assert.Single(second.Steps);
+        Assert.Equal(PlanStepKind.Blocked, blocked.Kind);
+        Assert.Contains("already has a parental lookup, new_accountid", blocked.Reason);
+    }
+
+    [Fact]
+    public async Task Adds_a_table_to_a_multi_table_lookup_but_not_to_a_single_table_one()
+    {
+        world.AddTable("account", "Account", "Accounts", primary: "name");
+        world.AddTable("contact", "Contact", "Contacts", primary: "fullname");
+        world.AddTable("new_Vendor", "Vendor", "Vendors");
+        await world.ApplyAsync(Spec(columns:
+        [
+            new() { SchemaName = "new_PartyId", Type = ColumnType.Lookup, DisplayName = "Party", Targets = ["account", "contact"] },
+            new() { SchemaName = "new_AccountId", Type = ColumnType.Lookup, DisplayName = "Account", Target = "account" },
+        ]));
+        var more = Spec(columns:
+        [
+            new() { SchemaName = "new_PartyId", Type = ColumnType.Lookup, Targets = ["account", "contact", "new_vendor"] },
+            new() { SchemaName = "new_AccountId", Type = ColumnType.Lookup, Targets = ["account", "contact"] },
+        ]);
+
+        var plan = await world.PlanAsync(more);
+
+        var add = plan.Steps.Single(s => s.Op == "addLookupTarget" && s.Kind == PlanStepKind.Run);
+        Assert.Equal("new_partyid can also point to new_vendor; relationship new_new_vendor_new_project_partyid, behavior referential", add.Detail);
+        Assert.Contains(plan.Steps, s => s.Kind == PlanStepKind.Blocked && s.Reason!.Contains("new_accountid is a lookup to account only"));
+        await world.ApplyAsync(Spec(columns: [more.Columns![0]]));
+        Assert.Equal(["account", "contact", "new_vendor"], ((LookupAttributeMetadata)world.Column("new_project", "new_partyid")).Targets);
     }
 
     [Fact]
@@ -612,6 +703,12 @@ public sealed class TablePlannerTests
     [InlineData("""{"schemaName":"new_A","type":"datetime","behavior":"dateOnly"}""", "behavior dateOnly needs type dateonly")]
     [InlineData("""{"schemaName":"new_A","type":"decimal","precision":11}""", "precision must be from 0 to 10")]
     [InlineData("""{"schemaName":"new A","type":"text"}""", "must be a schema name")]
+    [InlineData("""{"schemaName":"new_A","type":"lookup","targets":["account"]}""", "targets needs two or more tables")]
+    [InlineData("""{"schemaName":"new_A","type":"lookup","target":"account","targets":["account","contact"]}""", "give target or targets, not both")]
+    [InlineData("""{"schemaName":"new_A","type":"lookup","targets":["account","contact"],"relationshipBehavior":"parental"}""", "multi-table lookup cannot be parental")]
+    [InlineData("""{"schemaName":"new_A","type":"text","autoNumberFormat":"INV-1"}""", "needs a sequence number")]
+    [InlineData("""{"schemaName":"new_A","type":"integer","autoNumberFormat":"{SEQNUM:4}"}""", "autoNumberFormat is only for text columns")]
+    [InlineData("""{"schemaName":"new_A","type":"text","relationshipBehavior":"parental"}""", "relationshipBehavior is only for lookup and customer columns")]
     public void Bad_column_specs_say_what_to_change(string column, string message)
     {
         var spec = new ApplyFamily<TableApplySpec>("table", Planner()).ReadSpec(

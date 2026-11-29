@@ -283,6 +283,11 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             }
 
             UpdateColumn(column, existing);
+            if (existing is LookupAttributeMetadata lookup)
+            {
+                if (column.Targets is { } targets) await AddLookupTargetsAsync(column, lookup, targets, ct);
+                if (column.RelationshipBehavior is { } behavior) await RelationshipBehaviorAsync(logical, behavior, ct);
+            }
         }
 
         private void UpdateColumn(ColumnDefinition column, AttributeMetadata existing)
@@ -321,8 +326,8 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
 
             switch (existing)
             {
-                case LookupAttributeMetadata lookup when column.Target is { } target:
-                    if (!(lookup.Targets ?? []).Contains(target, StringComparer.OrdinalIgnoreCase))
+                case LookupAttributeMetadata lookup:
+                    if (column.Target is { } target && !(lookup.Targets ?? []).Contains(target, StringComparer.OrdinalIgnoreCase))
                     {
                         Steps.Add(PlanStep.Blocked("updateColumn", logical,
                             $"{logical} points to {string.Join(", ", lookup.Targets ?? [])}; a lookup's target is fixed once created. Use a new lookup column."));
@@ -471,7 +476,14 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
 
             if (column.Type == ColumnType.Lookup)
             {
-                await NewLookupAsync(column, logical, ct);
+                if (column.Targets is not null) await NewMultiTableLookupAsync(column, logical, ct);
+                else await NewLookupAsync(column, logical, ct);
+                return;
+            }
+
+            if (column.Type == ColumnType.Customer)
+            {
+                await NewCustomerAsync(column, logical, ct);
                 return;
             }
 
@@ -554,7 +566,14 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             if (column.Description is { } description) lookup.Description = Labels.Make(description, language);
             if (column.AuditEnabled is { } audit) lookup.IsAuditEnabled = new BooleanManagedProperty(audit);
 
-            var detail = $"lookup to {target}, {Quote(column.DisplayName)}, relationship {relationship}, required {(column.RequiredLevel ?? RequiredLevel.None).ToString().ToLowerInvariant()}";
+            var behavior = column.RelationshipBehavior ?? LookupBehavior.Referential;
+            if (behavior == LookupBehavior.Parental && ParentalProblem(logical, referenced) is { } problem)
+            {
+                Steps.Add(PlanStep.Blocked("createLookup", logical, problem));
+                return;
+            }
+
+            var detail = $"lookup to {target}, {Quote(column.DisplayName)}, relationship {relationship}, required {(column.RequiredLevel ?? RequiredLevel.None).ToString().ToLowerInvariant()}, behavior {RelationshipBehaviorName(behavior)}";
             if (column.Description is { } text) detail += $", description {Quote(text)}";
             if (column.AuditEnabled is { } auditOn) detail += $", audit {OnOff(auditOn)}";
 
@@ -573,21 +592,232 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                         ReferencedAttribute = referenced?.PrimaryIdAttribute ?? $"{target}id",
                         ReferencingEntity = table,
                         IsValidForAdvancedFind = true,
-                        CascadeConfiguration = new CascadeConfiguration
-                        {
-                            Assign = CascadeType.NoCascade,
-                            Delete = CascadeType.RemoveLink,
-                            Merge = CascadeType.NoCascade,
-                            Reparent = CascadeType.NoCascade,
-                            Share = CascadeType.NoCascade,
-                            Unshare = CascadeType.NoCascade,
-                            RollupView = CascadeType.NoCascade,
-                        },
+                        CascadeConfiguration = Cascade(behavior),
                         AssociatedMenuConfiguration = Menu(),
                     },
                 },
                 Publishes = self ? Publish : [.. Publish, new PublishTarget(PublishKind.Entity, target)],
             });
+        }
+
+        /// <summary>A new lookup's metadata: name, label, required level, description and audit from the spec.</summary>
+        private LookupAttributeMetadata NewLookupMetadata(ColumnDefinition column)
+        {
+            var lookup = new LookupAttributeMetadata
+            {
+                SchemaName = column.SchemaName,
+                DisplayName = Labels.Make(column.DisplayName!, language),
+                RequiredLevel = new AttributeRequiredLevelManagedProperty(Level(column.RequiredLevel ?? RequiredLevel.None)),
+            };
+            if (column.Description is { } description) lookup.Description = Labels.Make(description, language);
+            if (column.AuditEnabled is { } audit) lookup.IsAuditEnabled = new BooleanManagedProperty(audit);
+            return lookup;
+        }
+
+        private string RelationshipNameFor(string target, string logical) =>
+            PolymorphicLookupRules.TruncateRelationshipSchemaName($"{solution.Prefix}_{target}_{table}_{logical[(solution.Prefix.Length + 1)..]}");
+
+        private OneToManyRelationshipMetadata Relationship(string name, string target, EntityMetadata? referenced, LookupBehavior behavior, string? referencingAttribute = null) => new()
+        {
+            SchemaName = name,
+            ReferencedEntity = target,
+            ReferencedAttribute = referenced?.PrimaryIdAttribute ?? $"{target}id",
+            ReferencingEntity = table,
+            ReferencingAttribute = referencingAttribute,
+            IsValidForAdvancedFind = true,
+            CascadeConfiguration = Cascade(behavior),
+            AssociatedMenuConfiguration = Menu(),
+        };
+
+        /// <summary>
+        /// Why this table cannot get a parental lookup, or null: it already has one (a table has at most one parent),
+        /// or it is a system table and the parent a custom table.
+        /// </summary>
+        private string? ParentalProblem(string logical, EntityMetadata? referenced)
+        {
+            var other = current?.ManyToOneRelationships?.FirstOrDefault(r =>
+                !string.Equals(r.ReferencingAttribute, logical, StringComparison.OrdinalIgnoreCase) && IsParental(r.CascadeConfiguration));
+            if (other is not null)
+                return $"{table} already has a parental lookup, {other.ReferencingAttribute} (relationship {other.SchemaName}); a table has at most one. Use referential or restrictDelete.";
+            if (current is { IsCustomEntity: false } && referenced is { IsCustomEntity: true })
+                return $"{table} is a system table and {referenced.LogicalName} a custom table; a custom table cannot be the parent of a system table.";
+            return null;
+        }
+
+        /// <summary>The tables a lookup points to, read before planning; a missing one blocks the step.</summary>
+        private async Task<Dictionary<string, EntityMetadata?>?> TargetsAsync(string op, string logical, IEnumerable<string> targets, CancellationToken ct)
+        {
+            var found = new Dictionary<string, EntityMetadata?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var target in targets)
+            {
+                var self = string.Equals(target, table, StringComparison.OrdinalIgnoreCase);
+                var referenced = self ? current : await context.Metadata.TableAsync(target, ct);
+                if (referenced is null && !self)
+                {
+                    Steps.Add(PlanStep.Blocked(op, logical, $"Table {target} does not exist. Create it first, then apply this spec again."));
+                    return null;
+                }
+
+                found[target] = referenced;
+            }
+
+            return found;
+        }
+
+        /// <summary>
+        /// A lookup that points to several tables, made with CreatePolymorphicLookupAttribute: one relationship per
+        /// table, named like a single-table lookup's. Dataverse has the message from version 9.2.
+        /// </summary>
+        private async Task NewMultiTableLookupAsync(ColumnDefinition column, string logical, CancellationToken ct)
+        {
+            if (context.Capabilities.ParsedVersion is { } version && version < new Version(9, 2))
+            {
+                Steps.Add(PlanStep.Unsupported("createLookup", logical,
+                    $"Lookups to several tables need Dataverse 9.2 or later; this environment is {version}.",
+                    "Use one lookup column per table."));
+                return;
+            }
+
+            var targets = column.Targets!;
+            if (await TargetsAsync("createLookup", logical, targets, ct) is not { } referenced) return;
+            var behavior = column.RelationshipBehavior ?? LookupBehavior.Referential;
+            var relationships = targets.Select(target =>
+            {
+                var name = RelationshipNameFor(target, logical);
+                CheckPrefix(name);
+                return Relationship(name, target, referenced[target], behavior);
+            }).ToArray();
+
+            var detail = $"lookup to {string.Join(", ", targets)}, {Quote(column.DisplayName)}, relationships {string.Join(", ", relationships.Select(r => r.SchemaName))}, required {(column.RequiredLevel ?? RequiredLevel.None).ToString().ToLowerInvariant()}, behavior {RelationshipBehaviorName(behavior)}";
+            if (column.Description is { } text) detail += $", description {Quote(text)}";
+            if (column.AuditEnabled is { } auditOn) detail += $", audit {OnOff(auditOn)}";
+            Steps.Add(new PlanStep
+            {
+                Op = "createLookup",
+                Target = logical,
+                Detail = detail,
+                Request = new OrganizationRequest("CreatePolymorphicLookupAttribute")
+                {
+                    ["Lookup"] = NewLookupMetadata(column),
+                    ["OneToManyRelationships"] = relationships,
+                },
+                Publishes = [.. Publish, .. targets.Where(t => !string.Equals(t, table, StringComparison.OrdinalIgnoreCase)).Select(t => new PublishTarget(PublishKind.Entity, t))],
+            });
+        }
+
+        /// <summary>Tables added to a multi-table lookup: one relationship each, on the existing column.</summary>
+        private async Task AddLookupTargetsAsync(ColumnDefinition column, LookupAttributeMetadata lookup, List<string> targets, CancellationToken ct)
+        {
+            var logical = lookup.LogicalName;
+            var now = lookup.Targets ?? [];
+            if (now.Length < 2)
+            {
+                Steps.Add(PlanStep.Blocked("addLookupTarget", logical,
+                    $"{logical} is a lookup to {string.Join(", ", now)} only; it cannot become a lookup to several tables. Use a new lookup column."));
+                return;
+            }
+
+            var added = targets.Where(t => !now.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList();
+            if (added.Count == 0) return;
+            if (await TargetsAsync("addLookupTarget", logical, added, ct) is not { } referenced) return;
+            var behavior = column.RelationshipBehavior ?? LookupBehavior.Referential;
+            foreach (var target in added)
+            {
+                var name = RelationshipNameFor(target, logical);
+                CheckPrefix(name);
+                Steps.Add(new PlanStep
+                {
+                    Op = "addLookupTarget",
+                    Target = logical,
+                    Detail = $"{logical} can also point to {target}; relationship {name}, behavior {RelationshipBehaviorName(behavior)}",
+                    Request = new CreateOneToManyRequest { Lookup = lookup, OneToManyRelationship = Relationship(name, target, referenced[target], behavior, logical) },
+                    Publishes = string.Equals(target, table, StringComparison.OrdinalIgnoreCase) ? Publish : [.. Publish, new PublishTarget(PublishKind.Entity, target)],
+                });
+            }
+        }
+
+        /// <summary>A customer column: one lookup with relationships to account and contact.</summary>
+        private async Task NewCustomerAsync(ColumnDefinition column, string logical, CancellationToken ct)
+        {
+            string[] targets = ["account", "contact"];
+            if (await TargetsAsync("createCustomer", logical, targets, ct) is not { } referenced) return;
+            var behavior = column.RelationshipBehavior ?? LookupBehavior.Referential;
+            if (behavior == LookupBehavior.Parental && ParentalProblem(logical, null) is { } problem)
+            {
+                Steps.Add(PlanStep.Blocked("createCustomer", logical, problem));
+                return;
+            }
+
+            var relationships = targets.Select(target =>
+            {
+                var name = RelationshipNameFor(target, logical);
+                CheckPrefix(name);
+                return Relationship(name, target, referenced[target], behavior);
+            }).ToArray();
+            var detail = $"customer (account or contact), {Quote(column.DisplayName)}, relationships {string.Join(", ", relationships.Select(r => r.SchemaName))}, required {(column.RequiredLevel ?? RequiredLevel.None).ToString().ToLowerInvariant()}, behavior {RelationshipBehaviorName(behavior)}";
+            if (column.Description is { } text) detail += $", description {Quote(text)}";
+            if (column.AuditEnabled is { } auditOn) detail += $", audit {OnOff(auditOn)}";
+            Steps.Add(new PlanStep
+            {
+                Op = "createCustomer",
+                Target = logical,
+                Detail = detail,
+                Request = new CreateCustomerRelationshipsRequest { Lookup = NewLookupMetadata(column), OneToManyRelationships = relationships },
+                Publishes = [.. Publish, new PublishTarget(PublishKind.Entity, "account"), new PublishTarget(PublishKind.Entity, "contact")],
+            });
+        }
+
+        /// <summary>
+        /// Sets the relationship behavior of an existing lookup or customer column: every relationship of the column
+        /// gets the cascades of the behavior. Merge and rollup keep what they have.
+        /// </summary>
+        private async Task RelationshipBehaviorAsync(string logical, LookupBehavior behavior, CancellationToken ct)
+        {
+            var relationships = current?.ManyToOneRelationships?
+                .Where(r => string.Equals(r.ReferencingAttribute, logical, StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
+            foreach (var relationship in relationships)
+            {
+                var now = BehaviorOf(relationship.CascadeConfiguration);
+                if (now == behavior) continue;
+                var name = relationship.SchemaName;
+                var from = RelationshipBehaviorName(now);
+                if (relationship.IsCustomizable is { Value: false })
+                {
+                    Steps.Add(PlanStep.Blocked("updateRelationship", name, $"Relationship {name} is managed and not customizable."));
+                    continue;
+                }
+
+                if (behavior == LookupBehavior.Parental && ParentalProblem(logical, await context.Metadata.TableAsync(relationship.ReferencedEntity, ct)) is { } problem)
+                {
+                    Steps.Add(PlanStep.Blocked("updateRelationship", name, problem));
+                    continue;
+                }
+
+                var wanted = Cascade(behavior);
+                Steps.Add(new PlanStep
+                {
+                    Op = "updateRelationship",
+                    Target = name,
+                    Detail = $"behavior {from} → {RelationshipBehaviorName(behavior)} ({relationship.ReferencedEntity} → {table}.{logical})"
+                        + (behavior == LookupBehavior.Parental ? $"; deleting a {relationship.ReferencedEntity} row then deletes its {table} rows" : ""),
+                    Publishes = Publish,
+                    Action = async (step, token) =>
+                    {
+                        var read = (RetrieveRelationshipResponse)await step.Client.ExecuteAsync(new RetrieveRelationshipRequest { Name = name, RetrieveAsIfPublished = true }, token);
+                        var metadata = (OneToManyRelationshipMetadata)read.RelationshipMetadata;
+                        var cascade = metadata.CascadeConfiguration ?? new CascadeConfiguration();
+                        cascade.Assign = wanted.Assign;
+                        cascade.Reparent = wanted.Reparent;
+                        cascade.Share = wanted.Share;
+                        cascade.Unshare = wanted.Unshare;
+                        cascade.Delete = wanted.Delete;
+                        metadata.CascadeConfiguration = cascade;
+                        var update = new UpdateRelationshipRequest { Relationship = metadata, MergeLabels = true };
+                        if (step.SolutionUniqueName is { } solutionName) update.SolutionUniqueName = solutionName;
+                        await step.Client.ExecuteAsync(update, token);
+                    },
+                });
+            }
         }
 
         private async Task<OptionSetMetadata?> GlobalChoiceAsync(string name, CancellationToken ct)

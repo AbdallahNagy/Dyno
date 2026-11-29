@@ -94,6 +94,7 @@
               "choice",
               "multichoice",
               "lookup",
+              "customer",
               "file",
               "image"
             ]
@@ -183,6 +184,25 @@
           },
           "target": {
             "description": "lookup only: the logical name of the table it points to. Fixed once created.",
+            "type": "string"
+          },
+          "targets": {
+            "description": "lookup only, instead of target: two or more tables, for a lookup that can point to any of them. Tables can be added later, not taken away.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "relationshipBehavior": {
+            "description": "lookup and customer: what the row it points to does to rows of this table. referential (default): deleting it clears the lookup. restrictDelete: it cannot be deleted while rows point to it. parental: deleting, assigning, sharing and reparenting it carry down to these rows; a table has at most one parental lookup.",
+            "enum": [
+              "referential",
+              "restrictDelete",
+              "parental"
+            ]
+          },
+          "autoNumberFormat": {
+            "description": "text only: makes the column an autonumber, for example INV-{SEQNUM:5}-{RANDSTRING:3}. Needs {SEQNUM:n}.",
             "type": "string"
           },
           "relationshipName": {
