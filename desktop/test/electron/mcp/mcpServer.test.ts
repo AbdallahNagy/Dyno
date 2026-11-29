@@ -72,6 +72,7 @@ describe("MCP server", () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       "connections_list",
+      "connector_inspect",
       "inspect_schema",
       "inspect_solution",
       "inspect_ui",

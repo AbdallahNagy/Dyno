@@ -41,7 +41,7 @@ const project = {
 };
 
 describe("the first release tool set", () => {
-  it("is 25 tools in their Settings groups, within the tool budget", () => {
+  it("is 27 tools in their Settings groups, within the tool budget", () => {
     expect(measureToolBudget(AGENT_TOOLS).problems).toEqual([]);
     expect(registry.tools().map((t) => [t.name, t.group, t.effect])).toEqual([
       ["connections_list", "connections", "read"],
@@ -50,6 +50,7 @@ describe("the first release tool set", () => {
       ["inspect_solution", "read", "read"],
       ["records_query", "read", "read"],
       ["solution_export", "solutions", "read"],
+      ["connector_inspect", "read", "read"],
       ["records_write", "records", "change"],
       ["table_apply", "schema", "change"],
       ["choice_apply", "schema", "change"],
@@ -75,7 +76,7 @@ describe("the first release tool set", () => {
 
   it("counts every tool under Read, Change or Destructive in Settings, by the effect its description states", () => {
     const count = (effect: string) => registry.tools().filter((t) => t.effect === effect).length;
-    expect([count("read"), count("change"), count("destructive")]).toEqual([6, 17, 3]);
+    expect([count("read"), count("change"), count("destructive")]).toEqual([7, 17, 3]);
     expect(registry.tools().filter((t) => t.perCall).map((t) => t.name)).toHaveLength(20);
   });
 
@@ -207,7 +208,7 @@ describe("the first release tool set", () => {
 describe("read tools", () => {
   it("are read-only and say so", () => {
     const reads = AGENT_TOOLS.filter((t) => t.effect === "read");
-    expect(reads.map((t) => t.name)).toEqual(["connections_list", "inspect_schema", "inspect_ui", "inspect_solution", "records_query", "solution_export"]);
+    expect(reads.map((t) => t.name)).toEqual(["connections_list", "inspect_schema", "inspect_ui", "inspect_solution", "records_query", "solution_export", "connector_inspect"]);
     expect(reads.every((t) => t.description.includes("Read-only."))).toBe(true);
   });
 

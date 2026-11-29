@@ -62,7 +62,7 @@ The agent never needs to know where the environment runs. The same tool list, th
 
 **Proof.** Every live test and every eval scenario runs against one online and one on-premises sandbox, and a parity check compares the two result shapes (see Making sure it works).
 
-## The tool set: 26 tools, replacing 57
+## The tool set: 27 tools, replacing 57
 
 ### Read: run without asking
 
@@ -76,6 +76,7 @@ The agent never needs to know where the environment runs. The same tool list, th
 | `inspect_solution` | Kinds: solution, solutioncomponents, layers, publisher, envvar, connectionreference, pluginassembly, pluginstep, customapi, process, bpf, flow. | `solutions_list*` (4), `plugins_list`, `plugins_get_step_options`, `envvars_list` |
 | `records_query` | FetchXML, or a table with a simple filter and columns. One record by id is the same call. Pages. | `records_query`, `records_get` |
 | `solution_export` | Exports a solution as managed or unmanaged to a local `.zip`. | (new) |
+| `connector_inspect` | Power Automate connectors, online: search by name, list operations, one operation's flow-style parameters with a ready action block for `flow_apply`. Calls the Power Automate API from main, not the sidecar. | (new) |
 
 ### Change: ask, unless the connection allows changes. The effect comes from the plan.
 
@@ -555,6 +556,18 @@ Decisions made while building:
 - **The reader matches by local name**, so flows saved with `Version=7.0.0.0` namespaces read the same as new ones.
 
 Next: branches (step 2), then stage workflows, process order and stages on other tables (step 3). Flows with those read back with problems and are not rewritten.
+
+## Cloud flow tooling status
+
+Step 0 (tokens for the Power Automate and Power Apps APIs) and step 1 (`connector_inspect`) built on 2026-11-29. The server offers 27 tools.
+
+| Part | Where |
+|---|---|
+| A token for another audience for a connection's account: silent, then one consent window | `desktop/src/electron/auth.ts` (`acquireTokenForAudience`), `connectionIpc.ts` (`resolveAudienceToken`) |
+| Power Platform caller: environment id from `RetrieveCurrentOrganization`, `{environment}` in paths, error mapping | `desktop/src/electron/mcp/powerPlatform.ts` |
+| `connector_inspect`: search, operations, operation; definitions cached per environment for 30 minutes | `desktop/src/electron/mcp/tools/connectors.ts` |
+
+Open: whether Dyno's client id gets tokens for `service.flow.microsoft.com` without a new app registration. Next: checks before saving in `flow_apply` (step 2), then the ready-to-turn-on check (step 3).
 
 ## Open questions
 

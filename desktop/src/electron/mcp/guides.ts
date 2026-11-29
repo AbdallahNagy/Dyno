@@ -27,6 +27,8 @@ classic workflow with process_apply (see dyno://guides/classic-workflows).
   "state": "on"
 }
 
+- Before writing a connector action, call connector_inspect: mode operations finds the operationId, mode operation
+  gives the exact parameter keys and a ready action block.
 - definition is the Logic Apps workflow definition: triggers and actions. Dyno adds $schema, contentVersion
   and the $connections and $authentication parameters when they are missing.
 - Every action or trigger that calls a connector names it in inputs.host.connectionName. Each connectionName needs

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **MCP: agents can look up Power Automate connectors.** A new read tool, `connector_inspect`, finds connectors by name, lists a connector's actions and triggers, and gives one operation's exact parameter keys, required flags and allowed values, with a ready action block for `flow_apply`. Agents no longer have to know operation ids by heart. It is online only, and the first call may ask the user to sign in once more for the Power Automate API.
+
 ## [2.0.1] - 2026-11-29
 
 ### Added
