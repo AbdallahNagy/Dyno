@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **MCP: `app_apply` adds the tables you name.** Every table in `tables` was added to the app as Dataverse's built-in Entity table, so the app had none of its own tables and each retry failed verification. For an app made before this fix, apply the same spec again to add your tables, then remove Entity in the app designer or with `execute_message` `RemoveAppComponents`.
+- **MCP: `app_apply` takes a form by id.** `forms`, `views` and `charts` accept an id as well as a name. A name that a new table's main, quick view and card forms share ("Information") now picks the main form, and a name that is still ambiguous lists each form's id and type.
+- **MCP: `execute_message` can send a list of references.** Messages such as `AddAppComponents` and `RemoveAppComponents` take `{"$type":"EntityReferenceCollection","references":[...]}`. An unknown `$type` now lists the ones there are.
+- **MCP: no false alarm for columns of a table added with its subcomponents.** `solution_apply` no longer reports `VerificationFailed` for a column, key, form or view whose table is in the solution with all its subcomponents, or is added in the same call. It skips them, since they are in the solution already.
+
 ## [2.0.1] - 2026-11-29
 
 ### Added

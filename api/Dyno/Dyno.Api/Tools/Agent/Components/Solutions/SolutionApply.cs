@@ -17,7 +17,7 @@ public sealed class SolutionApplySpec : IApplySpec
 
     public required SolutionDefinition Solution { get; init; }
 
-    [Description("Components that must be in the solution. Components already in it are skipped; none are removed.")]
+    [Description("Components that must be in the solution. Components already in it are skipped; none are removed. A column, key, form or view is already in it when its table is in it with all subcomponents, as a table this call adds is.")]
     public List<SolutionComponentDefinition>? Components { get; init; }
 
     [Description("A patch of the solution with this version. Created when the solution has none with it.")]
@@ -186,8 +186,24 @@ public sealed partial class SolutionPlanner : IComponentPlanner<SolutionApplySpe
 
         if (spec.Patch is { } patch) await PatchAsync(client, name, solution, patch, steps, ct);
 
+        // A table in the solution with all its subcomponents holds its columns, keys, forms and views; so does a table
+        // this call adds, since AddSolutionComponent includes subcomponents. Adding one of those again writes no row.
+        var tablesInSpec = (spec.Components ?? []).Where(c => c.Kind == ComponentKind.Table).Select(c => c.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var tablesWithSubcomponents = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         foreach (var (component, index) in (spec.Components ?? []).Select((c, i) => (c, i)))
         {
+            if (ComponentKinds.NeedsTable(component.Kind) && component.Table?.Trim().ToLowerInvariant() is { Length: > 0 } parent)
+            {
+                if (!tablesWithSubcomponents.TryGetValue(parent, out var included))
+                {
+                    var state = solution is null ? null : await TableStateAsync(client, solution.Id, parent, ct);
+                    included = state is { } inSolution ? inSolution : tablesInSpec.Contains(parent);
+                    tablesWithSubcomponents[parent] = included;
+                }
+
+                if (included) continue;
+            }
+
             var found = await ComponentKinds.FindAsync(client, component.Kind, component.Name, component.Table, ct);
             var label = $"{ComponentKinds.Name(component.Kind)} {found?.Label ?? component.Name}";
             if (found is null)
@@ -221,6 +237,26 @@ public sealed partial class SolutionPlanner : IComponentPlanner<SolutionApplySpe
 
         if (spec.RollUp is { } rollUp) await RollUpAsync(client, name, solution, rollUp, steps, ct);
         return new Plan(steps, lockKeys: locks);
+    }
+
+    /// <summary>rootcomponentbehavior of a table added with all of its subcomponents.</summary>
+    private const int IncludeSubcomponents = 0;
+
+    /// <summary>
+    /// Whether the solution holds the table with all of its subcomponents (true) or without them (false); null when the
+    /// table is not in the solution.
+    /// </summary>
+    private static async Task<bool?> TableStateAsync(IAgentClient client, Guid solutionId, string table, CancellationToken ct)
+    {
+        var found = await ComponentKinds.FindAsync(client, ComponentKind.Table, table, null, ct);
+        if (found is null) return null;
+        var query = new QueryExpression("solutioncomponent") { NoLock = true, TopCount = 1, ColumnSet = new ColumnSet("rootcomponentbehavior") };
+        query.Criteria.AddCondition("solutionid", ConditionOperator.Equal, solutionId);
+        query.Criteria.AddCondition("objectid", ConditionOperator.Equal, found.Id);
+        query.Criteria.AddCondition("componenttype", ConditionOperator.Equal, ComponentKinds.EntityType);
+        var row = (await client.RetrieveMultipleAsync(query, ct)).Entities.FirstOrDefault();
+        if (row is null) return null;
+        return (row.GetAttributeValue<OptionSetValue>("rootcomponentbehavior")?.Value ?? IncludeSubcomponents) == IncludeSubcomponents;
     }
 
     private static async Task PublisherAsync(IAgentClient client, PublisherDefinition publisher, List<PlanStep> steps, CancellationToken ct)
