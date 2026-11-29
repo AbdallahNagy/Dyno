@@ -34,7 +34,7 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
         var language = await context.BaseLanguageAsync(ct);
         var table = spec.Table.SchemaName.ToLowerInvariant();
         var current = await context.Metadata.TableAsync(table, ct);
-        var run = new Run(spec, context, solution, language, table, current);
+        var run = new Run(spec, context, solution, language, table, current, delay);
 
         if (current is null) run.NewTable();
         else run.UpdateTable();
@@ -46,6 +46,8 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             await run.ManyToManyAsync(relationship, ct);
         foreach (var key in spec.Keys ?? [])
             run.Key(key, this);
+        if (spec.DuplicateRules is { Count: > 0 } rules)
+            await run.DuplicateRulesAsync(rules, ct);
 
         if (current?.IsCustomizable is { Value: false }) run.BlockAll($"Table {table} is managed and not customizable.");
         return new Plan(run.Steps, run.Warnings, [LockKey(table)]);
@@ -83,7 +85,8 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
 
     /// <summary>The state of one plan as it is built.</summary>
     private sealed class Run(
-        TableApplySpec spec, PlanContext context, SolutionContext solution, int language, string table, EntityMetadata? current)
+        TableApplySpec spec, PlanContext context, SolutionContext solution, int language, string table, EntityMetadata? current,
+        Func<TimeSpan, CancellationToken, Task> delay)
     {
         public List<PlanStep> Steps { get; } = [];
 
@@ -267,6 +270,147 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             }
 
             if (definition.PrimaryName is { } primary) PrimaryName(primary, existing);
+        }
+
+        // ── Duplicate detection rules ────────────────────────────────────────
+
+        public async Task DuplicateRulesAsync(List<DuplicateRuleDefinition> rules, CancellationToken ct)
+        {
+            var existing = current is null ? [] : await Tables.DuplicateRules.ReadAsync(context.Client, table, ct);
+            var adding = (spec.Columns ?? []).Select(c => c.SchemaName);
+            var published = existing.Count(r => r.Published && !rules.Any(w => string.Equals(w.Name.Trim(), r.Name, StringComparison.OrdinalIgnoreCase)));
+
+            foreach (var wanted in rules)
+            {
+                var name = wanted.Name.Trim();
+                var matching = wanted.MatchingTable?.Trim().ToLowerInvariant() ?? table;
+                var matchingTable = matching == table ? current : await context.Metadata.TableAsync(matching, ct);
+                if (matching != table && matchingTable is null) throw TableSpecRules.Invalid($"Duplicate rule '{name}': table {matching} does not exist.");
+                var baseColumns = Tables.DuplicateRules.Columns(current, adding);
+                var matchColumns = matching == table ? baseColumns : Tables.DuplicateRules.Columns(matchingTable, []);
+                var conditions = wanted.Conditions.Select(c => (
+                    Column: c.Column.Trim().ToLowerInvariant(),
+                    Matching: (c.MatchingColumn ?? c.Column).Trim().ToLowerInvariant(),
+                    Match: c.Match ?? DuplicateMatch.Exact,
+                    c.Characters,
+                    c.IgnoreBlank)).ToList();
+                foreach (var condition in conditions)
+                {
+                    if (!baseColumns.Contains(condition.Column)) throw TableSpecRules.Invalid($"Duplicate rule '{name}': {table} has no column {condition.Column}.");
+                    if (!matchColumns.Contains(condition.Matching)) throw TableSpecRules.Invalid($"Duplicate rule '{name}': {matching} has no column {condition.Matching}.");
+                }
+
+                var publish = wanted.Published ?? true;
+                if (publish && ++published > Tables.DuplicateRules.MaxPublished)
+                {
+                    Steps.Add(PlanStep.Blocked("publishDuplicateRule", name,
+                        $"{table} would have more than {Tables.DuplicateRules.MaxPublished} published duplicate rules, the most Dataverse allows. Set published false on one."));
+                    continue;
+                }
+
+                var found = existing.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));
+                var text = string.Join("; ", conditions.Select(c => Tables.DuplicateRules.ConditionText(c.Column, c.Matching, c.Match, c.Characters, c.IgnoreBlank)));
+                if (found is null)
+                {
+                    var detail = $"{table} ↔ {matching}: {text}";
+                    if (wanted.CaseSensitive == true) detail += "; case sensitive";
+                    if (wanted.ExcludeInactive == true) detail += "; skips inactive rows";
+                    detail += publish ? "; published" : "; unpublished";
+                    Steps.Add(new PlanStep
+                    {
+                        Op = "createDuplicateRule",
+                        Target = name,
+                        Detail = detail,
+                        Action = async (step, token) =>
+                        {
+                            var rule = new Entity("duplicaterule")
+                            {
+                                ["name"] = name,
+                                ["baseentityname"] = table,
+                                ["matchingentityname"] = matching,
+                            };
+                            if (wanted.Description is { } description) rule["description"] = description;
+                            if (wanted.CaseSensitive is { } caseSensitive) rule["iscasesensitive"] = caseSensitive;
+                            if (wanted.ExcludeInactive is { } exclude) rule["excludeinactiverecords"] = exclude;
+                            var id = await step.Client.CreateAsync(rule, token);
+                            step.Ids.Add(id.ToString());
+                            foreach (var c in conditions)
+                                await step.Client.CreateAsync(Tables.DuplicateRules.Condition(id, c.Column, c.Matching, c.Match, c.Characters, c.IgnoreBlank), token);
+                            await Tables.DuplicateRules.AddToSolutionAsync(step, id, token);
+                            if (publish) await Tables.DuplicateRules.PublishAsync(step.Client, id, name, delay, token);
+                        },
+                    });
+                    continue;
+                }
+
+                var changes = new List<string>();
+                var update = new Entity("duplicaterule", found.Rule.Id);
+                var currentDescription = found.Rule.GetAttributeValue<string>("description") ?? "";
+                if (wanted.Description is { } newDescription && newDescription != currentDescription)
+                {
+                    changes.Add($"description {Quote(currentDescription)} → {Quote(newDescription)}");
+                    update["description"] = newDescription;
+                }
+
+                var currentMatching = found.Rule.GetAttributeValue<string>("matchingentityname") ?? table;
+                if (!string.Equals(currentMatching, matching, StringComparison.OrdinalIgnoreCase))
+                {
+                    changes.Add($"matching table {currentMatching} → {matching}");
+                    update["matchingentityname"] = matching;
+                }
+
+                if (wanted.CaseSensitive is { } wantedCase && wantedCase != (found.Rule.GetAttributeValue<bool?>("iscasesensitive") ?? false))
+                {
+                    changes.Add($"case sensitive {OnOff(!wantedCase)} → {OnOff(wantedCase)}");
+                    update["iscasesensitive"] = wantedCase;
+                }
+
+                if (wanted.ExcludeInactive is { } wantedExclude && wantedExclude != (found.Rule.GetAttributeValue<bool?>("excludeinactiverecords") ?? false))
+                {
+                    changes.Add($"skips inactive rows {OnOff(!wantedExclude)} → {OnOff(wantedExclude)}");
+                    update["excludeinactiverecords"] = wantedExclude;
+                }
+
+                var stale = new List<Guid>();
+                var create = new List<Entity>();
+                var keep = new HashSet<Guid>();
+                foreach (var c in conditions)
+                {
+                    var same = found.Conditions.FirstOrDefault(row =>
+                        !keep.Contains(row.Id)
+                        && string.Equals(row.GetAttributeValue<string>("baseattributename"), c.Column, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(row.GetAttributeValue<string>("matchingattributename"), c.Matching, StringComparison.OrdinalIgnoreCase)
+                        && (row.GetAttributeValue<OptionSetValue>("operatorcode")?.Value ?? 0) == (int)c.Match
+                        && (!Tables.DuplicateRules.HasCharacters(c.Match) || row.GetAttributeValue<int?>("operatorparam") == c.Characters)
+                        && (c.IgnoreBlank is null || (row.GetAttributeValue<bool?>("ignoreblankvalues") ?? false) == c.IgnoreBlank));
+                    if (same is not null) keep.Add(same.Id);
+                    else create.Add(Tables.DuplicateRules.Condition(found.Rule.Id, c.Column, c.Matching, c.Match, c.Characters, c.IgnoreBlank));
+                }
+
+                stale.AddRange(found.Conditions.Where(row => !keep.Contains(row.Id)).Select(row => row.Id));
+                if (create.Count > 0 || stale.Count > 0) changes.Add($"conditions {text}");
+
+                var republish = changes.Count > 0 && publish;
+                if (changes.Count == 0 && publish == found.Published) continue;
+                if (publish != found.Published) changes.Add(publish ? "publish" : "unpublish");
+                var wasPublished = found.Published;
+                var ruleId = found.Rule.Id;
+                Steps.Add(new PlanStep
+                {
+                    Op = "updateDuplicateRule",
+                    Target = name,
+                    Detail = string.Join("; ", changes),
+                    Action = async (step, token) =>
+                    {
+                        if (wasPublished) await Tables.DuplicateRules.UnpublishAsync(step.Client, ruleId, token);
+                        if (update.Attributes.Count > 0) await step.Client.UpdateAsync(update, token);
+                        foreach (var id in stale) await step.Client.DeleteAsync("duplicaterulecondition", id, token);
+                        foreach (var row in create) await step.Client.CreateAsync(row, token);
+                        await Tables.DuplicateRules.AddToSolutionAsync(step, ruleId, token);
+                        if (publish) await Tables.DuplicateRules.PublishAsync(step.Client, ruleId, name, delay, token);
+                    },
+                });
+            }
         }
 
         // ── Status reasons ───────────────────────────────────────────────────

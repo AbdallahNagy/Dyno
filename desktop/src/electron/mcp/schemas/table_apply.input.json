@@ -336,6 +336,82 @@
         ],
         "additionalProperties": false
       }
+    },
+    "duplicateRules": {
+      "description": "Duplicate detection rules for this table\u0027s rows. Rules not listed are kept.",
+      "type": "array",
+      "items": {
+        "description": "A duplicate detection rule for rows of this table; name finds it. Its conditions replace the rule\u0027s conditions; all must match.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "matchingTable": {
+            "description": "Logical name of the table rows are compared with. Default: this table.",
+            "type": "string"
+          },
+          "caseSensitive": {
+            "type": "boolean"
+          },
+          "excludeInactive": {
+            "description": "Skip inactive matching rows.",
+            "type": "boolean"
+          },
+          "published": {
+            "description": "Only published rules detect duplicates; at most 5 per table. Default true.",
+            "type": "boolean"
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "column": {
+                  "description": "Logical name of a column of this table.",
+                  "type": "string"
+                },
+                "matchingColumn": {
+                  "description": "Column of the matching table. Default: the same name.",
+                  "type": "string"
+                },
+                "match": {
+                  "description": "Default exact.",
+                  "enum": [
+                    "exact",
+                    "firstCharacters",
+                    "lastCharacters",
+                    "sameDate",
+                    "sameDateTime",
+                    "choiceLabel",
+                    "choiceValue"
+                  ]
+                },
+                "characters": {
+                  "description": "How many characters, for firstCharacters and lastCharacters only.",
+                  "type": "integer"
+                },
+                "ignoreBlank": {
+                  "description": "Blank values never match.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "column"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "name",
+          "conditions"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [

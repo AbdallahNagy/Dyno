@@ -58,7 +58,8 @@ public sealed record TableDescription(
     IReadOnlyList<ColumnDefinition> Columns,
     IReadOnlyList<ManyToManyDefinition> ManyToMany,
     IReadOnlyList<KeyDefinition> Keys,
-    IReadOnlyList<string> OtherColumns);
+    IReadOnlyList<string> OtherColumns,
+    IReadOnlyList<DuplicateRuleDefinition>? DuplicateRules = null);
 
 /// <summary>
 /// inspect_schema: reads tables, columns, relationships, keys, global choices and roles. A table or column is
@@ -167,7 +168,11 @@ public sealed class SchemaInspector(IAgentClient client)
             .OrderBy(k => k.SchemaName, StringComparer.Ordinal)
             .ToList();
 
-        return new TableDescription(table.LogicalName, table.IsManaged == true, table.IsCustomizable?.Value != false, definition, columns, manyToMany, keys, others);
+        var rules = (await DuplicateRules.ReadAsync(client, table.LogicalName, ct))
+            .Select(r => DuplicateRules.Describe(r, table.LogicalName))
+            .OrderBy(r => r.Name, StringComparer.Ordinal)
+            .ToList();
+        return new TableDescription(table.LogicalName, table.IsManaged == true, table.IsCustomizable?.Value != false, definition, columns, manyToMany, keys, others, rules);
     }
 
     /// <summary>The status reasons in table_apply's shape, with their status and transitions by label.</summary>

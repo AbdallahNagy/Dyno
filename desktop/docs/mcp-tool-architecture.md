@@ -587,6 +587,10 @@ Enforcement needs a path from every active status reason to an inactive one (Mic
 
 Built on 2026-11-29 (gap analysis, medium list item 7): `table.accessTeams` (`AutoCreateAccessTeams`), `quickCreate`, `duplicateDetection`, `mailMerge`, `connections` and `queues` (`IsValidForQueue`) are set on create and changed with `UpdateEntityRequest`. Connections and queues cannot be turned off once on, so that change is blocked; a managed property that cannot change is blocked too. `inspect_schema` describes them. Not verified live yet.
 
+## Duplicate detection rules
+
+Built on 2026-11-29 in `Components/Tables/DuplicateRules.cs` (gap analysis, medium list item 8): `duplicateRules[]` on a table spec, found by name among the rules whose base table is this table. Rows `duplicaterule` and `duplicaterulecondition` (operators exact, first or last characters, same date or date and time, choice label or value), added to the solution as component type 44. A published rule cannot change, so a change unpublishes it (`UnpublishDuplicateRule`), writes the rows and publishes again (`PublishDuplicateRule`, waiting for the async job). More than five published rules on a table is blocked. `inspect_schema` kind table lists them. Not verified live yet.
+
 ## Open questions
 
 1. **On-premises versions.** Which Dynamics 365 on-premises versions must be supported (for example 9.0 and 9.1 only)? This decides several lines of the parity table.

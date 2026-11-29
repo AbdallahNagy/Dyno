@@ -71,6 +71,35 @@ public static partial class TableSpecRules
                 throw Invalid($"{at}.columns lists a column twice.");
         }
 
+        var ruleNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (rule, index) in (spec.DuplicateRules ?? []).Select((r, i) => (r, i)))
+        {
+            var at = $"duplicateRules[{index}]";
+            if (rule is null || string.IsNullOrWhiteSpace(rule.Name)) throw Invalid($"{at}.name is required.");
+            if (!ruleNames.Add(rule.Name.Trim())) throw Invalid($"{at}: duplicate rule '{rule.Name}' is listed twice.");
+            if (rule.MatchingTable is { } matching) LogicalName(matching, $"{at}.matchingTable");
+            if (rule.Conditions is not { Count: > 0 }) throw Invalid($"{at}.conditions needs at least one condition.");
+            var pairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (condition, c) in rule.Conditions.Select((x, i) => (x, i)))
+            {
+                var where = $"{at}.conditions[{c}]";
+                if (condition is null) throw Invalid($"{where} is empty.");
+                LogicalName(condition.Column, $"{where}.column");
+                if (condition.MatchingColumn is { } other) LogicalName(other, $"{where}.matchingColumn");
+                if (!pairs.Add($"{condition.Column}|{condition.MatchingColumn ?? condition.Column}")) throw Invalid($"{where}: column {condition.Column} is compared twice.");
+                var match = condition.Match ?? DuplicateMatch.Exact;
+                if (DuplicateRules.HasCharacters(match))
+                {
+                    if (condition.Characters is not { } characters) throw Invalid($"{where}.characters is required for {DuplicateRules.MatchName(match)}.");
+                    InRange(characters, 1, 1000, $"{where}.characters");
+                }
+                else if (condition.Characters is not null)
+                {
+                    throw Invalid($"{where}.characters is only for firstCharacters and lastCharacters.");
+                }
+            }
+        }
+
         var reasonLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var reasonValues = new HashSet<int>();
         foreach (var (reason, index) in (spec.Table.StatusReasons ?? []).Select((r, i) => (r, i)))
