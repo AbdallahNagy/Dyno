@@ -22,6 +22,8 @@ public sealed record Capabilities(string Version, IReadOnlySet<string> Tables, b
         "msdyn_componentlayer",   // solution layers
         "environmentvariabledefinition",
         "fileattachment",         // file storage for file and image columns
+        "plugintracelog",         // plug-in trace logs (9.0 and later)
+        "flowrun",                // cloud flow run history (online)
     ];
 
     public bool HasTable(string logicalName) => Tables.Contains(logicalName);

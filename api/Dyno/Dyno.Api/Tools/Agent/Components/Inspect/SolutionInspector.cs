@@ -16,7 +16,8 @@ namespace Dyno.Api.Tools.Agent.Components.Inspect;
 public sealed class SolutionInspector(IAgentClient client, Capabilities capabilities, ISolutionLayersCache layersCache, string connectionKey)
 {
     public static readonly string[] Kinds =
-        ["solution", "solutioncomponents", "layers", "publisher", "envvar", "connectionreference", "pluginassembly", "pluginstep", "customapi", "process", "bpf", "flow"];
+        ["solution", "solutioncomponents", "layers", "publisher", "envvar", "connectionreference", "pluginassembly", "pluginstep", "customapi", "process", "bpf", "flow",
+         "plugintrace", "systemjob", "flowrun"];
 
     private const int SecretType = 100000005;
 
@@ -43,6 +44,9 @@ public sealed class SolutionInspector(IAgentClient client, Capabilities capabili
                 "process" => await ProcessAsync(body, ct),
                 "bpf" => await BpfAsync(body, ct),
                 "flow" => await FlowAsync(body, ct),
+                "plugintrace" => await Debug.PluginTraceAsync(body, ct),
+                "systemjob" => await Debug.SystemJobAsync(body, ct),
+                "flowrun" => await Debug.FlowRunAsync(body, ct),
                 _ => throw Invalid($"kind must be one of: {string.Join(", ", Kinds)}."),
             };
             return AgentResult<object>.Ok(result);
@@ -52,6 +56,8 @@ public sealed class SolutionInspector(IAgentClient client, Capabilities capabili
             return AgentResult<object>.Fail(AgentFaults.From(ex));
         }
     }
+
+    private DebugInspector Debug => new(client, capabilities);
 
     private bool Feature(string table) => capabilities.HasTable(table);
 

@@ -315,6 +315,12 @@ internal sealed class RowWorld : IAgentClient
         if (query is FetchExpression fetch) return Task.FromResult(Fetch(fetch.Query));
         var expression = (QueryExpression)query;
         var rows = Table(expression.EntityName).Where(row => Matches(row, expression.Criteria)).ToList();
+        if (expression.Orders.FirstOrDefault() is { } order)
+        {
+            var ordered = rows.OrderBy(row => row.GetAttributeValue<object>(order.AttributeName) as IComparable, Comparer<IComparable?>.Default);
+            rows = (order.OrderType == OrderType.Descending ? ordered.Reverse() : ordered).ToList();
+        }
+
         if (expression.TopCount is { } top) rows = rows.Take(top).ToList();
         return Task.FromResult(new EntityCollection(rows.Select(Copy).ToList()));
     }

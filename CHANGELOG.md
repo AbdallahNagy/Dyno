@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **MCP: agents can see why something failed.** `inspect_solution` has three new kinds for debugging: `plugintrace` (plug-in trace logs), `systemjob` (system jobs that failed or are waiting after an error) and `flowrun` (cloud flow run history, online). Each lists the newest first, narrowed by plug-in type, job or flow name and by table, and describes one row by id with its full error text. When trace logging is off, the result says so and where to turn it on.
+
 ## [2.0.1] - 2026-11-29
 
 ### Added

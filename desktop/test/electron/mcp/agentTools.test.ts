@@ -230,6 +230,10 @@ describe("read tools", () => {
     expect(registry.validate(tool("inspect_solution"), { kind: "layers", name: "new_/a.js", componentKind: "webresource" })).toMatchObject({ ok: true });
   });
 
+  it.each(["plugintrace", "systemjob", "flowrun"])("inspect_solution reads %s logs for debugging", (kind) => {
+    expect(registry.validate(tool("inspect_solution"), { kind, filter: "Contoso", table: "account", top: 5 })).toMatchObject({ ok: true });
+  });
+
   it("records_query sends FetchXML as given and clamps pageSize to 500", async () => {
     const call = vi.fn(async () => ({ records: [], moreRecords: false, pagingCookie: null, page: 1 }));
     await tool("records_query").run({ fetchXml: "<fetch/>", pageSize: 9999 }, ctx(call));
