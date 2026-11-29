@@ -120,6 +120,65 @@ public sealed class AppPlannerTests
     }
 
     [Fact]
+    public async Task A_table_is_added_as_itself_and_not_as_the_built_in_entity_table()
+    {
+        var spec = new AppApplySpec { Solution = "Core", UniqueName = "new_Projects", Name = "P", Tables = [new AppTable { Table = "new_project" }] };
+
+        var result = await world.ApplyAsync(Family, spec);
+
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        var added = world.Writes.OfType<AddAppComponentsRequest>().Single().Components.Single();
+        Assert.Equal(("new_project", tableId), (added.LogicalName, added.Id));
+        var components = world.Table("appmodulecomponent").Select(c => (Guid)c["objectid"]).ToList();
+        Assert.Equal([tableId], components);
+        Assert.DoesNotContain(RowWorld.BuiltInEntityTableId, components);
+    }
+
+    private Entity AddForm(int type, string name = "Information") =>
+        world.Add(new Entity("systemform") { ["name"] = name, ["objecttypecode"] = "new_project", ["type"] = new OptionSetValue(type) });
+
+    private static AppApplySpec FormSpec(string form) =>
+        new() { Solution = "Core", UniqueName = "new_Projects", Name = "P", Tables = [new AppTable { Table = "new_project", Forms = [form] }] };
+
+    [Fact]
+    public async Task A_form_name_the_main_quick_view_and_card_forms_share_picks_the_main_form()
+    {
+        var quickView = AddForm(6);
+        var card = AddForm(11);
+
+        await world.ApplyAsync(Family, FormSpec("Information"));
+
+        var components = world.Table("appmodulecomponent").Select(c => (Guid)c["objectid"]).ToList();
+        Assert.Contains(mainForm.Id, components);
+        Assert.DoesNotContain(quickView.Id, components);
+        Assert.DoesNotContain(card.Id, components);
+    }
+
+    [Fact]
+    public async Task A_form_can_be_named_by_its_id()
+    {
+        var quickView = AddForm(6);
+
+        await world.ApplyAsync(Family, FormSpec(quickView.Id.ToString("D")));
+
+        var components = world.Table("appmodulecomponent").Select(c => (Guid)c["objectid"]).ToList();
+        Assert.Contains(quickView.Id, components);
+        Assert.DoesNotContain(mainForm.Id, components);
+    }
+
+    [Fact]
+    public async Task Two_main_forms_with_one_name_are_refused_with_their_ids_and_types()
+    {
+        var second = AddForm(2);
+
+        var problem = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(FormSpec("Information")));
+
+        Assert.Contains($"{mainForm.Id:D} (type 2)", problem.Problem.Message);
+        Assert.Contains($"{second.Id:D} (type 2)", problem.Problem.Message);
+        Assert.Contains("Give the form's id", problem.Problem.Message);
+    }
+
+    [Fact]
     public void The_site_map_xml_is_the_same_for_the_same_spec()
     {
         var map = Spec().SiteMap!;
