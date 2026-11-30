@@ -139,13 +139,20 @@ async function openAuthBrowserWindow(
 export async function acquireTokenInteractive(
   envUrl: string
 ): Promise<{ accessToken: string; account: AccountInfo | null; expiresOn: Date | null }> {
+  // The sign-in window keeps Microsoft cookies; without the picker it signs in
+  // as the last account, which may have no access to this environment.
+  return interactive(scopesFor(envUrl), { prompt: "select_account" });
+}
+
+async function interactive(
+  scopes: string[],
+  options: { prompt?: string; loginHint?: string },
+): Promise<{ accessToken: string; account: AccountInfo | null; expiresOn: Date | null }> {
   const loopbackClient = new CancellableLoopbackClient();
   const result = await getPca().acquireTokenInteractive({
     loopbackClient,
-    scopes: scopesFor(envUrl),
-    // The sign-in window keeps Microsoft cookies; without the picker it signs in
-    // as the last account, which may have no access to this environment.
-    prompt: "select_account",
+    scopes,
+    ...options,
     openBrowser: (url) => openAuthBrowserWindow(url, loopbackClient),
     successTemplate: `
       <html><body style="font-family:sans-serif;padding:40px;text-align:center;background:#14171c;color:#d3d8df">
@@ -197,4 +204,21 @@ export async function acquireTokenSilentOrInteractive(
     }
   }
   return acquireTokenInteractive(envUrl);
+}
+
+/**
+ * A token for another Microsoft audience (such as the Power Automate or Power Apps API) for the account a
+ * connection already signed in with. Silent when the client already has consent for that audience; otherwise it
+ * opens the sign-in window for that account once, so the user can consent.
+ */
+export async function acquireTokenForAudience(audience: string, account: AccountInfo): Promise<string> {
+  const scopes = [`${audience.replace(/\/$/, "")}/.default`];
+  try {
+    const result = await getPca().acquireTokenSilent({ scopes, account });
+    if (result?.accessToken) return result.accessToken;
+  } catch (err) {
+    if (!(err instanceof InteractionRequiredAuthError)) throw err;
+  }
+  const result = await interactive(scopes, { loginHint: account.username });
+  return result.accessToken;
 }

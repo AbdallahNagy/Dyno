@@ -72,6 +72,7 @@ describe("MCP server", () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       "connections_list",
+      "connector_inspect",
       "inspect_schema",
       "inspect_solution",
       "inspect_ui",
@@ -260,5 +261,47 @@ describe("MCP session limits", () => {
     await expect(a.listTools()).rejects.toBeDefined();
     await expect(b.listTools()).resolves.toBeDefined();
     await Promise.all([a, b, c].map((x) => x.close().catch(() => undefined)));
+  });
+});
+
+describe("MCP approval gate", () => {
+  it("asks for a tool that always asks, even on a connection that allows changes without asking", async () => {
+    bypassMsw();
+    const conn = { displayName: "Dev", auth: { id: "id-dev", envUrl: "https://a.crm.dynamics.com", crmType: "online" as const, token: "t" }, allowsChanges: true };
+    const run = async () => ({ content: [{ type: "text" as const, text: "ok" }] });
+    const tool = (name: string, alwaysAsks: boolean) => ({
+      name,
+      group: "logic" as const,
+      title: name,
+      description: "Changes the environment. Test tool.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      effect: "change" as const,
+      ...(alwaysAsks ? { alwaysAsks } : {}),
+      describe: () => ({ summary: name }),
+      run,
+    });
+    const decide = vi.fn(async () => "auto" as const);
+    handler = createMcpRequestHandler({
+      registry: createAgentToolRegistry([tool("asks_always", true), tool("asks_by_connection", false)] as never),
+      context: () => ({ resolveConnection: async () => conn, callSidecar: async () => null, listConnections: () => [] }),
+      log: { append: async () => undefined, recent: async () => [], prune: async () => undefined },
+      gate: { decide },
+      instructions: "x",
+    });
+    host = await startHttpHost({ port: 0, tokens: () => [TOKEN], handle: handler.handle });
+    client = new Client({ name: "gate", version: "1" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${host.port}/mcp`), {
+        requestInit: { headers: { Authorization: `Bearer ${TOKEN}` } },
+      }),
+    );
+
+    await client.callTool({ name: "asks_always", arguments: {} });
+    await client.callTool({ name: "asks_by_connection", arguments: {} });
+
+    expect(decide.mock.calls.map((c) => [((c as unknown[])[0] as { tool: string }).tool, (c as unknown[])[1]])).toEqual([
+      ["asks_always", false],
+      ["asks_by_connection", true],
+    ]);
   });
 });
