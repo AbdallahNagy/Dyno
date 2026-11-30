@@ -18,6 +18,7 @@ import {
 } from "./components.js";
 import { connectionsList } from "./connections.js";
 import { connectorInspect } from "./connectors.js";
+import { connectionApply } from "./powerConnections.js";
 import { inspectSolution, inspectUi, recordsQuery } from "./read.js";
 import { executeMessage, recordsDelete, recordsWrite } from "./records.js";
 import { solutionExport, solutionImport } from "./solutionFileTools.js";
@@ -51,6 +52,7 @@ export const AGENT_TOOLS: AgentTool[] = [
   roleApply,
   solutionApply,
   configApply,
+  connectionApply,
   executeMessage,
   recordsDelete,
   remove,

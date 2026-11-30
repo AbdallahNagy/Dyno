@@ -249,7 +249,7 @@ export function createMcpRequestHandler(opts: McpRequestHandlerOptions): McpRequ
                 ...(described.plan ? { plan: described.plan } : {}),
                 args: checked.args,
               },
-              connection.allowsChanges,
+              tool.alwaysAsks ? false : connection.allowsChanges,
               extra.signal,
             );
             approval = outcome;

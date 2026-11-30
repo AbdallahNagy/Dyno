@@ -41,7 +41,7 @@ const project = {
 };
 
 describe("the first release tool set", () => {
-  it("is 27 tools in their Settings groups, within the tool budget", () => {
+  it("is 28 tools in their Settings groups, within the tool budget", () => {
     expect(measureToolBudget(AGENT_TOOLS).problems).toEqual([]);
     expect(registry.tools().map((t) => [t.name, t.group, t.effect])).toEqual([
       ["connections_list", "connections", "read"],
@@ -67,6 +67,7 @@ describe("the first release tool set", () => {
       ["role_apply", "security", "change"],
       ["solution_apply", "solutions", "change"],
       ["config_apply", "solutions", "change"],
+      ["connection_apply", "logic", "change"],
       ["execute_message", "records", "change"],
       ["records_delete", "records-delete", "destructive"],
       ["remove", "remove", "destructive"],
@@ -76,8 +77,8 @@ describe("the first release tool set", () => {
 
   it("counts every tool under Read, Change or Destructive in Settings, by the effect its description states", () => {
     const count = (effect: string) => registry.tools().filter((t) => t.effect === effect).length;
-    expect([count("read"), count("change"), count("destructive")]).toEqual([7, 17, 3]);
-    expect(registry.tools().filter((t) => t.perCall).map((t) => t.name)).toHaveLength(20);
+    expect([count("read"), count("change"), count("destructive")]).toEqual([7, 18, 3]);
+    expect(registry.tools().filter((t) => t.perCall).map((t) => t.name)).toHaveLength(21);
   });
 
   it.each([

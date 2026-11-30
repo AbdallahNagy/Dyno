@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { checkFlowOperations, clearConnectorCache, connectorInspect, connectorName } from "../../../src/electron/mcp/tools/connectors.js";
+import { checkFlowOperations, checkFlowReadiness, clearConnectorCache, connectorInspect, connectorName } from "../../../src/electron/mcp/tools/connectors.js";
 import type { PowerPlatformCaller } from "../../../src/electron/mcp/powerPlatform.js";
 import type { AgentToolContext, ResolvedConnection } from "../../../src/electron/mcp/types.js";
 
@@ -48,7 +48,7 @@ const swagger = {
 
 function context(answer: (path: string) => unknown) {
   const call = vi.fn(async (_conn: ResolvedConnection, _api: string, _method: string, path: string) => answer(path));
-  const powerPlatform: PowerPlatformCaller = { environmentId: async () => "env", call };
+  const powerPlatform: PowerPlatformCaller = { environmentId: async () => "env", call, firstPartySignIn: async () => false };
   const ctx: AgentToolContext = {
     resolveConnection: async () => conn,
     callSidecar: async () => null,
@@ -213,5 +213,34 @@ describe("flow_apply connector checks", () => {
     expect(await checkFlowOperations(spec({ Send: send({}) }), ctx, onPremises)).toEqual([]);
     expect(await checkFlowOperations(spec({ Compose: { type: "Compose", inputs: 1 } }), ctx, conn)).toEqual([]);
     expect(call).not.toHaveBeenCalled();
+  });
+});
+
+describe("flow_apply ready-to-turn-on check", () => {
+  const spec = (state: string) => ({ name: "Mailer", state, connectionReferences: { mail: { logicalName: "dyt_Mail", connector: "shared_office365" } } });
+
+  function readiness(status: unknown, reference: unknown = { connectionid: "shared-office365-1", connectorid: "/providers/Microsoft.PowerApps/apis/shared_office365" }) {
+    const { ctx, call } = context(() => ({ properties: { statuses: status } }));
+    const sidecar = vi.fn(async () => {
+      if (reference instanceof Error) throw reference;
+      return reference;
+    });
+    return { ctx: { ...ctx, callSidecar: sidecar }, call, sidecar };
+  }
+
+  it("says the flow is not ready to turn on when a connection is in error", async () => {
+    const { ctx, call, sidecar } = readiness([{ status: "Error", error: { code: "Unauthenticated" } }]);
+
+    const warnings = await checkFlowReadiness(spec("on"), ctx, conn);
+
+    expect(sidecar).toHaveBeenCalledWith(conn, "POST", "/api/agent/inspect/solution", { kind: "connectionreference", name: "dyt_mail" }, expect.anything());
+    expect(call.mock.calls[0][3]).toContain("/apis/shared_office365/connections/shared-office365-1?");
+    expect(warnings).toEqual([expect.stringContaining("Not ready to turn on: connection reference dyt_mail uses connection shared-office365-1, whose status is Error (Unauthenticated)")]);
+  });
+
+  it("is quiet when every connection is Connected, when the flow stays off, and for references that do not exist yet", async () => {
+    expect(await checkFlowReadiness(spec("on"), readiness([{ status: "Connected" }]).ctx, conn)).toEqual([]);
+    expect(await checkFlowReadiness(spec("off"), readiness([{ status: "Error" }]).ctx, conn)).toEqual([]);
+    expect(await checkFlowReadiness(spec("on"), readiness([{ status: "Error" }], new Error("NotFound")).ctx, conn)).toEqual([]);
   });
 });

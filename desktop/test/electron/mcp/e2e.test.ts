@@ -64,8 +64,8 @@ describe("stdio connector end to end", () => {
 
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toContain("connections_list");
-    // The 25 tools after Phase 5, plus bpf_apply and connector_inspect.
-    expect(tools).toHaveLength(27);
+    // The 25 tools after Phase 5, plus bpf_apply, connector_inspect and connection_apply.
+    expect(tools).toHaveLength(28);
 
     const result = await client.callTool({ name: "connections_list", arguments: {} });
     expect(result.isError).toBeFalsy();

@@ -8,6 +8,10 @@ export const POWER_PLATFORM_APIS = {
 
 export type PowerPlatformApi = keyof typeof POWER_PLATFORM_APIS;
 
+/** The audience the connector consent service takes for a Microsoft first-party connector's silent sign-in. */
+export const APIHUB_AUDIENCE = "https://apihub.azure.com";
+const CONSENT_HOST = /\.consent\.azure-apihub\.net$/i;
+
 /** Tokens for one connection's account, per audience. Online only. */
 export type AudienceTokenSource = (connectionId: string, audience: string) => Promise<{ token: string } | { error: string }>;
 
@@ -16,9 +20,14 @@ export interface PowerPlatformCaller {
   environmentId(conn: ResolvedConnection, signal?: AbortSignal): Promise<string>;
   /**
    * Calls a Power Platform API as the connection's user. `{environment}` in the path becomes the environment id.
-   * GET only reads, so it is the only method callers use for now.
+   * GET reads; POST and PUT are for connection_apply, which always asks the user first.
    */
-  call(conn: ResolvedConnection, api: PowerPlatformApi, method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal): Promise<unknown>;
+  call(conn: ResolvedConnection, api: PowerPlatformApi, method: "GET" | "POST" | "PUT", path: string, body?: unknown, signal?: AbortSignal): Promise<unknown>;
+  /**
+   * Signs a new connection in as the user, silently, for a Microsoft first-party connector: posts an apihub token
+   * to the firstPartyLoginUri that getConsentLink returned. Only https URLs on the consent service's host.
+   */
+  firstPartySignIn(conn: ResolvedConnection, loginUri: string, signal?: AbortSignal): Promise<boolean>;
 }
 
 export interface PowerPlatformCallerDeps {
@@ -38,13 +47,13 @@ export function createPowerPlatformCaller(deps: PowerPlatformCallerDeps): PowerP
   const doFetch = deps.fetch ?? fetch;
   const environments = new Map<string, string>();
 
-  async function token(conn: ResolvedConnection, api: PowerPlatformApi): Promise<string> {
-    const result = await deps.tokenFor(conn.auth.id, POWER_PLATFORM_APIS[api].audience);
+  async function token(conn: ResolvedConnection, api: PowerPlatformApi | "apihub"): Promise<string> {
+    const result = await deps.tokenFor(conn.auth.id, api === "apihub" ? APIHUB_AUDIENCE : POWER_PLATFORM_APIS[api].audience);
     if ("token" in result) return result.token;
     if (SIGN_IN_PATTERN.test(result.error)) {
       throw new AgentToolError(
         "SignInRequired",
-        `Dyno could not sign in to the ${api === "flow" ? "Power Automate" : "Power Apps"} API for "${conn.displayName}"`,
+        `Dyno could not sign in to the ${api === "flow" ? "Power Automate" : api === "apihub" ? "connector consent" : "Power Apps"} API for "${conn.displayName}"`,
         "Ask the user to finish the sign-in window in Dyno, or to sign in to this connection again.",
       );
     }
@@ -106,6 +115,24 @@ export function createPowerPlatformCaller(deps: PowerPlatformCallerDeps): PowerP
       });
       if (!response.ok) throw await failure(response, api === "flow" ? "Power Automate" : "Power Apps");
       return response.status === 204 ? null : response.json();
+    },
+    async firstPartySignIn(conn, loginUri, signal) {
+      onlineOnly(conn);
+      let url: URL;
+      try {
+        url = new URL(loginUri);
+      } catch {
+        return false;
+      }
+      if (url.protocol !== "https:" || url.port !== "" || !CONSENT_HOST.test(url.hostname)) return false;
+      const apihub = await token(conn, "apihub");
+      const response = await doFetch(url.toString(), {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apihub}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken: apihub }),
+        signal,
+      });
+      return response.ok;
     },
   };
 }
