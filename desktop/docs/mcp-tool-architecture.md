@@ -569,10 +569,39 @@ Built on 2026-11-29 in `Components/Tables` (gap analysis, column types and relat
 
 `inspect_schema` describes customer columns, `targets` and `autoNumberFormat`; the relationship behavior is not in the column shape yet. Not verified live yet.
 
-Next: formula, calculated and rollup columns.
+Formula, calculated, rollup and prompt columns (`SourceType` 1 to 4) are not authored: Microsoft supports changing `FormulaDefinition` only in the Power Apps editor. `inspect_schema` marks them with `computed`, and `table_apply` changes only their display name, description and auditing; any other change is blocked with that reason.
+
+## Status reasons and transitions
+
+Built on 2026-11-29 in `Components/Tables/StatusReasons.cs` (gap analysis, medium list item 5):
+
+| Part | How |
+|---|---|
+| `table.statusReasons[]` new | `InsertStatusValueRequest` with the state (by label or number); value from the publisher's choice prefix |
+| Relabel | `UpdateOptionValueRequest` on statuscode. A status reason's status is fixed, so a change is blocked |
+| `to` and `table.enforceStatusTransitions` | Not settable through the SDK or Web API. A temporary solution `DynoStatus<guid>` (the target solution's publisher) holds the table and its statuscode column without subcomponents; it is exported, its customizations.xml gets `TransitionData` on each `<status>` and `<EnforceStateTransitions>`, imported with overwrite, and deleted. Same path as the Dataverse MCP's `set_status_transitions` |
+
+Enforcement needs a path from every active status reason to an inactive one (Microsoft's rule); the plan refuses a spec without one. Tables that are not state-model aware (system tables other than Case) are blocked. `inspect_schema` describes the status reasons with status and transitions by label. Not verified live yet.
+
+## Table settings
+
+Built on 2026-11-29 (gap analysis, medium list item 7): `table.accessTeams` (`AutoCreateAccessTeams`), `quickCreate`, `duplicateDetection`, `mailMerge`, `connections` and `queues` (`IsValidForQueue`) are set on create and changed with `UpdateEntityRequest`. Connections and queues cannot be turned off once on, so that change is blocked; a managed property that cannot change is blocked too. `inspect_schema` describes them. Not verified live yet.
+
+## Duplicate detection rules
+
+Built on 2026-11-29 in `Components/Tables/DuplicateRules.cs` (gap analysis, medium list item 8): `duplicateRules[]` on a table spec, found by name among the rules whose base table is this table. Rows `duplicaterule` and `duplicaterulecondition` (operators exact, first or last characters, same date or date and time, choice label or value), added to the solution as component type 44. A published rule cannot change, so a change unpublishes it (`UnpublishDuplicateRule`), writes the rows and publishes again (`PublishDuplicateRule`, waiting for the async job). More than five published rules on a table is blocked. `inspect_schema` kind table lists them. Not verified live yet.
 
 ## Open questions
 
 1. **On-premises versions.** Which Dynamics 365 on-premises versions must be supported (for example 9.0 and 9.1 only)? This decides several lines of the parity table.
 2. **On-premises sandbox.** Is there an on-premises server the live tests and evals can use, or do we set one up?
 3. **Layers on-premises.** Do the current `solutions_list_layers` and `solutions_remove_active_layer` tools work on-premises today? The Dataverse expert checks this in Phase 0.
+
+## Business rules
+
+Built on 2026-11-29 in `Components/Tables/BusinessRules.cs` (gap analysis, medium list item 6) and extended on 2026-11-30: `businessRules[]` on a table spec, found by name among the table's business rules (workflow rows of category 2, type 1). A rule is branches in order, then an optional `otherwise`. Each branch has one to ten conditions combined with `match` `all` (default) or `any`. Conditions: `hasValue` and `noValue` on any column; `equals` and `notEquals` on text, choice, yes/no, whole number and lookup columns (a lookup value is `{table, id, name}`); `greaterThan`, `greaterOrEqual`, `lessThan` and `lessOrEqual` on whole numbers. Actions: `show`, `hide`, `lock`, `unlock`, `require`, `optional`, `setValue` (a value, or `fromColumn` for a column of the same type, dates included), `setDefault` (a value, on new rows), `showError` (`message`) and `recommend` (`message` as the title, `details`, and `apply` setValue actions). Scope is all forms (`processtriggerscope` 1) or entity (2, which also runs on the server).
+
+The XAML and the form script are written in the layout the designer saves. That layout was read from Microsoft's own business rules on the PL400 dev environment and from one rule made in the designer on PL400 with every action, and/or conditions, a lookup and a whole number; ten are kept as fixtures in `Dyno.Api.Tests/Tools/Agent/TestFixtures/BusinessRules`. The tests check that the XAML written for each matches the designer's and that the client data (labels and form script) matches it exactly, apart from step numbers and the ids the designer makes up for labels and recommendation steps (Dyno derives these from the rule id and step number). Like the designer's script, the form script does nothing when a column it uses is not on the form, and it clears error and recommendation notifications when their branch no longer holds. An active rule is deactivated while it is saved and activated again.
+
+Inferred rather than seen in a sample: more than two conditions in a branch (a chain of EvaluateLogicalCondition steps), `greaterOrEqual`, `lessThan` and `lessOrEqual`, `notEquals` on text, yes/no and lookup columns in the form script, and `fromColumn` on columns that are not dates. A rule that uses more (mixed and/or, else branches inside a condition, formulas, setting a lookup or date to a fixed value, decimal, money and date comparisons, one form only) is reported by `inspect_schema` under `otherBusinessRules`, and replacing it is a destructive step. Not verified live yet.
+
