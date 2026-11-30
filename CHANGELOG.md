@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-11-30
+
 ### Fixed
 
 - **MCP: `table_apply` publishes duplicate detection rules.** Dataverse refused to add a rule to the solution with component type 44, so each rule was created but stayed unpublished. Rules are now published first and added to the solution with the component type the environment gives for duplicate rules.
@@ -207,7 +209,8 @@ The first public beta, built for Windows.
 - **Data Migration.** Move data between Dataverse environments with a guided workflow.
 - **FetchXML Builder.** Build, run, and refine FetchXML queries.
 
-[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/AbdallahNagy/Dyno/compare/v1.3.0...v2.0.0
