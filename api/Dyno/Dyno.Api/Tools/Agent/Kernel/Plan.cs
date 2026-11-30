@@ -35,6 +35,9 @@ public enum PublishKind { Entity, OptionSet, WebResource, SiteMap, AppModule, Da
 /// <summary>What a step's action gets when it runs. An action that creates something adds its id to <see cref="Ids"/>.</summary>
 public sealed record StepContext(IAgentClient Client, string? SolutionUniqueName)
 {
+    /// <summary>A context whose ids go into <paramref name="ids"/>, so the executor still has them when the step fails.</summary>
+    public StepContext(IAgentClient client, string? solutionUniqueName, List<string> ids) : this(client, solutionUniqueName) => Ids = ids;
+
     public List<string> Ids { get; } = [];
 }
 

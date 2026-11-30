@@ -232,6 +232,7 @@ public sealed class BusinessRuleTests
         Assert.Equal("new_project", rule.GetAttributeValue<string>("primaryentity"));
         Assert.Equal(BusinessRules.FormScope, rule.GetAttributeValue<OptionSetValue>("processtriggerscope").Value);
         Assert.Equal(1, rule.GetAttributeValue<OptionSetValue>("statecode").Value);
+        Assert.Equal(BusinessRules.RealTimeMode, rule.GetAttributeValue<OptionSetValue>("mode").Value);
         Assert.Contains("v3.setValue(true);", rule.GetAttributeValue<string>("clientdata"));
         Assert.Contains(world.Table("solutioncomponent"), c => c.GetAttributeValue<Guid>("objectid") == rule.Id);
 
@@ -261,6 +262,21 @@ public sealed class BusinessRuleTests
         Assert.Equal(1, rule.GetAttributeValue<OptionSetValue>("statecode").Value);
         Assert.Equal(2, world.Executed.OfType<Microsoft.Crm.Sdk.Messages.SetStateRequest>().Count(s => s.State.Value == 1));
         Assert.Empty((await PlanAsync(spec)).Steps);
+    }
+
+    [Fact]
+    public async Task A_rule_saved_as_background_is_made_real_time()
+    {
+        await world.ApplyAsync(family, Spec(LargeProjects()));
+        var saved = Assert.Single(world.Table("workflow"));
+        saved["mode"] = new OptionSetValue(0);
+
+        var step = Assert.Single((await PlanAsync(Spec(LargeProjects()))).Steps);
+        Assert.Equal("updateBusinessRule", step.Op);
+        Assert.StartsWith("background → real-time", step.Detail);
+
+        Assert.Equal(ApplyOutcome.Applied, (await world.ApplyAsync(family, Spec(LargeProjects()))).Outcome);
+        Assert.Equal(BusinessRules.RealTimeMode, Assert.Single(world.Table("workflow")).GetAttributeValue<OptionSetValue>("mode").Value);
     }
 
     [Fact]

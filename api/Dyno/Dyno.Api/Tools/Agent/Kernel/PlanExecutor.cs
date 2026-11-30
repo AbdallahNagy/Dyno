@@ -12,6 +12,9 @@ public sealed record Execution(
 {
     public int Done => Steps.Count(step => step.Status == StepStatus.Done);
 
+    /// <summary>True when a step ran, even one that then failed after creating something.</summary>
+    public bool Changed => Steps.Any(step => step.Status == StepStatus.Done || step.Ids is { Count: > 0 });
+
     public bool Stopped => StopCode is not null;
 }
 
@@ -45,9 +48,10 @@ public sealed class PlanExecutor(IAgentClient client, RetryPolicy retry, string 
                 continue;
             }
 
+            var created = new List<string>();
             try
             {
-                var ids = await RunStepAsync(step, solution, ct);
+                var ids = await RunStepAsync(step, solution, created, ct);
                 results.Add(new StepResult(step.Op, step.Target, StepStatus.Done, Ids: ids.Count > 0 ? ids : null));
                 touched.AddRange(step.Publishes);
             }
@@ -56,7 +60,7 @@ public sealed class PlanExecutor(IAgentClient client, RetryPolicy retry, string 
                 var problem = AgentFaults.From(ex);
                 stopCode = problem.Code;
                 stopMessage = problem.Message;
-                results.Add(new StepResult(step.Op, step.Target, StepStatus.Failed, problem.Message, problem.DataverseCode));
+                results.Add(new StepResult(step.Op, step.Target, StepStatus.Failed, problem.Message, problem.DataverseCode, created.Count > 0 ? created : null));
             }
         }
 
@@ -80,12 +84,12 @@ public sealed class PlanExecutor(IAgentClient client, RetryPolicy retry, string 
         return new Execution(results, published, warnings, stopCode, stopMessage);
     }
 
-    /// <summary>Runs one step and answers the ids it created.</summary>
-    private async Task<IReadOnlyList<string>> RunStepAsync(PlanStep step, string? solution, CancellationToken ct)
+    /// <summary>Runs one step and answers the ids it created; <paramref name="created"/> keeps them if it then fails.</summary>
+    private async Task<IReadOnlyList<string>> RunStepAsync(PlanStep step, string? solution, List<string> created, CancellationToken ct)
     {
         if (step.Action is not null)
         {
-            var context = new StepContext(client, step.SolutionAware ? solution : null);
+            var context = new StepContext(client, step.SolutionAware ? solution : null, created);
             await retry.RunAsync(token => step.Action(context, token), ct);
             return context.Ids;
         }

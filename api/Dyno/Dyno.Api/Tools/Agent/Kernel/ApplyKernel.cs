@@ -157,7 +157,7 @@ public sealed class ApplyKernel(IApplyFamily family, Func<PlanContext> newContex
         ApplyOutcome outcome;
         string? code = execution.StopCode;
         string? message = execution.StopMessage;
-        if (execution.Done == 0 && execution.Stopped)
+        if (!execution.Changed && execution.Stopped)
         {
             outcome = ApplyOutcome.Failed;
         }

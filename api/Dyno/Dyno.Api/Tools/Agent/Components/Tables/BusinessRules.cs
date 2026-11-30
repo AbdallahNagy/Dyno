@@ -178,6 +178,9 @@ public sealed record BusinessRuleRow(Entity Row)
     public bool OneForm => Row.GetAttributeValue<Guid?>("processtriggerformid") is { } form && form != Guid.Empty;
 
     public bool Managed => Row.GetAttributeValue<bool?>("ismanaged") == true;
+
+    /// <summary>The workflow mode; a row without one reads as real-time.</summary>
+    public int Mode => Row.GetAttributeValue<OptionSetValue>("mode")?.Value ?? BusinessRules.RealTimeMode;
 }
 
 /// <summary>
@@ -194,6 +197,9 @@ public static class BusinessRules
     public const int Category = 2;
     public const int FormScope = 1;
     public const int EntityScope = 2;
+
+    /// <summary>Workflow mode 1: business rules run real-time. Mode 0 (background) makes an entity-scope rule an async job.</summary>
+    public const int RealTimeMode = 1;
     public const int MaxConditions = 10;
 
     private const string Version = "Version=9.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35";
@@ -210,7 +216,7 @@ public static class BusinessRules
         var query = new QueryExpression("workflow")
         {
             NoLock = true,
-            ColumnSet = new ColumnSet("name", "description", "statecode", "processtriggerscope", "processtriggerformid", "xaml", "ismanaged"),
+            ColumnSet = new ColumnSet("name", "description", "statecode", "processtriggerscope", "processtriggerformid", "xaml", "ismanaged", "mode"),
         };
         query.Criteria.AddCondition("category", ConditionOperator.Equal, Category);
         query.Criteria.AddCondition("type", ConditionOperator.Equal, 1);

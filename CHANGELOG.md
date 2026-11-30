@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **MCP: `table_apply` publishes duplicate detection rules.** Dataverse refused to add a rule to the solution with component type 44, so each rule was created but stayed unpublished. Rules are now published first and added to the solution with the component type the environment gives for duplicate rules.
+- **MCP: business rules from `table_apply` run real-time.** They were saved as background workflows, so an entity-scope rule ran as a system job and failed. New rules are real-time, and applying a spec again switches rules Dyno saved as background.
+- **MCP: a failed first step that already created something is reported as partly applied.** The result no longer says nothing changed, and the failed step lists the ids it created.
+
 ## [2.1.0] - 2026-11-30
 
 ### Added
