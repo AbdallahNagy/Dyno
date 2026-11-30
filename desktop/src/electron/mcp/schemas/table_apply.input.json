@@ -336,6 +336,229 @@
         ],
         "additionalProperties": false
       }
+    },
+    "duplicateRules": {
+      "description": "Duplicate detection rules for this table\u0027s rows. Rules not listed are kept.",
+      "type": "array",
+      "items": {
+        "description": "A duplicate detection rule for rows of this table; name finds it. Its conditions replace the rule\u0027s conditions; all must match.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "matchingTable": {
+            "description": "Logical name of the table rows are compared with. Default: this table.",
+            "type": "string"
+          },
+          "caseSensitive": {
+            "type": "boolean"
+          },
+          "excludeInactive": {
+            "description": "Skip inactive matching rows.",
+            "type": "boolean"
+          },
+          "published": {
+            "description": "Only published rules detect duplicates; at most 5 per table. Default true.",
+            "type": "boolean"
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "column": {
+                  "description": "Logical name of a column of this table.",
+                  "type": "string"
+                },
+                "matchingColumn": {
+                  "description": "Column of the matching table. Default: the same name.",
+                  "type": "string"
+                },
+                "match": {
+                  "description": "Default exact.",
+                  "enum": [
+                    "exact",
+                    "firstCharacters",
+                    "lastCharacters",
+                    "sameDate",
+                    "sameDateTime",
+                    "choiceLabel",
+                    "choiceValue"
+                  ]
+                },
+                "characters": {
+                  "description": "How many characters, for firstCharacters and lastCharacters only.",
+                  "type": "integer"
+                },
+                "ignoreBlank": {
+                  "description": "Blank values never match.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "column"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "name",
+          "conditions"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "businessRules": {
+      "description": "Business rules on this table\u0027s forms. Rules not listed are kept.",
+      "type": "array",
+      "items": {
+        "description": "A business rule on this table; name finds it. The first branch whose conditions hold acts, else otherwise. Its logic replaces the rule\u0027s logic.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "scope": {
+            "description": "allForms (default): every form. entity: also on the server at every save.",
+            "enum": [
+              "allForms",
+              "entity"
+            ]
+          },
+          "active": {
+            "description": "Default true.",
+            "type": "boolean"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "when": {
+                  "description": "One or more conditions.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "column": {
+                        "description": "Logical name of a column of this table. hasValue and noValue take any column.",
+                        "type": "string"
+                      },
+                      "operator": {
+                        "description": "equals, notEquals: text, choice, yes/no, whole number or lookup columns. greaterThan, greaterOrEqual, lessThan, lessOrEqual: whole numbers.",
+                        "enum": [
+                          "equals",
+                          "notEquals",
+                          "hasValue",
+                          "noValue",
+                          "greaterThan",
+                          "greaterOrEqual",
+                          "lessThan",
+                          "lessOrEqual"
+                        ]
+                      },
+                      "value": {
+                        "description": "Text, a choice value, true/false, a whole number, or for a lookup {table, id, name}."
+                      }
+                    },
+                    "required": [
+                      "column",
+                      "operator"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "match": {
+                  "description": "all (default): every condition holds. any: at least one.",
+                  "enum": [
+                    "all",
+                    "any"
+                  ]
+                },
+                "then": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "description": "show, hide, lock, unlock, require, optional; setValue (value or fromColumn); setDefault (value, on new rows); showError (message); recommend (message as title, details, apply).",
+                        "enum": [
+                          "show",
+                          "hide",
+                          "lock",
+                          "unlock",
+                          "require",
+                          "optional",
+                          "setValue",
+                          "setDefault",
+                          "showError",
+                          "recommend"
+                        ]
+                      },
+                      "column": {
+                        "description": "Logical name of a column of this table.",
+                        "type": "string"
+                      },
+                      "value": {
+                        "description": "setValue, setDefault: text, a choice value, true/false or a whole number."
+                      },
+                      "fromColumn": {
+                        "description": "setValue only, instead of value: a column of the same type to copy.",
+                        "type": "string"
+                      },
+                      "message": {
+                        "description": "showError: the error. recommend: the title.",
+                        "type": "string"
+                      },
+                      "details": {
+                        "description": "recommend only: the text under the title.",
+                        "type": "string"
+                      },
+                      "apply": {
+                        "description": "recommend only: the setValue actions applying the recommendation runs.",
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/properties/businessRules/items/properties/branches/items/properties/then/items"
+                        }
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "column"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "when",
+                "then"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "otherwise": {
+            "description": "Actions when no branch\u0027s conditions hold.",
+            "type": "array",
+            "items": {
+              "$ref": "#/properties/businessRules/items/properties/branches/items/properties/then/items"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "branches"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
