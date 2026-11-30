@@ -27,6 +27,10 @@ classic workflow with process_apply (see dyno://guides/classic-workflows).
   "state": "on"
 }
 
+- Before writing a connector action, call connector_inspect: mode operations finds the operationId, mode operation
+  gives the exact parameter keys and a ready action block. flow_apply checks every connector action against the live
+  connector and the definition's shape (one trigger, runAfter, expression references) before saving, and lists
+  every problem at once.
 - definition is the Logic Apps workflow definition: triggers and actions. Dyno adds $schema, contentVersion
   and the $connections and $authentication parameters when they are missing.
 - Every action or trigger that calls a connector names it in inputs.host.connectionName. Each connectionName needs
@@ -182,7 +186,7 @@ online and on-premises.
   "state": "active"
 }
 
-- Stages run in the order given. Stage names are unique in the flow.
+- Stages run in the order given, unless a stage says otherwise (see Branches). Stage names are unique in the flow.
 - A step's label defaults to the column's display name; required defaults to false.
 - Steps can show text, number, money, date, yes/no, choice, choices, status reason and lookup (customer and owner
   too) columns. A column can appear in more than one stage.
@@ -190,12 +194,36 @@ online and on-premises.
   renamed stage is a new stage. A step that keeps its column keeps its label and required setting unless given.
 - Removing a stage is destructive: records at it lose their place in the flow.
 
+## Branches
+
+A stage can send a record down another path depending on a choice column that is a step of that stage:
+
+{
+  "name": "Apply",
+  "steps": [ { "column": "contoso_kind", "required": true } ],
+  "branches": [ { "column": "contoso_kind", "value": 2, "stage": "Event check" } ]
+},
+{ "name": "Site visit", "steps": [ { "column": "contoso_visitdate" } ], "next": "Decide" },
+{ "name": "Event check", "steps": [ { "column": "contoso_urgent" } ] },
+{ "name": "Decide" }
+
+- Branches are checked in order; the first whose value the column has wins. Otherwise the record goes to next.
+- next defaults to the stage after this one in the list, so a stage at the end of a branch usually needs next (to
+  join the main path) or end: true (to finish the flow there).
+- All branches of a stage test the same choice column, one value each. Other conditions (and, or, other operators,
+  yes/no or lookup columns) are not written yet.
+- bpf_apply refuses a path that reaches a stage twice, a stage no path reaches, and a path that branches more than
+  five times. The designer also wants peer branches to all join one stage or all end; keep to that, it is not
+  checked.
+
 ## What happens
 
 - If the table does not allow business process flows yet, the plan turns them on first. That cannot be undone.
 - A new flow is active unless state is draft. Activating creates the table that keeps each record's progress
   (named like contoso_bpf_<id>); bpf_apply adds it to the solution so the flow exports whole.
 - An active flow is deactivated while it is saved and activated again after.
+- order puts the flow at that place (from 1) among the table's business process flows; new records get the first
+  one the user can use. bpf_apply numbers the table's flows 1, 2, … in that order, as Order Process Flow does.
 - The flow joins the solution and gets a name of its own from the solution's publisher.
 
 ## Reading and removing
@@ -205,8 +233,8 @@ progressTable. Add solution and send it back. Remove a flow with remove kind pro
 
 ## Not written yet
 
-Branches (conditions that choose the next stage), stage workflows, stages on other tables, and task flows. A flow
-that has them reads back with problems, and bpf_apply refuses to rewrite its stages (it can still activate or
+Conditions other than a choice column equal to one value, stage workflows, stages on other tables, and task
+flows. A flow that has them reads back with problems, and bpf_apply refuses to rewrite its stages (it can still activate or
 deactivate it). Build those in the designer.
 `;
 

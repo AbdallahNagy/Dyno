@@ -57,7 +57,7 @@
       "additionalProperties": false
     },
     "components": {
-      "description": "Components that must be in the solution. Components already in it are skipped; none are removed.",
+      "description": "Components that must be in the solution. Components already in it are skipped; none are removed. A column, key, form or view is already in it when its table is in it with all subcomponents, as a table this call adds is.",
       "type": "array",
       "items": {
         "type": "object",

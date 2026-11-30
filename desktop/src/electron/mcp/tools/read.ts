@@ -56,10 +56,10 @@ export const inspectSolution = inspectTool(
   "inspect_solution",
   "/inspect/solution",
   "Inspect solutions",
-  "Read-only. Describes or lists: solution (with patches), solutioncomponents (name = solution), layers (of one component: componentKind, name), publisher, envvar (secrets hidden), connectionreference, pluginassembly (with types), pluginstep (in the shape plugin_step_apply takes), customapi, process and bpf (business process flow), each in the shape its apply tool takes, flow.",
+  "Read-only. Describes or lists: solution (with patches), solutioncomponents (name = solution), layers (componentKind, name), publisher, envvar (secrets hidden), connectionreference, pluginassembly, and in the shape its apply tool takes: pluginstep, customapi, process, bpf, flow. To debug failures: plugintrace, systemjob (failed jobs), flowrun; newest first, filter by type, job or flow name.",
   inspectSchema(
-    ["solution", "solutioncomponents", "layers", "publisher", "envvar", "connectionreference", "pluginassembly", "pluginstep", "customapi", "process", "bpf", "flow"],
-    "the layers of a column, form, view or key",
+    ["solution", "solutioncomponents", "layers", "publisher", "envvar", "connectionreference", "pluginassembly", "pluginstep", "customapi", "process", "bpf", "flow", "plugintrace", "systemjob", "flowrun"],
+    "the layers of a column, form, view or key, or the table of a plugintrace or systemjob",
     { componentKind: { type: "string", enum: COMPONENT_KINDS, description: "layers: the kind of component." } },
   ),
 );

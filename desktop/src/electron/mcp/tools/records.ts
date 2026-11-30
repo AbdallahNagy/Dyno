@@ -9,7 +9,9 @@ import { connectionProp, DATA_API, steps, str } from "./common.js";
 const TYPED_VALUES =
   'Plain strings, numbers, booleans and null are plain. Other types are objects with a "$type": ' +
   '{"$type":"EntityReference","logicalName":"account","id":"<guid>"}, {"$type":"OptionSetValue","value":1}, ' +
-  '{"$type":"Money","value":9.5}, {"$type":"DateTime","value":"2026-01-31T10:00:00Z"}, also Decimal, Double, Guid.';
+  '{"$type":"Money","value":9.5}, {"$type":"DateTime","value":"2026-01-31T10:00:00Z"}, also Decimal, Double, Guid. ' +
+  'Collections: {"$type":"EntityReferenceCollection","references":[{"logicalName":"savedquery","id":"<guid>"}]}, ' +
+  '{"$type":"OptionSetValueCollection","values":[1,2]}, {"$type":"EntityCollection","entities":[{"$type":"Entity","logicalName":"account","values":{}}]}.';
 
 const tablesOf = (items: unknown) => [...new Set((Array.isArray(items) ? items : []).map((i) => str((i as { table?: unknown }).table)))].join(", ");
 

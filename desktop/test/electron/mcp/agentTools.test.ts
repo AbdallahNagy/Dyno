@@ -41,7 +41,7 @@ const project = {
 };
 
 describe("the first release tool set", () => {
-  it("is 25 tools in their Settings groups, within the tool budget", () => {
+  it("is 28 tools in their Settings groups, within the tool budget", () => {
     expect(measureToolBudget(AGENT_TOOLS).problems).toEqual([]);
     expect(registry.tools().map((t) => [t.name, t.group, t.effect])).toEqual([
       ["connections_list", "connections", "read"],
@@ -50,6 +50,7 @@ describe("the first release tool set", () => {
       ["inspect_solution", "read", "read"],
       ["records_query", "read", "read"],
       ["solution_export", "solutions", "read"],
+      ["connector_inspect", "read", "read"],
       ["records_write", "records", "change"],
       ["table_apply", "schema", "change"],
       ["choice_apply", "schema", "change"],
@@ -66,6 +67,7 @@ describe("the first release tool set", () => {
       ["role_apply", "security", "change"],
       ["solution_apply", "solutions", "change"],
       ["config_apply", "solutions", "change"],
+      ["connection_apply", "logic", "change"],
       ["execute_message", "records", "change"],
       ["records_delete", "records-delete", "destructive"],
       ["remove", "remove", "destructive"],
@@ -75,8 +77,8 @@ describe("the first release tool set", () => {
 
   it("counts every tool under Read, Change or Destructive in Settings, by the effect its description states", () => {
     const count = (effect: string) => registry.tools().filter((t) => t.effect === effect).length;
-    expect([count("read"), count("change"), count("destructive")]).toEqual([6, 17, 3]);
-    expect(registry.tools().filter((t) => t.perCall).map((t) => t.name)).toHaveLength(20);
+    expect([count("read"), count("change"), count("destructive")]).toEqual([7, 18, 3]);
+    expect(registry.tools().filter((t) => t.perCall).map((t) => t.name)).toHaveLength(21);
   });
 
   it.each([
@@ -207,7 +209,7 @@ describe("the first release tool set", () => {
 describe("read tools", () => {
   it("are read-only and say so", () => {
     const reads = AGENT_TOOLS.filter((t) => t.effect === "read");
-    expect(reads.map((t) => t.name)).toEqual(["connections_list", "inspect_schema", "inspect_ui", "inspect_solution", "records_query", "solution_export"]);
+    expect(reads.map((t) => t.name)).toEqual(["connections_list", "inspect_schema", "inspect_ui", "inspect_solution", "records_query", "solution_export", "connector_inspect"]);
     expect(reads.every((t) => t.description.includes("Read-only."))).toBe(true);
   });
 
@@ -228,6 +230,10 @@ describe("read tools", () => {
     expect(registry.validate(tool("inspect_ui"), { kind: "pluginstep" })).toMatchObject({ ok: false });
     expect(registry.validate(tool("inspect_solution"), { kind: "form" })).toMatchObject({ ok: false });
     expect(registry.validate(tool("inspect_solution"), { kind: "layers", name: "new_/a.js", componentKind: "webresource" })).toMatchObject({ ok: true });
+  });
+
+  it.each(["plugintrace", "systemjob", "flowrun"])("inspect_solution reads %s logs for debugging", (kind) => {
+    expect(registry.validate(tool("inspect_solution"), { kind, filter: "Contoso", table: "account", top: 5 })).toMatchObject({ ok: true });
   });
 
   it("records_query sends FetchXML as given and clamps pageSize to 500", async () => {

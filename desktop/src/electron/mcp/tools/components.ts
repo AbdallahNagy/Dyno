@@ -16,6 +16,7 @@ import webResourceSpec from "../schemas/webresource_apply.input.json" with { typ
 import type { AgentTool } from "../types.js";
 import { applyTool } from "./applyTool.js";
 import { steps, str } from "./common.js";
+import { precheckFlow } from "./connectors.js";
 
 const fileName = (path: unknown) => str(path).split(/[\\/]/).pop() ?? str(path);
 const nameOf = (value: unknown) => str((value as { uniqueName?: unknown } | undefined)?.uniqueName ?? "");
@@ -175,6 +176,7 @@ export const flowApply: AgentTool = applyTool({
   description:
     "Changes the environment. Creates or updates a cloud flow from its definition, creates missing connection references, and turns it on or off. A flow whose references have no connection stays off; the result names the connectors the user must sign in to. Online only; on-premises, build a classic workflow with process_apply. Read the guide dyno://guides/cloud-flows first.",
   spec: flowSpec,
+  precheck: precheckFlow,
   describe: (args, plan) => `apply cloud flow ${str(args.name)} (${steps(plan.steps.length)})`,
   summarize: (args) => `flow_apply ${str(args.name)}`,
 });
@@ -192,14 +194,14 @@ export const processApply: AgentTool = applyTool({
   summarize: (args) => `process_apply ${str(args.name)}`,
 });
 
-/** bpf_apply: a business process flow, its stages and data steps (online and on-premises). */
+/** bpf_apply: a business process flow, its stages, data steps and branches (online and on-premises). */
 export const bpfApply: AgentTool = applyTool({
   name: "bpf_apply",
   family: "bpf",
   group: "logic",
   title: "Apply a business process flow",
   description:
-    "Changes the environment. Creates or updates a business process flow on one table: stages in order and the columns each stage asks for, required or not. Activates it (which creates the table that holds progress and adds it to the solution) or leaves it in draft. Works online and on-premises. Read one with inspect_solution kind bpf. Guide: dyno://guides/business-process-flows.",
+    "Changes the environment. Creates or updates a business process flow on one table: stages, the columns each stage asks for, and branches on a choice column. Activates it (which creates the table that holds progress and adds it to the solution) or leaves it in draft. Works online and on-premises. Read one with inspect_solution kind bpf. Guide: dyno://guides/business-process-flows.",
   spec: bpfSpec,
   describe: (args, plan) => `apply business process flow ${str(args.name)} (${steps(plan.steps.length)})`,
   summarize: (args) => `bpf_apply ${str(args.name)}`,

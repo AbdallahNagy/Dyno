@@ -8,11 +8,18 @@ namespace Dyno.Api.Tools.CommunityToolApi;
 /// Converts between the JSON value encoding of the community tool protocol and Dataverse SDK values.
 /// Strings, numbers, booleans and null are plain; other values carry a "$type" tag:
 /// EntityReference, OptionSetValue, Money, Decimal, Double, DateTime, Guid, OptionSetValueCollection,
-/// and for execute parameters and results also Entity and EntityCollection.
+/// EntityReferenceCollection, and for execute parameters and results also Entity and EntityCollection.
 /// </summary>
 public static class CommunityToolValueCodec
 {
     public const string TypeKey = "$type";
+
+    /// <summary>Every "$type" tag the codec reads, for error messages.</summary>
+    public static readonly string[] Tags =
+    [
+        "EntityReference", "OptionSetValue", "Money", "Decimal", "Double", "DateTime", "Guid",
+        "OptionSetValueCollection", "EntityReferenceCollection", "Entity", "EntityCollection",
+    ];
 
     // ── JSON -> SDK ──────────────────────────────────────────────────────────
 
@@ -26,7 +33,9 @@ public static class CommunityToolValueCodec
             JsonValueKind.False => false,
             JsonValueKind.Number => DecodeNumber(value),
             JsonValueKind.Object => DecodeTagged(value, path),
-            _ => throw Invalid(path, "plain arrays are not supported; use a tagged value."),
+            _ => throw Invalid(path,
+                "plain arrays are not supported; use a tagged collection: {\"$type\":\"EntityReferenceCollection\",\"references\":[...]}, "
+                + "{\"$type\":\"EntityCollection\",\"entities\":[...]} or {\"$type\":\"OptionSetValueCollection\",\"values\":[...]}."),
         };
 
     /// <summary>Builds an entity from a values object.</summary>
@@ -74,9 +83,10 @@ public static class CommunityToolValueCodec
             "DateTime" => ParseDateTime(RequiredString(value, "value", path), path),
             "Guid" => RequiredGuid(value, "value", path),
             "OptionSetValueCollection" => DecodeOptionSetValues(value, path),
+            "EntityReferenceCollection" => DecodeReferences(value, path),
             "Entity" => DecodeEntityObject(value, path),
             "EntityCollection" => DecodeEntityCollection(value, path),
-            _ => throw Invalid(path, $"unknown {TypeKey} \"{type}\"."),
+            _ => throw Invalid(path, $"unknown {TypeKey} \"{type}\"; use one of {string.Join(", ", Tags)}."),
         };
     }
 
@@ -91,6 +101,29 @@ public static class CommunityToolValueCodec
             if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt32(out var option))
                 throw Invalid(path, "\"values\" must be an array of whole numbers.");
             collection.Add(new OptionSetValue(option));
+        }
+
+        return collection;
+    }
+
+    private static EntityReferenceCollection DecodeReferences(JsonElement value, string path)
+    {
+        if (!value.TryGetProperty("references", out var references) || references.ValueKind != JsonValueKind.Array)
+            throw Invalid(path, "\"references\" must be an array of {\"logicalName\",\"id\"} objects.");
+
+        var collection = new EntityReferenceCollection();
+        var index = 0;
+        foreach (var item in references.EnumerateArray())
+        {
+            var itemPath = $"{path}.references[{index++}]";
+            if (item.ValueKind != JsonValueKind.Object)
+                throw Invalid(itemPath, "each reference must be an object with logicalName and id.");
+            if (item.TryGetProperty(TypeKey, out var tag) && tag.GetString() != "EntityReference")
+                throw Invalid(itemPath, $"expected {TypeKey} \"EntityReference\".");
+            collection.Add(new EntityReference(RequiredString(item, "logicalName", itemPath), RequiredGuid(item, "id", itemPath))
+            {
+                Name = OptionalString(item, "name", itemPath),
+            });
         }
 
         return collection;
@@ -238,6 +271,9 @@ public static class CommunityToolValueCodec
             Money money => Tagged("Money", ("value", money.Value)),
             OptionSetValueCollection options =>
                 Tagged("OptionSetValueCollection", ("values", options.Select(option => option.Value).ToArray())),
+            EntityReferenceCollection references => Tagged(
+                "EntityReferenceCollection",
+                ("references", references.Select(EncodeReference).ToArray())),
             Entity entity => Tagged(
                 "Entity",
                 ("logicalName", entity.LogicalName),

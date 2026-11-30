@@ -29,6 +29,12 @@ public sealed class BpfTests
         world.Schema.AddColumn("new_permit", new DateTimeAttributeMetadata { SchemaName = "new_Due", DisplayName = new Label("Due", 1033) });
         world.Schema.AddColumn("new_permit", new LookupAttributeMetadata { SchemaName = "new_ApplicantId", Targets = ["contact"], DisplayName = new Label("Applicant", 1033) });
         world.Schema.AddColumn("new_permit", new ManagedPropertyAttributeMetadata { SchemaName = "new_Odd" });
+        world.Schema.AddColumn("new_permit", new PicklistAttributeMetadata
+        {
+            SchemaName = "new_Kind",
+            DisplayName = new Label("Kind", 1033),
+            OptionSet = new OptionSetMetadata { Options = { new OptionMetadata(new Label("Building", 1033), 1), new OptionMetadata(new Label("Event", 1033), 2) } },
+        });
         // Activating a flow makes Dataverse name it and create the table that holds each record's progress.
         world.OnExecute = request =>
         {
@@ -88,17 +94,48 @@ public sealed class BpfTests
         Assert.False(Assert.Single(reading.Stages[1].Steps).Required);
     }
 
+    [Fact]
+    public void Reads_the_branches_of_designer_flows()
+    {
+        var single = BpfXaml.Read(Fixture("New_Process", ".xaml"));
+        var two = BpfXaml.Read(Fixture("Expired_Process", ".xaml"));
+
+        Assert.Empty(single.Problems);
+        Assert.Empty(two.Problems);
+        var review = single.Stages[1];
+        var branch = Assert.Single(review.Branches);
+        Assert.Equal(("review", 1, "Update Content"), (branch.Column, branch.Value, single.Stages.Single(s => s.Id == branch.Stage).Name));
+        Assert.Equal("Publish", single.Stages.Single(s => s.Id == review.Next).Name);
+        Assert.Equal([0, 1], two.Stages[0].Branches.Select(b => b.Value));
+        Assert.Null(two.Stages[0].Next);
+        Assert.Null(two.Stages[2].Next);
+    }
+
     [Theory]
-    [InlineData("Expired_Process")]
-    [InlineData("New_Process")]
-    public void A_flow_with_branches_reads_its_stages_and_says_it_cannot_be_written_yet(string fixture)
+    [InlineData("New_Process", "ab81c1af-1a45-48d9-8133-3edc033dbeef")]
+    [InlineData("Expired_Process", "bcd43793-5686-4fd4-b3b4-c0c26d6f7e40")]
+    public void Writing_a_branching_flow_back_matches_the_designer(string fixture, string flowId)
     {
         var reading = BpfXaml.Read(Fixture(fixture, ".xaml"));
+        var id = Guid.Parse(flowId);
 
-        Assert.Equal(4, reading.Stages.Count);
-        Assert.Contains(reading.Problems, p => p.Contains("branches", StringComparison.Ordinal));
-        Assert.DoesNotContain(reading.Problems, p => p.Contains("order", StringComparison.Ordinal));
+        var again = BpfXaml.Read(BpfXaml.Write(id, "knowledgearticle", reading.Stages, 1033));
+        Assert.Empty(again.Problems);
+        Assert.Equal(JsonSerializer.Serialize(reading.Stages), JsonSerializer.Serialize(again.Stages));
+
+        var written = JsonNode.Parse(BpfXaml.ClientData(id, "Flow", "", "knowledgearticle", reading.Stages, 1033))!;
+        var designer = JsonNode.Parse(Fixture(fixture, ".clientdata.json"))!;
+        Assert.Equal(Keys(designer), Keys(written));
+        Assert.Equal(Shape(designer), Shape(written));
+        Assert.Equal(Scripts(designer), Scripts(written));
+        Assert.Equal(Conditions(designer), Conditions(written));
     }
+
+    private static List<string> Scripts(JsonNode root) =>
+        Steps(root).Where(s => s["__class"]!.GetValue<string>().StartsWith("CustomJavascriptStep", StringComparison.Ordinal)).Select(s => s["javascript"]!.GetValue<string>()).ToList();
+
+    private static List<string> Conditions(JsonNode root) =>
+        Steps(root).Where(s => s["conditionExpression"] is not null).Select(s => s["conditionExpression"]!.ToJsonString()).ToList();
 
     [Fact]
     public void Writing_a_flow_back_reads_the_same_and_has_the_designer_client_data_shape()
@@ -197,7 +234,7 @@ public sealed class BpfTests
         var step = Assert.Single((await PlanAsync(Spec(changed))).Steps);
         Assert.Equal("updateBpf", step.Op);
         Assert.Equal(PlanEffect.Change, step.Effect);
-        Assert.Contains("changes the steps of Apply;", step.Detail);
+        Assert.Contains("changes the steps or branches of Apply;", step.Detail);
         Assert.Contains("deactivated while it is saved", step.Detail);
         var result = await world.ApplyAsync(Family, Spec(changed));
 
@@ -245,6 +282,13 @@ public sealed class BpfTests
     [InlineData("""[ { "name": "A", "steps": [ { "column": "new_name" }, { "column": "new_name" } ] } ]""", "appears twice")]
     [InlineData("""[ { "name": "A", "steps": [ { "column": "new_odd" } ] } ]""", "cannot show")]
     [InlineData("[]", "at least one stage")]
+    [InlineData("""[ { "name": "A", "steps": [ { "column": "new_name" } ], "branches": [ { "column": "new_kind", "value": 1, "stage": "B" } ] }, { "name": "B" } ]""", "not a step of this stage")]
+    [InlineData("""[ { "name": "A", "steps": [ { "column": "new_urgent" } ], "branches": [ { "column": "new_urgent", "value": 1, "stage": "B" } ] }, { "name": "B" } ]""", "choice columns only")]
+    [InlineData("""[ { "name": "A", "steps": [ { "column": "new_kind" } ], "branches": [ { "column": "new_kind", "value": 7, "stage": "B" } ] }, { "name": "B" } ]""", "7 is not an option of new_kind")]
+    [InlineData("""[ { "name": "A", "steps": [ { "column": "new_kind" } ], "branches": [ { "column": "new_kind", "value": 1, "stage": "Z" } ] }, { "name": "B" } ]""", "names no stage Z")]
+    [InlineData("""[ { "name": "A" }, { "name": "B", "next": "A" } ]""", "The stages loop: A → B → A")]
+    [InlineData("""[ { "name": "A", "end": true }, { "name": "B" } ]""", "No path reaches stage(s) B")]
+    [InlineData("""[ { "name": "A", "next": "B", "end": true }, { "name": "B" } ]""", "next or end, not both")]
     public async Task Rejects_specs_it_cannot_write(string stages, string message)
     {
         var problem = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec(stages)));
@@ -261,7 +305,7 @@ public sealed class BpfTests
     }
 
     [Fact]
-    public async Task Refuses_to_rewrite_a_flow_with_branches_but_can_still_change_its_state()
+    public async Task Refuses_to_rewrite_a_flow_with_a_condition_it_cannot_write_but_can_still_change_its_state()
     {
         world.Schema.Tables["new_permit"].IsBusinessProcessEnabled = true;
         world.Add(new Entity("workflow")
@@ -272,11 +316,11 @@ public sealed class BpfTests
             ["businessprocesstype"] = new OptionSetValue(0),
             ["primaryentity"] = "new_permit",
             ["statecode"] = new OptionSetValue(0),
-            ["xaml"] = Fixture("Expired_Process", ".xaml"),
+            ["xaml"] = Fixture("Expired_Process", ".xaml").Replace(">Equal<", ">NotEqual<", StringComparison.Ordinal),
         });
 
         var problem = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec()));
-        Assert.Contains("branches", problem.Problem.Message);
+        Assert.Contains("a condition other than a choice column equal to one value", problem.Problem.Message);
         var step = Assert.Single((await PlanAsync(new BpfApplySpec { Solution = "Core", Name = "Permit review", Table = "new_permit", State = BpfState.Active })).Steps);
         Assert.Equal("activateBpf", step.Op);
     }
@@ -295,6 +339,102 @@ public sealed class BpfTests
         Assert.Equal(3, spec.Stages!.Count);
         Assert.Empty((await PlanAsync(spec)).Steps);
     }
+
+    private const string Branching = """
+        [
+          { "name": "Apply", "steps": [ { "column": "new_kind", "required": true } ],
+            "branches": [ { "column": "new_kind", "value": 2, "stage": "Event check" } ] },
+          { "name": "Site visit", "steps": [ { "column": "new_due" } ], "next": "Decide" },
+          { "name": "Event check", "steps": [ { "column": "new_urgent" } ] },
+          { "name": "Decide", "steps": [ { "column": "new_status" } ] }
+        ]
+        """;
+
+    [Fact]
+    public async Task Creates_a_branching_flow_that_reads_back_and_describes_to_a_spec_that_plans_nothing()
+    {
+        var plan = await PlanAsync(Spec(Branching));
+        Assert.Contains("Apply (new_kind*) [new_kind = 2 → Event check, else → Site visit]; Site visit (new_due) [→ Decide]", plan.Steps.Single(s => s.Op == "createBpf").Detail);
+
+        var result = await world.ApplyAsync(Family, Spec(Branching));
+
+        Assert.True(result.Outcome == ApplyOutcome.Applied, JsonSerializer.Serialize(result));
+        var reading = BpfXaml.Read(Flow.GetAttributeValue<string>("xaml"));
+        Assert.Empty(reading.Problems);
+        var stages = reading.Stages.ToDictionary(s => s.Name);
+        Assert.Equal(stages["Event check"].Id, stages["Apply"].Branches.Single().Stage);
+        Assert.Equal(stages["Site visit"].Id, stages["Apply"].Next);
+        Assert.Equal(stages["Decide"].Id, stages["Site visit"].Next);
+        Assert.Equal(stages["Decide"].Id, stages["Event check"].Next);
+        Assert.Null(stages["Decide"].Next);
+        var script = Uri.UnescapeDataString(Scripts(JsonNode.Parse(Flow.GetAttributeValue<string>("clientdata"))!).Single());
+        Assert.Contains($"if((v2) === (2)){{if (Xrm.Page.ui.process != null) {{Xrm.Page.ui.process.reflow(true,'{stages["Apply"].Id:D}','{stages["Event check"].Id:D}')}};}}", script);
+        Assert.Empty((await PlanAsync(Spec(Branching))).Steps);
+
+        var described = JsonSerializer.Serialize(BpfPlanner.Describe(Flow));
+        var spec = JsonSerializer.Deserialize<BpfApplySpec>(described.Replace("\"name\":\"Permit review\"", "\"solution\":\"Core\",\"name\":\"Permit review\""), JsonSerializerOptions.Web)!;
+        Assert.Equal("Decide", spec.Stages![1].Next);
+        Assert.Empty((await PlanAsync(spec)).Steps);
+
+        const string moved = """
+            [
+              { "name": "Apply", "steps": [ { "column": "new_kind", "required": true } ],
+                "branches": [ { "column": "new_kind", "value": 1, "stage": "Site visit" } ], "next": "Event check" },
+              { "name": "Site visit", "steps": [ { "column": "new_due" } ], "next": "Decide" },
+              { "name": "Event check", "steps": [ { "column": "new_urgent" } ] },
+              { "name": "Decide", "steps": [ { "column": "new_status" } ] }
+            ]
+            """;
+        var change = Assert.Single((await PlanAsync(Spec(moved))).Steps);
+        Assert.Equal(PlanEffect.Change, change.Effect);
+        Assert.Contains("changes the steps or branches of Apply", change.Detail);
+    }
+
+    [Fact]
+    public async Task Refuses_a_flow_that_branches_more_than_five_times_on_one_path()
+    {
+        var stages = Enumerable.Range(0, 7).Select(i => i < 6
+            ? $$"""{ "name": "S{{i}}", "steps": [ { "column": "new_kind" } ], "branches": [ { "column": "new_kind", "value": 1, "stage": "S{{i + 1}}" } ] }"""
+            : $$"""{ "name": "S{{i}}" }""");
+
+        var problem = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec("[" + string.Join(",", stages) + "]")));
+        Assert.Contains("branches more than 5 times", problem.Problem.Message);
+    }
+
+    [Fact]
+    public async Task Order_puts_the_flow_first_among_the_tables_flows_and_then_plans_nothing()
+    {
+        Entity Other(string name, int order) => world.Add(new Entity("workflow", Guid.NewGuid())
+        {
+            ["name"] = name,
+            ["type"] = new OptionSetValue(1),
+            ["category"] = new OptionSetValue(4),
+            ["businessprocesstype"] = new OptionSetValue(0),
+            ["primaryentity"] = "new_permit",
+            ["processorder"] = order,
+        });
+        var first = Other("Older flow", 1);
+        var second = Other("Another flow", 2);
+        world.Add(new Entity("workflow", Guid.NewGuid()) { ["name"] = "Elsewhere", ["type"] = new OptionSetValue(1), ["category"] = new OptionSetValue(4), ["primaryentity"] = "contact", ["processorder"] = 1 });
+        var ordered = new BpfApplySpec { Solution = "Core", Name = "Permit review", Table = "new_permit", Stages = Spec().Stages, Order = 1 };
+
+        var plan = await PlanAsync(ordered);
+        var step = plan.Steps.Single(s => s.Op == "orderBpf");
+        Assert.Contains("in order: Permit review, Older flow, Another flow", step.Detail);
+        var result = await world.ApplyAsync(Family, ordered);
+
+        Assert.True(result.Outcome == ApplyOutcome.Applied, JsonSerializer.Serialize(result));
+        Assert.Equal(1, FlowNamed(ordered.Name).GetAttributeValue<int>("processorder"));
+        Assert.Equal(2, world.Row("workflow", first.Id).GetAttributeValue<int>("processorder"));
+        Assert.Equal(3, world.Row("workflow", second.Id).GetAttributeValue<int>("processorder"));
+        Assert.Equal(1, world.Table("workflow").Single(f => (string)f["name"] == "Elsewhere").GetAttributeValue<int>("processorder"));
+        Assert.Empty((await PlanAsync(ordered)).Steps);
+
+        var last = await PlanAsync(new BpfApplySpec { Solution = "Core", Name = "Permit review", Table = "new_permit", Order = 9 });
+        Assert.Contains("in order: Older flow, Another flow, Permit review", Assert.Single(last.Steps).Detail);
+    }
+
+    private Entity FlowNamed(string name) => world.Table("workflow").Single(f => (string)f["name"] == name);
 
     [Fact]
     public void Process_apply_points_a_business_process_flow_to_bpf_apply()

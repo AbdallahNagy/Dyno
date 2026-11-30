@@ -4,10 +4,12 @@ import { truncateText, UNTRUSTED_PREFIX } from "../results.js";
 import {
   AgentToolError,
   type AgentTool,
+  type AgentToolContext,
   type AgentToolGroup,
   type JsonSchemaObject,
   type PlanPreview,
   type PlanStep,
+  type ResolvedConnection,
 } from "../types.js";
 
 /** The result every apply tool returns. Mirrors schemas/apply-result.json, which is generated from ApplyResult.cs. */
@@ -113,6 +115,11 @@ export interface ApplyToolOptions {
   /** The approval dialog title after "An agent wants to". */
   describe?(args: Record<string, unknown>, plan: PlanPreview): string;
   summarize?(args: Record<string, unknown>): string;
+  /**
+   * Checks in main before the sidecar plans, for what only main can reach (such as the Power Automate API).
+   * Throws InvalidRequest for a problem; returns warnings, which join the plan's.
+   */
+  precheck?(args: Record<string, unknown>, ctx: AgentToolContext, conn: ResolvedConnection): Promise<string[]>;
   /** A long apply, such as an import: the server reports progress at its start and end. */
   reportsProgress?: boolean;
 }
@@ -144,9 +151,10 @@ export function applyTool(options: ApplyToolOptions): AgentTool {
     outputSchema: APPLY_RESULT_SCHEMA,
     async plan(args, ctx) {
       const conn = await ctx.resolveConnection(args.connection as string | undefined);
+      const warnings = options.precheck ? await options.precheck(args, ctx, conn) : [];
       const plan = await ctx.callSidecar(conn, "POST", `${base}/plan`, specOf(args), ctx.signal);
       if (!isPlanPreview(plan)) throw new AgentToolError("Internal", "The Dyno sidecar answered an invalid plan");
-      return plan;
+      return warnings.length ? { ...plan, warnings: [...plan.warnings, ...warnings] } : plan;
     },
     describePlan: (args, plan) =>
       options.describe?.(args, plan) ?? `${options.title.toLowerCase()} (${plan.steps.length} step${plan.steps.length === 1 ? "" : "s"})`,

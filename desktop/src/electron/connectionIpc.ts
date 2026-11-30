@@ -1,5 +1,6 @@
 import { BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from "electron";
 import {
+  acquireTokenForAudience,
   acquireTokenInteractive,
   acquireTokenSilentOrInteractive,
   getAccountByHomeId,
@@ -206,6 +207,20 @@ export function registerConnectionIpc({
         token: accessToken,
         expiresOn: expiresOn?.toISOString() ?? null,
       };
+    } catch (err) {
+      return { error: (err as Error).message };
+    }
+  }
+
+  /** A token for a Power Platform API, for the account an online connection signed in with. */
+  async function resolveAudienceToken(id: string, audience: string): Promise<{ token: string } | { error: string }> {
+    const conn = store.get(id);
+    if (!conn) return { error: "Connection not found." };
+    if (conn.crmType !== "online") return { error: "Power Platform APIs are online only." };
+    try {
+      const account = conn.account ?? (conn.homeAccountId ? await getAccountByHomeId(conn.homeAccountId) : null);
+      if (!account) return { error: "Sign-in is required for this connection." };
+      return { token: await acquireTokenForAudience(audience, account) };
     } catch (err) {
       return { error: (err as Error).message };
     }
@@ -478,6 +493,7 @@ export function registerConnectionIpc({
     broadcastActive,
     getConnectionForRenderer,
     resolveConnectionAuth: getConnectionForRenderer,
+    resolveAudienceToken,
     listConnectionSummaries: () => store.summaries(),
     activeConnectionId: () => store.activeId,
   };
