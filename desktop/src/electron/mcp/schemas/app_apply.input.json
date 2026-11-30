@@ -32,21 +32,21 @@
             "type": "string"
           },
           "forms": {
-            "description": "Forms by name; only these are in the app.",
+            "description": "Forms by name or id; only these are in the app. A name several forms share picks the main form.",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "views": {
-            "description": "Views by name; only these are in the app.",
+            "description": "Views by name or id; only these are in the app.",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "charts": {
-            "description": "System charts by name.",
+            "description": "System charts by name or id.",
             "type": "array",
             "items": {
               "type": "string"
