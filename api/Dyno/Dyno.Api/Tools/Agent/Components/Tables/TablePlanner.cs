@@ -424,13 +424,13 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             foreach (var wanted in rules)
             {
                 var name = wanted.Name.Trim();
-                var branches = Tables.BusinessRules.Branches(wanted, RuleColumn);
+                var branches = Tables.BusinessRules.Branches(wanted, RuleColumnOf);
                 var scope = wanted.Scope ?? BusinessRuleScope.AllForms;
                 var active = wanted.Active ?? true;
                 var found = existing.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));
                 var id = found?.Row.Id ?? Tables.BusinessRules.NewId(table, name);
-                var xaml = Tables.BusinessRules.Write(id, table, branches);
-                var clientData = Tables.BusinessRules.ClientData(id, branches);
+                var xaml = Tables.BusinessRules.Write(id, table, branches, language);
+                var clientData = Tables.BusinessRules.ClientData(id, branches, c => RuleColumnOf(c).Kind == RuleKind.Date, language);
                 var summary = Tables.BusinessRules.Summary(branches);
                 var triggerScope = scope == BusinessRuleScope.Entity ? Tables.BusinessRules.EntityScope : Tables.BusinessRules.FormScope;
                 var scopeText = scope == BusinessRuleScope.Entity ? "entity (forms and server)" : "all forms";
@@ -530,18 +530,23 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             }
         }
 
-        /// <summary>Whether a column exists (or the spec adds it), the kind a rule compares it as, and its options.</summary>
-        private (bool Exists, ValueKind? Kind, IReadOnlyCollection<int>? Options) RuleColumn(string column)
+        /// <summary>Whether a column exists (or the spec adds it), how a rule compares it, its options and lookup targets.</summary>
+        private RuleColumn RuleColumnOf(string column)
         {
             if ((spec.Columns ?? []).FirstOrDefault(c => string.Equals(c.SchemaName, column, StringComparison.OrdinalIgnoreCase)) is { } given)
-                return (true, Tables.BusinessRules.KindOf(given.Type), null);
-            if (newColumns.Contains(column)) return (true, ValueKind.Text, null);
+            {
+                var targets = given.Targets ?? (given.Target is { } target ? [target] : null);
+                return new RuleColumn(true, Tables.BusinessRules.KindOf(given.Type), null, targets?.Select(t => t.ToLowerInvariant()).ToList());
+            }
+
+            if (newColumns.Contains(column)) return new RuleColumn(true, RuleKind.Text);
             var attribute = current?.Attributes?.FirstOrDefault(a => string.Equals(a.LogicalName, column, StringComparison.OrdinalIgnoreCase));
-            if (attribute is null) return (false, null, null);
+            if (attribute is null) return new RuleColumn(false, RuleKind.Other);
             var options = attribute is PicklistAttributeMetadata picklist
                 ? picklist.OptionSet?.Options?.Where(o => o.Value is not null).Select(o => o.Value!.Value).ToList()
                 : null;
-            return (true, Tables.BusinessRules.KindOf(attribute), options);
+            var lookupTargets = attribute is LookupAttributeMetadata lookup ? lookup.Targets?.ToList() : null;
+            return new RuleColumn(true, Tables.BusinessRules.KindOf(attribute), options, lookupTargets);
         }
 
         // ── Status reasons ───────────────────────────────────────────────────
