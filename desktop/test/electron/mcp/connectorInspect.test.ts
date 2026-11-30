@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { clearConnectorCache, connectorInspect, connectorName } from "../../../src/electron/mcp/tools/connectors.js";
+import { checkFlowOperations, clearConnectorCache, connectorInspect, connectorName } from "../../../src/electron/mcp/tools/connectors.js";
 import type { PowerPlatformCaller } from "../../../src/electron/mcp/powerPlatform.js";
 import type { AgentToolContext, ResolvedConnection } from "../../../src/electron/mcp/types.js";
 
@@ -151,5 +151,67 @@ describe("connector_inspect", () => {
     const result = await connectorInspect.run({ mode: "search" }, ctx);
 
     expect(result._meta).toEqual({ "dyno/untrusted": true });
+  });
+});
+
+describe("flow_apply connector checks", () => {
+  beforeEach(() => clearConnectorCache());
+
+  const send = (parameters: Record<string, unknown>, operationId = "SendEmailV2") => ({
+    type: "OpenApiConnection",
+    inputs: { host: { connectionName: "mail", operationId, apiId: "/providers/Microsoft.PowerApps/apis/shared_office365" }, parameters },
+  });
+  const spec = (actions: Record<string, unknown>, triggers: Record<string, unknown> = { manual: { type: "Request", kind: "Button" } }) => ({
+    name: "Mailer",
+    connectionReferences: { mail: { logicalName: "dyt_mail", connector: "shared_office365" } },
+    definition: { triggers, actions },
+  });
+
+  it("passes a definition whose connector actions match the live connector", async () => {
+    const { ctx } = context(office);
+
+    const warnings = await checkFlowOperations(spec({ Send: send({ "emailMessage/To": "a@b.c", "emailMessage/Subject": "s", "emailMessage/Body": "b" }) }), ctx, conn);
+
+    expect(warnings).toEqual([]);
+  });
+
+  it("names missing and unknown parameters, unknown operations and actions used as triggers, all at once", async () => {
+    const { ctx } = context(office);
+    const bad = spec(
+      {
+        Send: send({ "emailMessage/To": "a@b.c", "emailMessage/Subj": "s" }),
+        Scope: { type: "Scope", actions: { Nested: send({}, "SendMail9") } },
+      },
+      { Arrives: send({}, "SendEmailV2") },
+    );
+
+    const error = await checkFlowOperations(bad, ctx, conn).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ code: "InvalidRequest" });
+    const message = (error as Error).message;
+    expect(message).toContain("4 connector problem(s)");
+    expect(message).toContain('Trigger "Arrives": SendEmailV2 is an action of shared_office365; it belongs under actions');
+    expect(message).toContain('Action "Send": SendEmailV2 needs emailMessage/Subject, emailMessage/Body');
+    expect(message).toContain('Action "Send": SendEmailV2 has no parameter emailMessage/Subj');
+    expect(message).toContain('Action "Nested" (Scope.actions): shared_office365 has no operation SendMail9');
+  });
+
+  it("reports what it could not check as a warning instead of passing silently", async () => {
+    const { ctx } = context(() => {
+      throw new Error("no consent");
+    });
+
+    const warnings = await checkFlowOperations(spec({ Send: send({}) }), ctx, conn);
+
+    expect(warnings).toEqual(['Action "Send" was not checked against shared_office365: no consent.']);
+  });
+
+  it("skips on-premises connections and definitions without connector calls", async () => {
+    const { ctx, call } = context(office);
+    const onPremises = { ...conn, auth: { id: "c2", envUrl: "https://crm.local/org", crmType: "onpremise" as const } };
+
+    expect(await checkFlowOperations(spec({ Send: send({}) }), ctx, onPremises)).toEqual([]);
+    expect(await checkFlowOperations(spec({ Compose: { type: "Compose", inputs: 1 } }), ctx, conn)).toEqual([]);
+    expect(call).not.toHaveBeenCalled();
   });
 });

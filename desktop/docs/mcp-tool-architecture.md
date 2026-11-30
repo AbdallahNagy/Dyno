@@ -566,8 +566,10 @@ Step 0 (tokens for the Power Automate and Power Apps APIs) and step 1 (`connecto
 | A token for another audience for a connection's account: silent, then one consent window | `desktop/src/electron/auth.ts` (`acquireTokenForAudience`), `connectionIpc.ts` (`resolveAudienceToken`) |
 | Power Platform caller: environment id from `RetrieveCurrentOrganization`, `{environment}` in paths, error mapping | `desktop/src/electron/mcp/powerPlatform.ts` |
 | `connector_inspect`: search, operations, operation; definitions cached per environment for 30 minutes | `desktop/src/electron/mcp/tools/connectors.ts` |
+| Step 2, shape checks before saving: one trigger, unique names, `runAfter` siblings, statuses and cycles, expression references | `Components/Flows/FlowDefinitionCheck.cs` |
+| Step 2, connector checks before planning, in main (`applyTool` `precheck`): operation exists, trigger or action, required and unknown parameters; unchecked ones become plan warnings | `checkFlowOperations` in `tools/connectors.ts` |
 
-Open: whether Dyno's client id gets tokens for `service.flow.microsoft.com` without a new app registration. Next: checks before saving in `flow_apply` (step 2), then the ready-to-turn-on check (step 3).
+Open: whether Dyno's client id gets tokens for `service.flow.microsoft.com` without a new app registration. Next: the ready-to-turn-on check (step 3), the Power Automate flow checker, and Dataverse table and custom API names inside flow actions.
 
 ## Open questions
 

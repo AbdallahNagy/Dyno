@@ -158,6 +158,16 @@ public sealed class FlowPlannerTests
     }
 
     [Fact]
+    public async Task A_definition_with_shape_problems_is_refused_before_anything_is_saved()
+    {
+        const string broken = """{ "triggers": { "manual": { "type": "Request", "kind": "Button" } }, "actions": { "A": { "type": "Compose", "inputs": "@body('Missing')" } } }""";
+
+        var error = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec(definition: broken, references: false)));
+
+        Assert.Contains("1 problem(s); nothing was saved. 1) body('Missing') names no action", error.Problem.Message);
+    }
+
+    [Fact]
     public async Task A_reference_that_exists_for_another_connector_is_refused()
     {
         world.Add(new Entity("connectionreference")

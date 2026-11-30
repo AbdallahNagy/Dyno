@@ -16,6 +16,7 @@ import webResourceSpec from "../schemas/webresource_apply.input.json" with { typ
 import type { AgentTool } from "../types.js";
 import { applyTool } from "./applyTool.js";
 import { steps, str } from "./common.js";
+import { checkFlowOperations } from "./connectors.js";
 
 const fileName = (path: unknown) => str(path).split(/[\\/]/).pop() ?? str(path);
 const nameOf = (value: unknown) => str((value as { uniqueName?: unknown } | undefined)?.uniqueName ?? "");
@@ -175,6 +176,7 @@ export const flowApply: AgentTool = applyTool({
   description:
     "Changes the environment. Creates or updates a cloud flow from its definition, creates missing connection references, and turns it on or off. A flow whose references have no connection stays off; the result names the connectors the user must sign in to. Online only; on-premises, build a classic workflow with process_apply. Read the guide dyno://guides/cloud-flows first.",
   spec: flowSpec,
+  precheck: checkFlowOperations,
   describe: (args, plan) => `apply cloud flow ${str(args.name)} (${steps(plan.steps.length)})`,
   summarize: (args) => `flow_apply ${str(args.name)}`,
 });
