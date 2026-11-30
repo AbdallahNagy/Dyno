@@ -14,6 +14,7 @@ public sealed class CommunityToolValueCodecTests
     [InlineData("""{"$type":"DateTime","value":"2026-11-11T08:30:00.000Z"}""", typeof(DateTime))]
     [InlineData("""{"$type":"Guid","value":"6f1c2b1e-0a4d-4c58-9b3e-2f6a7d8e9c10"}""", typeof(Guid))]
     [InlineData("""{"$type":"OptionSetValueCollection","values":[1,2]}""", typeof(OptionSetValueCollection))]
+    [InlineData("""{"$type":"EntityReferenceCollection","references":[{"$type":"EntityReference","logicalName":"savedquery","id":"6f1c2b1e-0a4d-4c58-9b3e-2f6a7d8e9c10"}]}""", typeof(EntityReferenceCollection))]
     [InlineData("\"text\"", typeof(string))]
     [InlineData("42", typeof(int))]
     [InlineData("9000000000", typeof(long))]
@@ -184,7 +185,9 @@ public sealed class CommunityToolValueCodecTests
     [InlineData("""{"$type":"EntityReference","logicalName":"account","id":"nope"}""", "id")]
     [InlineData("""{"$type":"OptionSetValue","value":"x"}""", "value")]
     [InlineData("""{"$type":"DateTime","value":"tomorrow"}""", "value")]
-    [InlineData("""[1,2]""", "array")]
+    [InlineData("""[1,2]""", "EntityReferenceCollection")]
+    [InlineData("""{"$type":"EntityReferenceCollection","value":[]}""", "references")]
+    [InlineData("""{"$type":"EntityReferenceCollection","references":[{"logicalName":"account"}]}""", "references[0]")]
     public void Malformed_values_name_the_problem(string json, string mentioned)
     {
         var error = Assert.Throws<CommunityToolValueException>(() =>
@@ -192,5 +195,29 @@ public sealed class CommunityToolValueCodecTests
 
         Assert.Contains(mentioned, error.Message);
         Assert.Contains("values.x", error.Message);
+    }
+
+    [Fact]
+    public void A_reference_collection_takes_tagged_or_plain_references()
+    {
+        var references = Assert.IsType<EntityReferenceCollection>(CommunityToolValueCodec.Decode(
+            Json.Element("""
+                {"$type":"EntityReferenceCollection","references":[
+                  {"$type":"EntityReference","logicalName":"dyt_project","id":"b68828ea-b5ef-4aa3-a8f9-c05438d48051"},
+                  {"logicalName":"savedquery","id":"6f1c2b1e-0a4d-4c58-9b3e-2f6a7d8e9c10"}]}
+                """),
+            "parameters.Components"));
+
+        Assert.Equal(["dyt_project", "savedquery"], references.Select(r => r.LogicalName));
+        Assert.Equal(Guid.Parse("b68828ea-b5ef-4aa3-a8f9-c05438d48051"), references[0].Id);
+    }
+
+    [Fact]
+    public void An_unknown_tag_lists_the_tags_there_are()
+    {
+        var error = Assert.Throws<CommunityToolValueException>(() =>
+            CommunityToolValueCodec.Decode(Json.Element("""{"$type":"Foo"}"""), "values.x"));
+
+        foreach (var tag in CommunityToolValueCodec.Tags) Assert.Contains(tag, error.Message);
     }
 }

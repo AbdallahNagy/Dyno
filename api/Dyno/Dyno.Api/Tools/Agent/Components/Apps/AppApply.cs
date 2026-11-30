@@ -49,13 +49,13 @@ public sealed class AppTable
     [Description("Table logical name.")]
     public required string Table { get; init; }
 
-    [Description("Forms by name; only these are in the app.")]
+    [Description("Forms by name or id; only these are in the app. A name several forms share picks the main form.")]
     public List<string>? Forms { get; init; }
 
-    [Description("Views by name; only these are in the app.")]
+    [Description("Views by name or id; only these are in the app.")]
     public List<string>? Views { get; init; }
 
-    [Description("System charts by name.")]
+    [Description("System charts by name or id.")]
     public List<string>? Charts { get; init; }
 }
 
@@ -510,9 +510,12 @@ public sealed class AppPlanner : IComponentPlanner<AppApplySpec>
         {
             var table = item.Table.Trim().ToLowerInvariant();
             var metadata = await context.Metadata.TableAsync(table, ct) ?? throw Invalid($"Table {table} does not exist.");
-            found.Add(new Component("entity", metadata.MetadataId ?? Guid.Empty, ComponentKinds.EntityType, $"table {table}"));
+            // AddAppComponents takes a table as a reference whose logical name is the table itself and whose id is its
+            // MetadataId. With the logical name "entity" Dataverse adds the built-in entity table instead.
+            var metadataId = metadata.MetadataId ?? throw Invalid($"Table {table} has no metadata id.");
+            found.Add(new Component(metadata.LogicalName ?? table, metadataId, ComponentKinds.EntityType, $"table {table}"));
             foreach (var form in item.Forms ?? [])
-                found.Add(new Component("systemform", await RowAsync(client, "systemform", "name", form, "objecttypecode", table, $"{table} has no form named '{form}'.", ct), ComponentKinds.SystemFormType, $"form {table}/{form}"));
+                found.Add(new Component("systemform", await FormAsync(client, table, form, ct), ComponentKinds.SystemFormType, $"form {table}/{form}"));
             foreach (var view in item.Views ?? [])
                 found.Add(new Component("savedquery", await RowAsync(client, "savedquery", "name", view, "returnedtypecode", table, $"{table} has no view named '{view}'.", ct), ComponentKinds.SavedQueryType, $"view {table}/{view}"));
             foreach (var chart in item.Charts ?? [])
@@ -524,15 +527,41 @@ public sealed class AppPlanner : IComponentPlanner<AppApplySpec>
         return found;
     }
 
+    /// <summary>systemform.type of a main form.</summary>
+    private const int MainFormType = 2;
+
+    /// <summary>
+    /// A form of the table by id or name. A new table's main, quick view and card forms are all named Information, so a
+    /// name several forms share picks the one main form; otherwise the error lists each match with its id and type.
+    /// </summary>
+    private static async Task<Guid> FormAsync(IAgentClient client, string table, string form, CancellationToken ct)
+    {
+        var rows = await RowsAsync(client, "systemform", "name", form, "objecttypecode", table, ["type"], ct);
+        if (rows.Count == 0) throw Invalid($"{table} has no form named '{form}'.");
+        if (rows.Count == 1) return rows[0].Id;
+        var main = rows.Where(r => r.GetAttributeValue<OptionSetValue>("type")?.Value == MainFormType).ToList();
+        if (main.Count == 1) return main[0].Id;
+        var matches = rows.Select(r => $"{r.Id:D} (type {r.GetAttributeValue<OptionSetValue>("type")?.Value})");
+        throw Invalid($"More than one form of {table} is named '{form}': {string.Join(", ", matches)}. Give the form's id instead.");
+    }
+
     private static async Task<Guid> RowAsync(IAgentClient client, string table, string nameColumn, string name, string scopeColumn, object scope, string missing, CancellationToken ct)
     {
-        var query = new QueryExpression(table) { NoLock = true, TopCount = 2, ColumnSet = new ColumnSet(nameColumn) };
-        query.Criteria.AddCondition(nameColumn, ConditionOperator.Equal, name.Trim());
-        query.Criteria.AddCondition(scopeColumn, ConditionOperator.Equal, scope);
-        var rows = (await client.RetrieveMultipleAsync(query, ct)).Entities;
+        var rows = await RowsAsync(client, table, nameColumn, name, scopeColumn, scope, [], ct);
         if (rows.Count == 0) throw Invalid(missing);
-        if (rows.Count > 1) throw Invalid($"More than one {table} matches '{name}'.");
+        if (rows.Count > 1) throw Invalid($"More than one {table} matches '{name}': {string.Join(", ", rows.Select(r => r.Id.ToString("D")))}. Give its id instead.");
         return rows[0].Id;
+    }
+
+    /// <summary>The rows of a table in a scope with this id, or else with this name.</summary>
+    private static async Task<IList<Entity>> RowsAsync(
+        IAgentClient client, string table, string nameColumn, string name, string scopeColumn, object scope, string[] columns, CancellationToken ct)
+    {
+        var query = new QueryExpression(table) { NoLock = true, TopCount = 10, ColumnSet = new ColumnSet([nameColumn, .. columns]) };
+        if (Guid.TryParse(name.Trim(), out var id)) query.Criteria.AddCondition(ComponentKinds.IdColumn(table), ConditionOperator.Equal, id);
+        else query.Criteria.AddCondition(nameColumn, ConditionOperator.Equal, name.Trim());
+        query.Criteria.AddCondition(scopeColumn, ConditionOperator.Equal, scope);
+        return (await client.RetrieveMultipleAsync(query, ct)).Entities;
     }
 
     private static async Task<List<(Guid Id, string Name)>> RolesAsync(IAgentClient client, List<string>? names, CancellationToken ct)

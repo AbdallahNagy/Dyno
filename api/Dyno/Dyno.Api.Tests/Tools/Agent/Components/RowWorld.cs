@@ -19,6 +19,9 @@ internal sealed class RowWorld : IAgentClient
 {
     public SchemaWorld Schema { get; } = new();
 
+    /// <summary>The MetadataId of the built-in entity table, which a wrong AddAppComponents reference adds.</summary>
+    public static readonly Guid BuiltInEntityTableId = new("9d0f025b-11ce-40f1-a7f4-a8088f4985aa");
+
     public Dictionary<string, List<Entity>> Rows { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public HashSet<(string Relationship, Guid From, Guid To)> Links { get; } = [];
@@ -169,14 +172,26 @@ internal sealed class RowWorld : IAgentClient
             case AddAppComponentsRequest add:
                 foreach (var component in add.Components)
                 {
+                    // Like Dataverse: a reference whose logical name is not a component table is a table, named by
+                    // that logical name. So ("entity", id) adds the built-in entity table, whatever the id.
+                    var type = component.LogicalName switch
+                    {
+                        "systemform" => 60, "savedquery" => 26, "savedqueryvisualization" => 59, "sitemap" => 62, _ => 1,
+                    };
+                    var objectId = component.Id;
+                    if (type == 1)
+                    {
+                        objectId = component.LogicalName == "entity"
+                            ? BuiltInEntityTableId
+                            : Schema.Tables.TryGetValue(component.LogicalName, out var table) ? table.MetadataId ?? Guid.Empty
+                            : throw FakeAgentClient.Fault(unchecked((int)0x80040217), $"Table {component.LogicalName} does not exist.");
+                    }
+
                     Add(new Entity("appmodulecomponent")
                     {
                         ["appmoduleidunique"] = add.AppId,
-                        ["objectid"] = component.Id,
-                        ["componenttype"] = new OptionSetValue(component.LogicalName switch
-                        {
-                            "entity" => 1, "systemform" => 60, "savedquery" => 26, "savedqueryvisualization" => 59, "sitemap" => 62, _ => 0,
-                        }),
+                        ["objectid"] = objectId,
+                        ["componenttype"] = new OptionSetValue(type),
                     });
                 }
 
@@ -210,6 +225,7 @@ internal sealed class RowWorld : IAgentClient
                     ["solutionid"] = SolutionId(add.SolutionUniqueName),
                     ["objectid"] = add.ComponentId,
                     ["componenttype"] = new OptionSetValue(add.ComponentType),
+                    ["rootcomponentbehavior"] = new OptionSetValue(add.DoNotIncludeSubcomponents ? 1 : 0),
                 });
                 return new AddSolutionComponentResponse();
             case RemoveSolutionComponentRequest remove:

@@ -1,5 +1,6 @@
 using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Metadata;
 using Dyno.Api.Tools.Agent;
 using Dyno.Api.Tools.Agent.Components.Config;
 using Dyno.Api.Tools.Agent.Components.Shared;
@@ -86,6 +87,60 @@ public sealed class SolutionPlannerTests
         Assert.Equal(resource.Id, added.ComponentId);
         Assert.Equal(ComponentKinds.WebResourceType, added.ComponentType);
         Assert.Equal(PlanStepKind.Blocked, Assert.Single(again.Steps).Kind);
+    }
+
+    private (Guid Table, Guid Budget) AddProjectTable()
+    {
+        var table = world.Schema.AddTable("new_project");
+        var tableId = Guid.NewGuid();
+        SchemaWorld.Set(table, "MetadataId", tableId);
+        var budget = world.Schema.AddColumn("new_project", new MoneyAttributeMetadata { SchemaName = "new_Budget" });
+        var budgetId = Guid.NewGuid();
+        SchemaWorld.Set(budget, "MetadataId", budgetId);
+        world.Schema.AddColumn("new_project", new DateTimeAttributeMetadata { SchemaName = "new_StartDate" });
+        return (tableId, budgetId);
+    }
+
+    private static SolutionApplySpec TableAndColumns(params SolutionComponentDefinition[] components) => new()
+    {
+        Solution = new() { UniqueName = "Core" },
+        Components = [.. components],
+    };
+
+    private static readonly SolutionComponentDefinition ProjectTable = new() { Kind = ComponentKind.Table, Name = "new_project" };
+    private static readonly SolutionComponentDefinition Budget = new() { Kind = ComponentKind.Column, Name = "new_budget", Table = "new_project" };
+    private static readonly SolutionComponentDefinition StartDate = new() { Kind = ComponentKind.Column, Name = "new_startdate", Table = "new_project" };
+
+    [Fact]
+    public async Task Columns_of_a_table_added_with_its_subcomponents_need_no_add_of_their_own()
+    {
+        var (tableId, _) = AddProjectTable();
+        var spec = TableAndColumns(Budget, ProjectTable, StartDate);
+
+        var result = await world.ApplyAsync(Family, spec);
+
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        Assert.Equal(tableId, Assert.Single(world.Writes.OfType<AddSolutionComponentRequest>()).ComponentId);
+        Assert.Empty((await PlanAsync(spec)).Steps);
+    }
+
+    [Fact]
+    public async Task Columns_of_a_table_in_the_solution_without_its_subcomponents_are_added()
+    {
+        var (tableId, budgetId) = AddProjectTable();
+        world.Add(new Entity("solutioncomponent")
+        {
+            ["solutionid"] = world.CoreSolutionId,
+            ["objectid"] = tableId,
+            ["componenttype"] = new OptionSetValue(ComponentKinds.EntityType),
+            ["rootcomponentbehavior"] = new OptionSetValue(1),
+        });
+
+        var plan = await PlanAsync(TableAndColumns(ProjectTable, Budget));
+
+        var step = Assert.Single(plan.Steps);
+        Assert.Equal("addComponent", step.Op);
+        Assert.Contains(budgetId.ToString("D"), step.Detail);
     }
 
     [Fact]
