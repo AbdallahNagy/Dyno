@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-30
+
 ### Added
 
 - Dyno MCP: `table_apply` creates and changes business rules, and `inspect_schema` lists them. Branches combine conditions with and/or on text, choice, yes/no, whole number and lookup columns (including greater and less than), and actions show, hide, lock, unlock, require, set or default a value, copy another column, show an error or make a recommendation.
@@ -199,7 +201,8 @@ The first public beta, built for Windows.
 - **Data Migration.** Move data between Dataverse environments with a guided workflow.
 - **FetchXML Builder.** Build, run, and refine FetchXML queries.
 
-[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/AbdallahNagy/Dyno/compare/v1.3.0...v2.0.0
 [1.3.0]: https://github.com/AbdallahNagy/Dyno/compare/v1.2.0...v1.3.0
