@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **MCP: agents can see why something failed.** `inspect_solution` has three new kinds for debugging: `plugintrace` (plug-in trace logs), `systemjob` (system jobs that failed or are waiting after an error) and `flowrun` (cloud flow run history, online). Each lists the newest first, narrowed by plug-in type, job or flow name and by table, and describes one row by id with its full error text. When trace logging is off, the result says so and where to turn it on.
+
 ### Fixed
 
 - **MCP: `app_apply` adds the tables you name.** Every table in `tables` was added to the app as Dataverse's built-in Entity table, so the app had none of its own tables and each retry failed verification. For an app made before this fix, apply the same spec again to add your tables, then remove Entity in the app designer or with `execute_message` `RemoveAppComponents`.
