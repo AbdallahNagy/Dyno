@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Dyno MCP: `table_apply` creates and changes business rules, and `inspect_schema` lists them. Branches combine conditions with and/or on text, choice, yes/no, whole number and lookup columns (including greater and less than), and actions show, hide, lock, unlock, require, set or default a value, copy another column, show an error or make a recommendation.
+- Dyno MCP: `table_apply` creates, changes and publishes duplicate detection rules for a table, and `inspect_schema` lists them.
+- Dyno MCP: `table_apply` turns access teams, quick create, duplicate detection, mail merge, connections and queues on or off for a table.
+- Dyno MCP: `table_apply` adds and relabels status reasons, sets which status reasons each one may move to, and turns transition enforcement on or off. `inspect_schema` shows them.
 - Dyno MCP: `inspect_schema` marks formula, calculated, rollup and prompt columns, and `table_apply` explains that their definition changes only in the Power Apps editor instead of trying to change it.
 
 - **MCP: `table_apply` makes more kinds of columns and sets relationship behavior.** Agents can create customer columns (account or contact), lookups to several tables, and autonumber text columns such as `INV-{SEQNUM:5}`. A lookup's `relationshipBehavior` sets what deleting, assigning or sharing the row it points to does: referential (the default), restrictDelete, or parental. Existing lookups can change behavior, and a multi-table lookup can get more tables. A second parental lookup on one table is refused with the reason.

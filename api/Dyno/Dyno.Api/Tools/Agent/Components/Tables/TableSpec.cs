@@ -24,6 +24,12 @@ public sealed class TableApplySpec : IApplySpec
 
     [Description("Alternate keys. Apply waits until the key's index is active.")]
     public List<KeyDefinition>? Keys { get; init; }
+
+    [Description("Duplicate detection rules for this table's rows. Rules not listed are kept.")]
+    public List<DuplicateRuleDefinition>? DuplicateRules { get; init; }
+
+    [Description("Business rules on this table's forms. Rules not listed are kept.")]
+    public List<BusinessRuleDefinition>? BusinessRules { get; init; }
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<TableOwnership>))]
@@ -60,6 +66,44 @@ public sealed class TableDefinition
 
     [Description("Activities can be regarding this table. Cannot be turned off once on.")]
     public bool? Activities { get; init; }
+
+    [Description("Access teams are made for each row from team templates.")]
+    public bool? AccessTeams { get; init; }
+
+    [Description("Quick create forms can be used.")]
+    public bool? QuickCreate { get; init; }
+
+    [Description("Duplicate detection rules apply to this table.")]
+    public bool? DuplicateDetection { get; init; }
+
+    public bool? MailMerge { get; init; }
+
+    [Description("Rows can take part in connections. Cannot be turned off once on.")]
+    public bool? Connections { get; init; }
+
+    [Description("Rows can be added to queues. Cannot be turned off once on.")]
+    public bool? Queues { get; init; }
+
+    [Description("Status reasons to add, relabel or give transitions. Status reasons not listed are kept.")]
+    public List<StatusReasonDefinition>? StatusReasons { get; init; }
+
+    [Description("Only the transitions in statusReasons[].to are allowed. Custom tables and Case only. Every active status reason then needs a path to an inactive one.")]
+    public bool? EnforceStatusTransitions { get; init; }
+}
+
+[Description("A status reason (statuscode option). value finds it, else label.")]
+public sealed class StatusReasonDefinition
+{
+    public required string Label { get; init; }
+
+    [Description("Default for a new one: the next value of the publisher's choice prefix.")]
+    public int? Value { get; init; }
+
+    [Description("The status it belongs to, by label (Active, Inactive) or number. Needed for a new status reason; fixed once created.")]
+    public string? State { get; init; }
+
+    [Description("The status reasons a row at this one may move to, by label or value. Leave out to keep the current ones; [] allows none.")]
+    public List<string>? To { get; init; }
 }
 
 public sealed class PrimaryNameDefinition

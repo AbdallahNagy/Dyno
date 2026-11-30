@@ -343,6 +343,168 @@ public sealed class TablePlannerTests
         Assert.True((await world.PlanAsync(renames)).IsEmpty);
     }
 
+    [Fact]
+    public async Task Table_settings_turn_on_and_off_except_connections_and_queues()
+    {
+        var spec = Spec(new TableDefinition
+        {
+            SchemaName = "new_Project",
+            DisplayName = "Project",
+            PluralName = "Projects",
+            AccessTeams = true,
+            QuickCreate = true,
+            Queues = true,
+        });
+        var created = Assert.Single((await world.PlanAsync(spec)).Steps);
+        Assert.Contains("access teams on, quick create on, queues on, notes off", created.Detail);
+        Assert.Equal(ApplyOutcome.Applied, (await world.ApplyAsync(spec)).Outcome);
+        Assert.True((await world.PlanAsync(spec)).IsEmpty);
+
+        var change = Spec(new TableDefinition { SchemaName = "new_Project", AccessTeams = false, DuplicateDetection = true, Connections = true, MailMerge = false });
+        var step = Assert.Single((await world.PlanAsync(change)).Steps);
+        Assert.Equal("access teams on → off; duplicate detection off → on; connections off → on", step.Detail);
+        Assert.Equal(ApplyOutcome.Applied, (await world.ApplyAsync(change)).Outcome);
+        Assert.True((await world.PlanAsync(change)).IsEmpty);
+
+        var off = await world.PlanAsync(Spec(new TableDefinition { SchemaName = "new_Project", Queues = false, Connections = false }));
+        Assert.Equal(
+            ["Connections on new_project cannot be turned off once on.", "Queues on new_project cannot be turned off once on."],
+            off.Steps.Select(s => s.Reason).Order());
+        var described = await new Dyno.Api.Tools.Agent.Components.Inspect.SchemaInspector(world.Client).DescribeTableAsync("new_project", English, CancellationToken.None);
+        Assert.Equal((false, true, true, true, true), (described.Table.AccessTeams, described.Table.QuickCreate, described.Table.DuplicateDetection, described.Table.Connections, described.Table.Queues));
+    }
+
+    // ── Status reasons ───────────────────────────────────────────────────────
+
+    private static TableApplySpec Approvals(bool? enforce = true) => Spec(new TableDefinition
+    {
+        SchemaName = "new_Project",
+        DisplayName = "Project",
+        PluralName = "Projects",
+        StatusReasons =
+        [
+            new() { Label = "Active", To = ["Submitted"] },
+            new() { Label = "Submitted", State = "Active", To = ["Approved", "Rejected"] },
+            new() { Label = "Approved", State = "Inactive", To = [] },
+            new() { Label = "Rejected", State = "inactive", To = ["1"] },
+        ],
+        EnforceStatusTransitions = enforce,
+    });
+
+    [Fact]
+    public async Task Adds_status_reasons_and_enforced_transitions_through_a_temporary_solution_and_then_plans_nothing()
+    {
+        var spec = Approvals();
+
+        var plan = await world.PlanAsync(spec);
+
+        Assert.Equal(
+            [
+                ("createTable", "new_project"),
+                ("addStatusReason", "statuscode=100000000"),
+                ("addStatusReason", "statuscode=100000001"),
+                ("addStatusReason", "statuscode=100000002"),
+                ("setStatusTransitions", "new_project"),
+            ],
+            plan.Steps.Select(s => (s.Op, s.Target)));
+        Assert.Equal("'Submitted', status Active", plan.Steps[1].Detail);
+        Assert.Equal(
+            "Active → Submitted; Submitted → Approved, Rejected; Rejected → Active; enforced off → on (through a temporary solution import)",
+            plan.Steps[4].Detail);
+
+        Assert.Equal(ApplyOutcome.Applied, (await world.ApplyAsync(spec)).Outcome);
+        Assert.True(world.Tables["new_project"].EnforceStateTransitions);
+        Assert.Equal(
+            "<allowedtransitions xmlns=\"http://schemas.microsoft.com/crm/2009/WebServices\"><allowedtransition sourcestatusid=\"100000000\" tostatusid=\"100000001\" /><allowedtransition sourcestatusid=\"100000000\" tostatusid=\"100000002\" /></allowedtransitions>",
+            world.StatusReason("new_project", 100000000).TransitionData);
+        Assert.Equal("", world.StatusReason("new_project", 100000001).TransitionData);
+        Assert.Equal(0, world.StatusReason("new_project", 100000000).State);
+        Assert.Equal(1, world.StatusReason("new_project", 100000002).State);
+
+        // Only the table and its statuscode column went into the temporary solution, which is deleted after.
+        Assert.Equal([1, 2], world.SolutionComponents.Select(c => c.ComponentType));
+        Assert.All(world.SolutionComponents, c => Assert.True(c.DoNotIncludeSubcomponents));
+        var temporary = Assert.Single(world.Client.Created, e => e.LogicalName == "solution");
+        Assert.StartsWith(StatusReasons.PackagePrefix, temporary.GetAttributeValue<string>("uniquename"));
+        Assert.Single(world.Client.Deleted, d => d.Table == "solution");
+        Assert.True(Assert.Single(world.Client.Executed.OfType<ExecuteAsyncRequest>()).Request is ImportSolutionRequest { OverwriteUnmanagedCustomizations: true });
+
+        Assert.True((await world.PlanAsync(spec)).IsEmpty);
+        var described = await new Dyno.Api.Tools.Agent.Components.Inspect.SchemaInspector(world.Client).DescribeTableAsync("new_project", English, CancellationToken.None);
+        Assert.True(described.Table.EnforceStatusTransitions);
+        Assert.Equal(["Submitted"], described.Table.StatusReasons!.Single(r => r.Label == "Active").To);
+        Assert.Equal("Inactive", described.Table.StatusReasons!.Single(r => r.Label == "Approved").State);
+        Assert.True((await world.PlanAsync(Spec(described.Table))).IsEmpty);
+    }
+
+    [Fact]
+    public async Task Status_reasons_relabel_and_turn_enforcement_off_but_keep_their_status()
+    {
+        await world.ApplyAsync(Approvals());
+
+        var plan = await world.PlanAsync(Spec(new TableDefinition
+        {
+            SchemaName = "new_Project",
+            StatusReasons = [new() { Label = "Sent for approval", Value = 100000000 }],
+            EnforceStatusTransitions = false,
+        }));
+        Assert.Equal(
+            [
+                ("updateOption", "statuscode=100000000", "label 'Submitted' → 'Sent for approval'"),
+                ("setStatusTransitions", "new_project", "enforced on → off (through a temporary solution import)"),
+            ],
+            plan.Steps.Select(s => (s.Op, s.Target, s.Detail)));
+
+        var moved = await world.PlanAsync(Spec(new TableDefinition
+        {
+            SchemaName = "new_Project",
+            StatusReasons = [new() { Label = "Approved", State = "Active" }],
+        }));
+        var blocked = Assert.Single(moved.Steps);
+        Assert.Equal(PlanStepKind.Blocked, blocked.Kind);
+        Assert.Contains("belongs to status Inactive, which is fixed once created", blocked.Reason);
+    }
+
+    [Theory]
+    [InlineData("Submitted", "Active", "Approved", "none from 'Active' (1), 'Submitted' (100000000)")]
+    [InlineData("Submitted", null, "Approved", "is new; give its state (Active=0, Inactive=1)")]
+    [InlineData("Submitted", "Closed", "Approved", "Status 'Closed' does not exist")]
+    [InlineData("Submitted", "Active", "Lost", "Status reason 'Lost' does not exist. Status reasons: Active=1, Inactive=2, Submitted=100000000")]
+    [InlineData("Submitted", "Active", "Submitted", "cannot move to itself")]
+    public async Task Refuses_status_reasons_it_cannot_resolve_or_that_leave_a_row_stuck(string label, string? state, string to, string message)
+    {
+        var spec = Spec(new TableDefinition
+        {
+            SchemaName = "new_Project",
+            DisplayName = "Project",
+            PluralName = "Projects",
+            StatusReasons =
+            [
+                new() { Label = "Active", To = [label] },
+                new() { Label = label, State = state, To = to == "Approved" ? [] : [to] },
+            ],
+            EnforceStatusTransitions = true,
+        });
+
+        var error = await Assert.ThrowsAsync<AgentProblemException>(() => world.PlanAsync(spec));
+
+        Assert.Contains(message, error.Message);
+    }
+
+    [Fact]
+    public async Task Blocks_transitions_on_a_table_that_has_no_state_model()
+    {
+        world.AddTable("account", "Account", "Accounts", primary: "name");
+        world.AddStatus("account");
+        SchemaWorld.Set(world.Tables["account"], "IsStateModelAware", false);
+
+        var plan = await world.PlanAsync(Spec(new TableDefinition { SchemaName = "account", EnforceStatusTransitions = true }));
+
+        var step = Assert.Single(plan.Steps);
+        Assert.Equal(PlanStepKind.Blocked, step.Kind);
+        Assert.Contains("only custom tables and Case do", step.Reason);
+    }
+
     // ── Choices ──────────────────────────────────────────────────────────────
 
     [Fact]
