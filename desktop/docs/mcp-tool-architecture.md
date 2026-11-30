@@ -62,7 +62,7 @@ The agent never needs to know where the environment runs. The same tool list, th
 
 **Proof.** Every live test and every eval scenario runs against one online and one on-premises sandbox, and a parity check compares the two result shapes (see Making sure it works).
 
-## The tool set: 26 tools, replacing 57
+## The tool set: 28 tools, replacing 57
 
 ### Read: run without asking
 
@@ -76,6 +76,7 @@ The agent never needs to know where the environment runs. The same tool list, th
 | `inspect_solution` | Kinds: solution, solutioncomponents, layers, publisher, envvar, connectionreference, pluginassembly, pluginstep, customapi, process, bpf, flow. | `solutions_list*` (4), `plugins_list`, `plugins_get_step_options`, `envvars_list` |
 | `records_query` | FetchXML, or a table with a simple filter and columns. One record by id is the same call. Pages. | `records_query`, `records_get` |
 | `solution_export` | Exports a solution as managed or unmanaged to a local `.zip`. | (new) |
+| `connector_inspect` | Power Automate connectors, online: search by name, list operations, one operation's flow-style parameters with a ready action block for `flow_apply`. Calls the Power Automate API from main, not the sidecar. | (new) |
 
 ### Change: ask, unless the connection allows changes. The effect comes from the plan.
 
@@ -97,6 +98,7 @@ The agent never needs to know where the environment runs. The same tool list, th
 | `role_apply` | A security role with privileges per table and depth, plus miscellaneous privileges. Assigning it to users and teams. Field security profiles. | (new) |
 | `solution_apply` | Publisher, solution, patch, version, and adding components. Rolling up patches (`clone`) is a destructive step in the plan. | `solutions_create`, `solutions_create_patch`, `solutions_add_component`, `solutions_clone` |
 | `config_apply` | Environment variable definitions and values, and connection references. | `envvars_create_definition`, `envvars_set_value` |
+| `connection_apply` | Power Platform connections, online: list them with their status, create one as the user and sign it in (silently for Microsoft connectors, else a consent link for the user), or sign one in again. Always asks, even on a connection that allows changes. Calls the Power Apps API from main. | (new) |
 | `execute_message` | Any Dataverse message by name. The escape hatch for what nothing else covers. Unknown messages stay destructive. | (kept) |
 
 ### Destructive: always ask
@@ -555,6 +557,24 @@ Decisions made while building:
 - **The reader matches by local name**, so flows saved with `Version=7.0.0.0` namespaces read the same as new ones.
 
 Next: branches (step 2), then stage workflows, process order and stages on other tables (step 3). Flows with those read back with problems and are not rewritten.
+
+## Cloud flow tooling status
+
+Step 0 (tokens for the Power Automate and Power Apps APIs) and step 1 (`connector_inspect`) built on 2026-11-29. The server offers 27 tools.
+
+| Part | Where |
+|---|---|
+| A token for another audience for a connection's account: silent, then one consent window | `desktop/src/electron/auth.ts` (`acquireTokenForAudience`), `connectionIpc.ts` (`resolveAudienceToken`) |
+| Power Platform caller: environment id from `RetrieveCurrentOrganization`, `{environment}` in paths, error mapping | `desktop/src/electron/mcp/powerPlatform.ts` |
+| `connector_inspect`: search, operations, operation; definitions cached per environment for 30 minutes | `desktop/src/electron/mcp/tools/connectors.ts` |
+| Step 2, shape checks before saving: one trigger, unique names, `runAfter` siblings, statuses and cycles, expression references | `Components/Flows/FlowDefinitionCheck.cs` |
+| Step 2, connector checks before planning, in main (`applyTool` `precheck`): operation exists, trigger or action, required and unknown parameters; unchecked ones become plan warnings | `checkFlowOperations` in `tools/connectors.ts` |
+
+Open: whether Dyno's client id gets tokens for `service.flow.microsoft.com` without a new app registration. Step 3, ready to turn on: existing references outside the solution are added to it (`FlowApply.cs`); with `state: on`, each reference's connection status comes from the Power Apps API and a connection that is not Connected becomes a plan warning (`checkFlowReadiness` in `tools/connectors.ts`).
+
+Step 4, `connection_apply`: list, create and sign in connections as the user (`tools/powerConnections.ts`). A create checks parameters against the connector's authentication types. Microsoft first-party connectors sign in silently with an `apihub.azure.com` token posted to the consent service's `firstPartyLoginUri` (`firstPartySignIn` in `powerPlatform.ts`, https on `*.consent.azure-apihub.net` only); other connectors return `consentLink` for the user. The tool sets `alwaysAsks`, so the approval gate asks even when the connection allows changes without asking. The server offers 28 tools, the budget's limit.
+
+Next: the Power Automate flow checker, and Dataverse table and custom API names inside flow actions.
 
 ## Open questions
 
