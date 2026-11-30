@@ -59,7 +59,9 @@ public sealed record TableDescription(
     IReadOnlyList<ManyToManyDefinition> ManyToMany,
     IReadOnlyList<KeyDefinition> Keys,
     IReadOnlyList<string> OtherColumns,
-    IReadOnlyList<DuplicateRuleDefinition>? DuplicateRules = null);
+    IReadOnlyList<DuplicateRuleDefinition>? DuplicateRules = null,
+    IReadOnlyList<BusinessRuleDefinition>? BusinessRules = null,
+    IReadOnlyList<string>? OtherBusinessRules = null);
 
 /// <summary>
 /// inspect_schema: reads tables, columns, relationships, keys, global choices and roles. A table or column is
@@ -172,7 +174,17 @@ public sealed class SchemaInspector(IAgentClient client)
             .Select(r => DuplicateRules.Describe(r, table.LogicalName))
             .OrderBy(r => r.Name, StringComparer.Ordinal)
             .ToList();
-        return new TableDescription(table.LogicalName, table.IsManaged == true, table.IsCustomizable?.Value != false, definition, columns, manyToMany, keys, others, rules);
+        var businessRules = new List<BusinessRuleDefinition>();
+        var otherBusinessRules = new List<string>();
+        foreach (var row in (await BusinessRules.ReadAsync(client, table.LogicalName, ct)).OrderBy(r => r.Name, StringComparer.Ordinal))
+        {
+            var (rule, problem) = BusinessRules.Describe(row);
+            if (rule is not null) businessRules.Add(rule);
+            else otherBusinessRules.Add(problem!);
+        }
+
+        return new TableDescription(table.LogicalName, table.IsManaged == true, table.IsCustomizable?.Value != false, definition, columns, manyToMany, keys, others, rules,
+            businessRules, otherBusinessRules.Count > 0 ? otherBusinessRules : null);
     }
 
     /// <summary>The status reasons in table_apply's shape, with their status and transitions by label.</summary>

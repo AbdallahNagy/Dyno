@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Dyno.Api.Tools.Agent.Components.Tables;
@@ -13,6 +14,7 @@ public static partial class TableSpecRules
     public const int MaxFileSizeKb = 10_485_760;
     public const int MaxOptions = 400;
     public const int MaxKeyColumns = 16;
+    public const int MaxRuleBranches = 10;
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]*$")]
     private static partial Regex SchemaNamePattern();
@@ -98,6 +100,37 @@ public static partial class TableSpecRules
                     throw Invalid($"{where}.characters is only for firstCharacters and lastCharacters.");
                 }
             }
+        }
+
+        var businessRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (rule, index) in (spec.BusinessRules ?? []).Select((r, i) => (r, i)))
+        {
+            var at = $"businessRules[{index}]";
+            if (rule is null || string.IsNullOrWhiteSpace(rule.Name)) throw Invalid($"{at}.name is required.");
+            if (!businessRules.Add(rule.Name.Trim())) throw Invalid($"{at}: business rule '{rule.Name}' is listed twice.");
+            if (rule.Branches is not { Count: > 0 }) throw Invalid($"{at}.branches needs at least one branch.");
+            if (rule.Branches.Count > MaxRuleBranches) throw Invalid($"{at}.branches can have at most {MaxRuleBranches} branches.");
+            foreach (var (branch, b) in rule.Branches.Select((x, i) => (x, i)))
+            {
+                var where = $"{at}.branches[{b}]";
+                if (branch?.When is not { Count: > 0 }) throw Invalid($"{where}.when needs at least one condition.");
+                if (branch.When.Count > BusinessRules.MaxConditions) throw Invalid($"{where}.when can have at most {BusinessRules.MaxConditions} conditions.");
+                foreach (var (when, c) in branch.When.Select((x, i) => (x, i)))
+                {
+                    var condition = $"{where}.when[{c}]";
+                    if (when is null) throw Invalid($"{condition} is empty.");
+                    LogicalName(when.Column, $"{condition}.column");
+                    var valued = when.Operator is not (BusinessRuleOperator.HasValue or BusinessRuleOperator.NoValue);
+                    if (valued && when.Value is not { ValueKind: not JsonValueKind.Null })
+                        throw Invalid($"{condition}.value is required for {OperatorName(when.Operator)}.");
+                    if (!valued && when.Value is { ValueKind: not JsonValueKind.Null })
+                        throw Invalid($"{condition}.value is not used with {OperatorName(when.Operator)}.");
+                }
+
+                RuleActions(branch.Then, $"{where}.then", required: true, nested: false);
+            }
+
+            RuleActions(rule.Otherwise, $"{at}.otherwise", required: false, nested: false);
         }
 
         var reasonLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -220,6 +253,63 @@ public static partial class TableSpecRules
     {
         if (string.IsNullOrWhiteSpace(value) || !SchemaNamePattern().IsMatch(value))
             throw Invalid($"{at} must be a schema name: letters, digits and underscores, starting with a letter.");
+    }
+
+    private static string OperatorName(BusinessRuleOperator op) => JsonSerializer.Serialize(op).Trim('"');
+
+    private static string ActionName(BusinessRuleActionKind kind) => JsonSerializer.Serialize(kind).Trim('"');
+
+    private static void RuleActions(List<BusinessRuleAction>? actions, string at, bool required, bool nested)
+    {
+        if (required && actions is not { Count: > 0 }) throw Invalid($"{at} needs at least one action.");
+        foreach (var (action, a) in (actions ?? []).Select((x, i) => (x, i)))
+        {
+            var where = $"{at}[{a}]";
+            if (action is null) throw Invalid($"{where} is empty.");
+            LogicalName(action.Column, $"{where}.column");
+            var kind = action.Action;
+            var name = ActionName(kind);
+            if (nested && kind != BusinessRuleActionKind.SetValue) throw Invalid($"{where}: a recommendation's apply list only takes setValue actions.");
+            var hasValue = action.Value is { ValueKind: not JsonValueKind.Null };
+            var hasFrom = !string.IsNullOrWhiteSpace(action.FromColumn);
+            var hasMessage = !string.IsNullOrWhiteSpace(action.Message);
+            var hasDetails = !string.IsNullOrWhiteSpace(action.Details);
+            switch (kind)
+            {
+                case BusinessRuleActionKind.SetValue:
+                    if (hasValue == hasFrom) throw Invalid($"{where}: setValue needs either value or fromColumn.");
+                    if (hasFrom) LogicalName(action.FromColumn, $"{where}.fromColumn");
+                    break;
+                case BusinessRuleActionKind.SetDefault:
+                    if (!hasValue) throw Invalid($"{where}.value is required for setDefault.");
+                    if (hasFrom) throw Invalid($"{where}.fromColumn is only for setValue.");
+                    break;
+                default:
+                    if (hasValue) throw Invalid($"{where}.value is only for setValue and setDefault.");
+                    if (hasFrom) throw Invalid($"{where}.fromColumn is only for setValue.");
+                    break;
+            }
+
+            if (kind is BusinessRuleActionKind.ShowError or BusinessRuleActionKind.Recommend)
+            {
+                if (!hasMessage) throw Invalid($"{where}.message is required for {name}.");
+            }
+            else if (hasMessage)
+            {
+                throw Invalid($"{where}.message is only for showError and recommend.");
+            }
+
+            if (kind == BusinessRuleActionKind.Recommend)
+            {
+                if (!hasDetails) throw Invalid($"{where}.details is required for recommend.");
+                if (action.Apply is not { Count: > 0 }) throw Invalid($"{where}.apply needs at least one setValue action.");
+                RuleActions(action.Apply, $"{where}.apply", required: true, nested: true);
+            }
+            else if (hasDetails || action.Apply is not null)
+            {
+                throw Invalid($"{where}: details and apply are only for recommend.");
+            }
+        }
     }
 
     private static void LogicalName(string? value, string at)
