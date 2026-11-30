@@ -30,6 +30,9 @@ public sealed class BpfApplySpec : IApplySpec
 
     [Description("active or draft. Default: a new flow is active, an existing one keeps its state.")]
     public BpfState? State { get; init; }
+
+    [Description("The flow's place among the table's business process flows, from 1. New records get the first flow the user can use. Default: unchanged; a new flow goes last.")]
+    public int? Order { get; init; }
 }
 
 public sealed class BpfStage

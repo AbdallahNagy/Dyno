@@ -100,6 +100,10 @@
         "active",
         "draft"
       ]
+    },
+    "order": {
+      "description": "The flow\u0027s place among the table\u0027s business process flows, from 1. New records get the first flow the user can use. Default: unchanged; a new flow goes last.",
+      "type": "integer"
     }
   },
   "required": [

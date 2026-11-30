@@ -33,6 +33,7 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
         var client = context.Client;
         var solution = await context.SolutionAsync(spec.Solution, ct);
         var lockKeys = new List<string> { LockKey(name) };
+        if (spec.Order is not null) lockKeys.Add($"bpforder:{table}");
 
         var existing = await ComponentKinds.FindAsync(client, ComponentKind.Process, name, null, ct);
         var row = existing?.Row;
@@ -116,6 +117,8 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
                 Request = new CreateRequest { Target = flow },
             });
             if (wantActive) steps.Add(Activate(name, id));
+            var (orderStep, _) = await OrderAsync(client, id, name, table, spec.Order, ct);
+            if (orderStep is not null) steps.Add(orderStep);
             return new Plan(steps, [], lockKeys);
         }
 
@@ -166,11 +169,59 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
                 });
         }
 
-        var stateToken = Hash((currentXaml ?? "") + "|" + row.GetAttributeValue<string>("description"));
+        var (reorder, order) = await OrderAsync(client, id, name, table, spec.Order, ct);
+        if (reorder is not null) steps.Add(reorder);
+        var stateToken = Hash((currentXaml ?? "") + "|" + row.GetAttributeValue<string>("description") + "|" + order);
         return new Plan(steps, [], lockKeys, stateToken);
     }
 
     public static string LockKey(string name) => $"bpf:{name.ToLowerInvariant()}";
+
+    // ── Process order ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Puts the flow at a place among the table's business process flows by numbering them 1, 2, … in that order
+    /// (workflow.processorder), as Order Process Flow in the designer does. Only flows whose number changes are written.
+    /// Returns the step, or null when nothing changes, and the current order for the plan's state token.
+    /// </summary>
+    private static async Task<(PlanStep? Step, string Current)> OrderAsync(IAgentClient client, Guid id, string name, string table, int? wanted, CancellationToken ct)
+    {
+        if (wanted is null) return (null, "");
+        if (wanted < 1) throw Invalid("order starts at 1.");
+        var query = new QueryExpression("workflow") { ColumnSet = new ColumnSet("name", "processorder", "businessprocesstype", "ismanaged") };
+        query.Criteria.AddCondition("category", ConditionOperator.Equal, Category);
+        query.Criteria.AddCondition("type", ConditionOperator.Equal, 1);
+        query.Criteria.AddCondition("primaryentity", ConditionOperator.Equal, table);
+        var flows = (await client.RetrieveMultipleAsync(query, ct)).Entities
+            .Where(f => f.GetAttributeValue<OptionSetValue>("businessprocesstype")?.Value != 1)
+            .OrderBy(f => f.GetAttributeValue<int?>("processorder") ?? int.MaxValue)
+            .ThenBy(f => f.GetAttributeValue<string>("name"), StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var current = string.Join(",", flows.Select(f => $"{f.Id:N}:{f.GetAttributeValue<int?>("processorder")}"));
+        var ordered = flows.Where(f => f.Id != id).ToList();
+        var self = flows.FirstOrDefault(f => f.Id == id) ?? new Entity("workflow", id) { ["name"] = name };
+        ordered.Insert(Math.Min(wanted.Value, ordered.Count + 1) - 1, self);
+
+        var writes = ordered.Select((f, i) => (Flow: f, Order: i + 1))
+            .Where(x => x.Flow.GetAttributeValue<int?>("processorder") != x.Order)
+            .ToList();
+        if (writes.Count == 0) return (null, current);
+        var managed = writes.Where(x => x.Flow.GetAttributeValue<bool>("ismanaged")).Select(x => x.Flow.GetAttributeValue<string>("name")).ToList();
+        var step = new PlanStep
+        {
+            Op = "orderBpf",
+            Target = name,
+            Detail = $"business process flows on {table} in order: {string.Join(", ", ordered.Select(f => f.GetAttributeValue<string>("name")))}"
+                + (managed.Count > 0 ? $"; renumbers managed flow(s) {string.Join(", ", managed)} too" : ""),
+            SolutionAware = false,
+            Action = async (context, token) =>
+            {
+                foreach (var (flow, order) in writes)
+                    await context.Client.UpdateAsync(new Entity("workflow", flow.Id) { ["processorder"] = order }, token);
+            },
+        };
+        return (step, current);
+    }
 
     // ── The stages the spec asks for ─────────────────────────────────────────
 

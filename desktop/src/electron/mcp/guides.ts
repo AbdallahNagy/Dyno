@@ -218,6 +218,8 @@ A stage can send a record down another path depending on a choice column that is
 - A new flow is active unless state is draft. Activating creates the table that keeps each record's progress
   (named like contoso_bpf_<id>); bpf_apply adds it to the solution so the flow exports whole.
 - An active flow is deactivated while it is saved and activated again after.
+- order puts the flow at that place (from 1) among the table's business process flows; new records get the first
+  one the user can use. bpf_apply numbers the table's flows 1, 2, … in that order, as Order Process Flow does.
 - The flow joins the solution and gets a name of its own from the solution's publisher.
 
 ## Reading and removing
