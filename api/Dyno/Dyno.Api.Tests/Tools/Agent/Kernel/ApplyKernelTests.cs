@@ -85,6 +85,30 @@ public sealed class ApplyKernelTests
     }
 
     [Fact]
+    public async Task A_first_step_that_created_something_before_failing_is_partly_applied()
+    {
+        var created = Guid.NewGuid().ToString();
+        var plan = new Plan([new PlanStep
+        {
+            Op = "createRule",
+            Target = "rule",
+            Action = (step, _) =>
+            {
+                step.Ids.Add(created);
+                throw FakeAgentClient.Fault(-2147220891, "Invalid component type provided 44");
+            },
+        }]);
+
+        var execution = await new PlanExecutor(KernelFakes.Client(world), KernelFakes.NoWaitRetry(), "test").RunAsync(plan, "Core", CancellationToken.None);
+        var result = ApplyKernel.Combine(plan, execution, plan);
+
+        Assert.Equal(ApplyOutcome.PartlyApplied, result.Outcome);
+        var step = Assert.Single(result.Steps);
+        Assert.Equal(StepStatus.Failed, step.Status);
+        Assert.Equal([created], step.Ids);
+    }
+
+    [Fact]
     public async Task An_unsupported_step_stops_the_run_with_NotSupported_and_names_the_route()
     {
         var spec = new ItemsSpec { Items = ["a", "file", "b"], Unsupported = ["file"] };

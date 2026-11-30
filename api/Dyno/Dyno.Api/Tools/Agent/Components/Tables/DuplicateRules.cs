@@ -5,6 +5,7 @@ using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Metadata;
 using Microsoft.Xrm.Sdk.Query;
 using Dyno.Api.Tools.Agent.Components.Plugins;
+using Dyno.Api.Tools.Agent.Components.Shared;
 using Dyno.Api.Tools.Agent.Kernel;
 
 namespace Dyno.Api.Tools.Agent.Components.Tables;
@@ -75,7 +76,8 @@ public sealed record DuplicateRuleRow(Entity Rule, IReadOnlyList<Entity> Conditi
 /// </summary>
 public static class DuplicateRules
 {
-    public const int ComponentType = 44;
+    /// <summary>The solution component table; its component type comes from solutioncomponentdefinition, since Dataverse refuses the classic 44.</summary>
+    public const string ComponentTable = "duplicaterule";
     public const int PublishedStatus = 2;
     public const int MaxPublished = 5;
 
@@ -180,7 +182,18 @@ public static class DuplicateRules
         return row;
     }
 
-    public static Task AddToSolutionAsync(StepContext step, Guid id, CancellationToken ct) => PluginDeployPlanner.AddToSolutionAsync(step, id, ComponentType, ct);
+    /// <summary>
+    /// Adds a rule to the call's solution. AddSolutionComponent refuses the classic type 44 ("Invalid component type
+    /// provided 44", seen on PL400), so the type is read from solutioncomponentdefinition; without one the rule stays
+    /// out of the solution.
+    /// </summary>
+    public static async Task AddToSolutionAsync(StepContext step, Guid id, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(step.SolutionUniqueName)) return;
+        var type = await ComponentKinds.ComponentTypeOfTableAsync(step.Client, ComponentTable, ct);
+        if (type == 0) return;
+        await PluginDeployPlanner.AddToSolutionAsync(step, id, type, ct);
+    }
 
     /// <summary>The logical names of a table's columns, plus the ones a spec is about to add.</summary>
     public static HashSet<string> Columns(EntityMetadata? table, IEnumerable<string> adding)

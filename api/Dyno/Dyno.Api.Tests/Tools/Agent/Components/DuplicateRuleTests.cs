@@ -70,6 +70,7 @@ public sealed class DuplicateRuleTests
     public async Task Creates_and_publishes_a_rule_and_then_plans_nothing()
     {
         var spec = Spec(SameEmail());
+        world.Add(new Entity("solutioncomponentdefinition") { ["primaryentityname"] = "duplicaterule", ["solutioncomponenttype"] = 10161 });
 
         var step = Assert.Single((await PlanAsync(spec)).Steps);
         Assert.Equal(("createDuplicateRule", "Projects with the same email"), (step.Op, step.Target));
@@ -79,7 +80,7 @@ public sealed class DuplicateRuleTests
         var rule = Assert.Single(world.Table("duplicaterule"));
         Assert.Equal(DuplicateRules.PublishedStatus, rule.GetAttributeValue<OptionSetValue>("statuscode").Value);
         Assert.Equal(2, world.Table("duplicaterulecondition").Count);
-        Assert.Contains(world.Writes.OfType<AddSolutionComponentRequest>(), a => a.ComponentId == rule.Id && a.ComponentType == DuplicateRules.ComponentType);
+        Assert.Contains(world.Writes.OfType<AddSolutionComponentRequest>(), a => a.ComponentId == rule.Id && a.ComponentType == 10161);
         Assert.Empty((await PlanAsync(spec)).Steps);
 
         var described = await new SchemaInspector(world).DescribeTableAsync("new_project", SchemaWorld.English, CancellationToken.None);

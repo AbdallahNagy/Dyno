@@ -339,8 +339,8 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                             step.Ids.Add(id.ToString());
                             foreach (var c in conditions)
                                 await step.Client.CreateAsync(Tables.DuplicateRules.Condition(id, c.Column, c.Matching, c.Match, c.Characters, c.IgnoreBlank), token);
-                            await Tables.DuplicateRules.AddToSolutionAsync(step, id, token);
                             if (publish) await Tables.DuplicateRules.PublishAsync(step.Client, id, name, delay, token);
+                            await Tables.DuplicateRules.AddToSolutionAsync(step, id, token);
                         },
                     });
                     continue;
@@ -409,8 +409,8 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                         if (update.Attributes.Count > 0) await step.Client.UpdateAsync(update, token);
                         foreach (var id in stale) await step.Client.DeleteAsync("duplicaterulecondition", id, token);
                         foreach (var row in create) await step.Client.CreateAsync(row, token);
-                        await Tables.DuplicateRules.AddToSolutionAsync(step, ruleId, token);
                         if (publish) await Tables.DuplicateRules.PublishAsync(step.Client, ruleId, name, delay, token);
+                        await Tables.DuplicateRules.AddToSolutionAsync(step, ruleId, token);
                     },
                 });
             }
@@ -449,7 +449,7 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                                 ["name"] = name,
                                 ["type"] = new OptionSetValue(1),
                                 ["category"] = new OptionSetValue(Tables.BusinessRules.Category),
-                                ["mode"] = new OptionSetValue(0),
+                                ["mode"] = new OptionSetValue(Tables.BusinessRules.RealTimeMode),
                                 ["scope"] = new OptionSetValue(4),
                                 ["primaryentity"] = table,
                                 ["processtriggerscope"] = new OptionSetValue(triggerScope),
@@ -490,6 +490,12 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                 {
                     changes.Add($"description {Quote(currentDescription)} → {Quote(newDescription)}");
                     update["description"] = newDescription;
+                }
+
+                if (found.Mode != Tables.BusinessRules.RealTimeMode)
+                {
+                    changes.Add("background → real-time");
+                    update["mode"] = new OptionSetValue(Tables.BusinessRules.RealTimeMode);
                 }
 
                 if (found.Scope != scope || found.OneForm)
