@@ -62,6 +62,65 @@
         "activities": {
           "description": "Activities can be regarding this table. Cannot be turned off once on.",
           "type": "boolean"
+        },
+        "accessTeams": {
+          "description": "Access teams are made for each row from team templates.",
+          "type": "boolean"
+        },
+        "quickCreate": {
+          "description": "Quick create forms can be used.",
+          "type": "boolean"
+        },
+        "duplicateDetection": {
+          "description": "Duplicate detection rules apply to this table.",
+          "type": "boolean"
+        },
+        "mailMerge": {
+          "type": "boolean"
+        },
+        "connections": {
+          "description": "Rows can take part in connections. Cannot be turned off once on.",
+          "type": "boolean"
+        },
+        "queues": {
+          "description": "Rows can be added to queues. Cannot be turned off once on.",
+          "type": "boolean"
+        },
+        "statusReasons": {
+          "description": "Status reasons to add, relabel or give transitions. Status reasons not listed are kept.",
+          "type": "array",
+          "items": {
+            "description": "A status reason (statuscode option). value finds it, else label.",
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "description": "Default for a new one: the next value of the publisher\u0027s choice prefix.",
+                "type": "integer"
+              },
+              "state": {
+                "description": "The status it belongs to, by label (Active, Inactive) or number. Needed for a new status reason; fixed once created.",
+                "type": "string"
+              },
+              "to": {
+                "description": "The status reasons a row at this one may move to, by label or value. Leave out to keep the current ones; [] allows none.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "enforceStatusTransitions": {
+          "description": "Only the transitions in statusReasons[].to are allowed. Custom tables and Case only. Every active status reason then needs a path to an inactive one.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -94,6 +153,7 @@
               "choice",
               "multichoice",
               "lookup",
+              "customer",
               "file",
               "image"
             ]
@@ -185,6 +245,29 @@
             "description": "lookup only: the logical name of the table it points to. Fixed once created.",
             "type": "string"
           },
+          "targets": {
+            "description": "lookup only, instead of target: two or more tables, for a lookup that can point to any of them. Tables can be added later, not taken away.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "relationshipBehavior": {
+            "description": "lookup and customer: what the row it points to does to rows of this table. referential (default): deleting it clears the lookup. restrictDelete: it cannot be deleted while rows point to it. parental: deleting, assigning, sharing and reparenting it carry down to these rows; a table has at most one parental lookup.",
+            "enum": [
+              "referential",
+              "restrictDelete",
+              "parental"
+            ]
+          },
+          "autoNumberFormat": {
+            "description": "text only: makes the column an autonumber, for example INV-{SEQNUM:5}-{RANDSTRING:3}. Needs {SEQNUM:n}.",
+            "type": "string"
+          },
+          "computed": {
+            "description": "Read only, from inspect_schema: formula, calculated, rollup or prompt. Such a column is made and defined in the Power Apps editor; table_apply changes only its display name, description and auditing, and ignores this property.",
+            "type": "string"
+          },
           "relationshipName": {
             "description": "lookup only: the relationship\u0027s schema name. Default \u003Cprefix\u003E_\u003Ctarget\u003E_\u003Ctable\u003E_\u003Ccolumn\u003E.",
             "type": "string"
@@ -250,6 +333,229 @@
         "required": [
           "schemaName",
           "columns"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "duplicateRules": {
+      "description": "Duplicate detection rules for this table\u0027s rows. Rules not listed are kept.",
+      "type": "array",
+      "items": {
+        "description": "A duplicate detection rule for rows of this table; name finds it. Its conditions replace the rule\u0027s conditions; all must match.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "matchingTable": {
+            "description": "Logical name of the table rows are compared with. Default: this table.",
+            "type": "string"
+          },
+          "caseSensitive": {
+            "type": "boolean"
+          },
+          "excludeInactive": {
+            "description": "Skip inactive matching rows.",
+            "type": "boolean"
+          },
+          "published": {
+            "description": "Only published rules detect duplicates; at most 5 per table. Default true.",
+            "type": "boolean"
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "column": {
+                  "description": "Logical name of a column of this table.",
+                  "type": "string"
+                },
+                "matchingColumn": {
+                  "description": "Column of the matching table. Default: the same name.",
+                  "type": "string"
+                },
+                "match": {
+                  "description": "Default exact.",
+                  "enum": [
+                    "exact",
+                    "firstCharacters",
+                    "lastCharacters",
+                    "sameDate",
+                    "sameDateTime",
+                    "choiceLabel",
+                    "choiceValue"
+                  ]
+                },
+                "characters": {
+                  "description": "How many characters, for firstCharacters and lastCharacters only.",
+                  "type": "integer"
+                },
+                "ignoreBlank": {
+                  "description": "Blank values never match.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "column"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "name",
+          "conditions"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "businessRules": {
+      "description": "Business rules on this table\u0027s forms. Rules not listed are kept.",
+      "type": "array",
+      "items": {
+        "description": "A business rule on this table; name finds it. The first branch whose conditions hold acts, else otherwise. Its logic replaces the rule\u0027s logic.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "scope": {
+            "description": "allForms (default): every form. entity: also on the server at every save.",
+            "enum": [
+              "allForms",
+              "entity"
+            ]
+          },
+          "active": {
+            "description": "Default true.",
+            "type": "boolean"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "when": {
+                  "description": "One or more conditions.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "column": {
+                        "description": "Logical name of a column of this table. hasValue and noValue take any column.",
+                        "type": "string"
+                      },
+                      "operator": {
+                        "description": "equals, notEquals: text, choice, yes/no, whole number or lookup columns. greaterThan, greaterOrEqual, lessThan, lessOrEqual: whole numbers.",
+                        "enum": [
+                          "equals",
+                          "notEquals",
+                          "hasValue",
+                          "noValue",
+                          "greaterThan",
+                          "greaterOrEqual",
+                          "lessThan",
+                          "lessOrEqual"
+                        ]
+                      },
+                      "value": {
+                        "description": "Text, a choice value, true/false, a whole number, or for a lookup {table, id, name}."
+                      }
+                    },
+                    "required": [
+                      "column",
+                      "operator"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "match": {
+                  "description": "all (default): every condition holds. any: at least one.",
+                  "enum": [
+                    "all",
+                    "any"
+                  ]
+                },
+                "then": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "description": "show, hide, lock, unlock, require, optional; setValue (value or fromColumn); setDefault (value, on new rows); showError (message); recommend (message as title, details, apply).",
+                        "enum": [
+                          "show",
+                          "hide",
+                          "lock",
+                          "unlock",
+                          "require",
+                          "optional",
+                          "setValue",
+                          "setDefault",
+                          "showError",
+                          "recommend"
+                        ]
+                      },
+                      "column": {
+                        "description": "Logical name of a column of this table.",
+                        "type": "string"
+                      },
+                      "value": {
+                        "description": "setValue, setDefault: text, a choice value, true/false or a whole number."
+                      },
+                      "fromColumn": {
+                        "description": "setValue only, instead of value: a column of the same type to copy.",
+                        "type": "string"
+                      },
+                      "message": {
+                        "description": "showError: the error. recommend: the title.",
+                        "type": "string"
+                      },
+                      "details": {
+                        "description": "recommend only: the text under the title.",
+                        "type": "string"
+                      },
+                      "apply": {
+                        "description": "recommend only: the setValue actions applying the recommendation runs.",
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/properties/businessRules/items/properties/branches/items/properties/then/items"
+                        }
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "column"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "when",
+                "then"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "otherwise": {
+            "description": "Actions when no branch\u0027s conditions hold.",
+            "type": "array",
+            "items": {
+              "$ref": "#/properties/businessRules/items/properties/branches/items/properties/then/items"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "branches"
         ],
         "additionalProperties": false
       }

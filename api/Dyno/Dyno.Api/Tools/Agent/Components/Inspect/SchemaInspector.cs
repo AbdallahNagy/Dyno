@@ -58,7 +58,10 @@ public sealed record TableDescription(
     IReadOnlyList<ColumnDefinition> Columns,
     IReadOnlyList<ManyToManyDefinition> ManyToMany,
     IReadOnlyList<KeyDefinition> Keys,
-    IReadOnlyList<string> OtherColumns);
+    IReadOnlyList<string> OtherColumns,
+    IReadOnlyList<DuplicateRuleDefinition>? DuplicateRules = null,
+    IReadOnlyList<BusinessRuleDefinition>? BusinessRules = null,
+    IReadOnlyList<string>? OtherBusinessRules = null);
 
 /// <summary>
 /// inspect_schema: reads tables, columns, relationships, keys, global choices and roles. A table or column is
@@ -135,6 +138,14 @@ public sealed class SchemaInspector(IAgentClient client)
             ChangeTracking = table.ChangeTrackingEnabled,
             Notes = table.HasNotes,
             Activities = table.HasActivities,
+            AccessTeams = table.AutoCreateAccessTeams,
+            QuickCreate = table.IsQuickCreateEnabled,
+            DuplicateDetection = table.IsDuplicateDetectionEnabled?.Value,
+            MailMerge = table.IsMailMergeEnabled?.Value,
+            Connections = table.IsConnectionsEnabled?.Value,
+            Queues = table.IsValidForQueue?.Value,
+            StatusReasons = StatusReasonsOf(table, language),
+            EnforceStatusTransitions = StatusReasons.HasStatus(table) ? table.EnforceStateTransitions ?? false : null,
         };
 
         var columns = new List<ColumnDefinition>();
@@ -159,7 +170,39 @@ public sealed class SchemaInspector(IAgentClient client)
             .OrderBy(k => k.SchemaName, StringComparer.Ordinal)
             .ToList();
 
-        return new TableDescription(table.LogicalName, table.IsManaged == true, table.IsCustomizable?.Value != false, definition, columns, manyToMany, keys, others);
+        var rules = (await DuplicateRules.ReadAsync(client, table.LogicalName, ct))
+            .Select(r => DuplicateRules.Describe(r, table.LogicalName))
+            .OrderBy(r => r.Name, StringComparer.Ordinal)
+            .ToList();
+        var businessRules = new List<BusinessRuleDefinition>();
+        var otherBusinessRules = new List<string>();
+        foreach (var row in (await BusinessRules.ReadAsync(client, table.LogicalName, ct)).OrderBy(r => r.Name, StringComparer.Ordinal))
+        {
+            var (rule, problem) = BusinessRules.Describe(row);
+            if (rule is not null) businessRules.Add(rule);
+            else otherBusinessRules.Add(problem!);
+        }
+
+        return new TableDescription(table.LogicalName, table.IsManaged == true, table.IsCustomizable?.Value != false, definition, columns, manyToMany, keys, others, rules,
+            businessRules, otherBusinessRules.Count > 0 ? otherBusinessRules : null);
+    }
+
+    /// <summary>The status reasons in table_apply's shape, with their status and transitions by label.</summary>
+    private static List<StatusReasonDefinition>? StatusReasonsOf(EntityMetadata table, int language)
+    {
+        if (!StatusReasons.HasStatus(table)) return null;
+        var reasons = StatusReasons.Read(table, language);
+        var states = StatusReasons.States(table, language);
+        var labels = reasons.ToDictionary(r => r.Value, r => r.Label);
+        return reasons
+            .Select(r => new StatusReasonDefinition
+            {
+                Label = r.Label,
+                Value = r.Value,
+                State = states.FirstOrDefault(s => s.Value == r.State).Label ?? r.State.ToString(),
+                To = r.To.Count == 0 ? null : [.. r.To.Select(v => labels.GetValueOrDefault(v, v.ToString()))],
+            })
+            .ToList();
     }
 
     /// <summary>A column in table_apply's shape, or null for a type table_apply does not manage.</summary>
@@ -178,7 +221,8 @@ public sealed class SchemaInspector(IAgentClient client)
         int? precision = null;
         DateBehavior? behavior = null;
         List<OptionDefinition>? options = null;
-        string? globalChoice = null, trueLabel = null, falseLabel = null, target = null;
+        string? globalChoice = null, trueLabel = null, falseLabel = null, target = null, autoNumber = null;
+        List<string>? targets = null;
         int? maxSize = null;
 
         switch (attribute)
@@ -196,6 +240,7 @@ public sealed class SchemaInspector(IAgentClient client)
                     "textarea" => TextFormat.TextArea,
                     _ => TextFormat.Text,
                 };
+                if (text.AutoNumberFormat is { Length: > 0 } autoNumberFormat) autoNumber = autoNumberFormat;
                 break;
             case IntegerAttributeMetadata integer:
                 (min, max) = (integer.MinValue, integer.MaxValue);
@@ -226,8 +271,9 @@ public sealed class SchemaInspector(IAgentClient client)
                 if (choice.OptionSet?.IsGlobal == true) globalChoice = choice.OptionSet.Name;
                 else options = Options(choice.OptionSet, language);
                 break;
-            case LookupAttributeMetadata lookup:
-                target = lookup.Targets?.FirstOrDefault();
+            case LookupAttributeMetadata lookup when type == ColumnType.Lookup:
+                if (lookup.Targets is { Length: > 1 } several) targets = [.. several];
+                else target = lookup.Targets?.FirstOrDefault();
                 break;
             case FileAttributeMetadata file:
                 maxSize = file.MaxSizeInKB;
@@ -253,6 +299,9 @@ public sealed class SchemaInspector(IAgentClient client)
             TrueLabel = trueLabel,
             FalseLabel = falseLabel,
             Target = target,
+            Targets = targets,
+            AutoNumberFormat = autoNumber,
+            Computed = TableColumns.Computed(attribute),
             MaxSizeInKb = maxSize,
         };
     }

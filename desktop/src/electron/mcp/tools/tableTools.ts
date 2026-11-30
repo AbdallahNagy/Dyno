@@ -14,7 +14,7 @@ export const tableApply: AgentTool = applyTool({
   group: "schema",
   title: "Apply a table",
   description:
-    "Changes the environment. Creates or updates one table from a spec: columns of every type, local choice options, lookups, many-to-many relationships and alternate keys, in a solution. Idempotent: only what differs runs; nothing left out is removed. Read a table's spec with inspect_schema kind table. On partlyApplied fix the cause and send the same spec again.",
+    "Changes the environment. Creates or updates one table from a spec: columns of every type, choices, cascades, status reasons and transitions, settings, many-to-many, keys, duplicate and business rules, in a solution. Idempotent: only what differs runs; nothing left out is removed. Read its spec with inspect_schema kind table. On partlyApplied fix and resend.",
   spec: tableSpec,
   describe: (args, plan) => `apply table ${tableOf(args)} (${plan.steps.length} step${plan.steps.length === 1 ? "" : "s"})`,
   summarize: (args) => `table_apply ${tableOf(args)}`,
