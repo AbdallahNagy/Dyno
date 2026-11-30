@@ -11,7 +11,7 @@ public enum BpfState
     [JsonStringEnumMemberName("draft")] Draft,
 }
 
-[Description("A business process flow on one table: its stages in order, each with the columns users fill in. Written with SDK messages, so it works online and on-premises. The stages replace the flow's stages. See the guide dyno://guides/business-process-flows.")]
+[Description("A business process flow on one table: its stages in order, each with the columns users fill in, and branches that pick the next stage from a choice column. Written with SDK messages, so it works online and on-premises. The stages replace the flow's stages. See the guide dyno://guides/business-process-flows.")]
 public sealed class BpfApplySpec : IApplySpec
 {
     [Description("Unique name of the unmanaged solution the flow, and the table that holds its progress, go into.")]
@@ -30,6 +30,9 @@ public sealed class BpfApplySpec : IApplySpec
 
     [Description("active or draft. Default: a new flow is active, an existing one keeps its state.")]
     public BpfState? State { get; init; }
+
+    [Description("The flow's place among the table's business process flows, from 1. New records get the first flow the user can use. Default: unchanged; a new flow goes last.")]
+    public int? Order { get; init; }
 }
 
 public sealed class BpfStage
@@ -39,6 +42,27 @@ public sealed class BpfStage
 
     [Description("The data steps, in order. A stage may have none.")]
     public List<BpfStep>? Steps { get; init; }
+
+    [Description("Branches, checked in order: the first whose value the choice column has sends the record to its stage. All branches of a stage test one choice column that is a step of this stage.")]
+    public List<BpfBranch>? Branches { get; init; }
+
+    [Description("The stage that comes next when no branch matches. Default: the stage after this one in the list.")]
+    public string? Next { get; init; }
+
+    [Description("true ends the flow after this stage when no branch matches, for the last stage of a branch that does not join the others.")]
+    public bool? End { get; init; }
+}
+
+public sealed class BpfBranch
+{
+    [Description("Logical name of a choice column that is a step of this stage.")]
+    public required string Column { get; init; }
+
+    [Description("The option value that sends the record down this branch.")]
+    public required int Value { get; init; }
+
+    [Description("Name of the stage the record goes to.")]
+    public required string Stage { get; init; }
 }
 
 public sealed class BpfStep
