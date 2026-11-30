@@ -58,6 +58,7 @@ export type TypedValue =
   | { $type: "DateTime"; value: string }
   | { $type: "Guid"; value: string }
   | { $type: "OptionSetValueCollection"; values: number[] }
+  | { $type: "EntityReferenceCollection"; references: { logicalName: string; id: string; name?: string }[] }
   | EntityValue
   | { $type: "EntityCollection"; entities: EntityValue[] };
 
