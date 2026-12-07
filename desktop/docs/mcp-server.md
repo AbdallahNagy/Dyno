@@ -57,6 +57,15 @@ The dialog shows the real path in place of `%LOCALAPPDATA%`; use that, since not
 
 Dyno copies the connector only when the bundled one differs from the copy. If an agent is running the copy, it is locked; Dyno leaves it as it is and copies on a later start. An older connector keeps working with a newer app: it only reads the discovery file (`port`, `token`) and relays MCP over HTTP on `127.0.0.1`.
 
+### Skills for Claude Code
+
+The `dyno` plugin in this repository (`plugins/dyno`) adds skills that teach an agent what to build with these tools and in which order: naming, form and view layout, plug-in steps, automation choices, solutions and records. The tools stay the same; the skills make specs better and calls fewer. Install it in Claude Code from a checkout:
+
+```
+/plugin marketplace add <repo>/plugins
+/plugin install dyno@dyno
+```
+
 ## Connections
 
 Every tool takes an optional `connection`, the display name of a saved connection such as `Contoso · Dev`. Without it, the agent uses the connection that is active in Dyno. Agents can list the names with `connections_list`.

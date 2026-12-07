@@ -1,0 +1,12 @@
+{
+  "name": "dyno",
+  "version": "0.1.0",
+  "description": "Playbooks for Dyno's deterministic Dataverse tools: model-driven apps, plug-ins, automation, solutions and data.",
+  "author": {
+    "name": "Dyno"
+  },
+  "homepage": "https://github.com/AbdallahNagy/Dyno",
+  "repository": "https://github.com/AbdallahNagy/Dyno",
+  "license": "MIT",
+  "keywords": ["dataverse", "dynamics-365", "power-platform", "mcp", "dyno"]
+}

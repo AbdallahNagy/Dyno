@@ -1,0 +1,19 @@
+{
+  "name": "dyno",
+  "owner": {
+    "name": "Dyno"
+  },
+  "metadata": {
+    "description": "Skills that teach AI agents to use the Dyno MCP server well on Dataverse and Dynamics 365."
+  },
+  "plugins": [
+    {
+      "name": "dyno",
+      "source": "./dyno",
+      "description": "Playbooks for Dyno's deterministic Dataverse tools: model-driven apps, plug-ins, automation, solutions and data.",
+      "version": "0.1.0",
+      "category": "development",
+      "keywords": ["dataverse", "dynamics-365", "power-platform", "mcp", "dyno"]
+    }
+  ]
+}
