@@ -8,8 +8,8 @@
 <p align="center"><strong>Dynamics toolbox + MCP server</strong></p>
 
 <p align="center">
-  <a href="https://dyno.abdallahnagy.com/"><img src="https://img.shields.io/badge/website-dyno.abdallahnagy.com-c6f232?labelColor=0f1013" alt="Website"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-c6f232?labelColor=0f1013" alt="License: MIT"></a>
+  <a href="https://dyno.abdallahnagy.com/"><img src="https://img.shields.io/badge/website-dyno.abdallahnagy.com-0078d4?labelColor=0f1013" alt="Website"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0078d4?labelColor=0f1013" alt="License: MIT"></a>
 </p>
 
 <p align="center">

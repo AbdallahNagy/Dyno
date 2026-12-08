@@ -2,7 +2,7 @@
  * Dyno website palette.
  *
  * Mirrors the desktop app tokens in desktop/src/ui/styles/theme.css:
- * cool slate neutrals, with the brand lime of the logo as the one accent, as on
+ * cool slate neutrals, with the blue of the logo (VS Code's blue) as the one accent, as on
  * the app's welcome page (the app's brand-* tokens). Token names match the app
  * roles (canvas, surface, raised, line, fg, accent...). Dark is the default, as
  * in the app; the header toggle sets data-theme="light" on <html> and remembers
@@ -27,15 +27,15 @@
   --fg: #d3d8df;
   --fg-muted: #8b94a3;
 
-  /* Accent: the logo's lime piece. Fill for buttons, text for links and highlights */
-  --accent: #c6f232;
-  --accent-hover: #b3dd22;
-  --accent-fg: #121316;
-  --accent-text: #c6f232;
+  /* Accent: VS Code's blue, the logo's blue piece. Fill for buttons, text for links and highlights */
+  --accent: #0078d4;
+  --accent-hover: #026ec1;
+  --accent-fg: #ffffff;
+  --accent-text: #4daafc;
 
-  /* Brand: the logo's ring and the lime piece that completes it */
+  /* Brand: the logo's ring and the blue piece that completes it */
   --brand-ring: #f3f4ec;
-  --brand: #c6f232;
+  --brand: #0078d4;
 
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 
@@ -65,12 +65,12 @@
   --fg-strong: #0f1216;
   --fg: #2a303a;
   --fg-muted: #5f6877;
-  --accent: #6f9a00;
-  --accent-hover: #5f8400;
-  --accent-fg: #121316;
-  --accent-text: #4f6e00;
+  --accent: #005fb8;
+  --accent-hover: #0258a8;
+  --accent-fg: #ffffff;
+  --accent-text: #005fb8;
   --brand-ring: #121316;
-  --brand: #6f9a00;
+  --brand: #005fb8;
   --shadow: 0 24px 60px rgba(15, 18, 22, 0.14);
 }
 
@@ -382,7 +382,7 @@ h1 {
   letter-spacing: -0.02em;
 }
 
-/* The highlighted word in a page title, in the brand lime */
+/* The highlighted word in a page title, in the brand blue */
 .gradient-text {
   color: var(--accent-text);
 }

@@ -47,23 +47,23 @@
   --color-fg: #d3d8df;
   --color-fg-muted: #8b94a3;
 
-  /* Accent: the logo's lime. Fill for buttons and selection, text for links on surfaces */
-  --color-accent: #c6f232;
-  --color-accent-hover: #b3dd22;
-  --color-accent-fg: #121316;
-  --color-accent-text: #c6f232;
+  /* Accent: VS Code's blue, the logo's blue piece. Fill for buttons and selection; accent-text is the lighter link blue */
+  --color-accent: #0078d4;
+  --color-accent-hover: #026ec1;
+  --color-accent-fg: #ffffff;
+  --color-accent-text: #4daafc;
   --color-accent-soft: color-mix(in srgb, var(--color-accent-text) 14%, transparent);
 
-  /* Brand: the logo's ring and the lime piece that completes it. Welcome and other brand moments only. */
+  /* Brand: the logo's ring and the blue piece that completes it. Welcome and other brand moments only. */
   --color-brand-ring: #f3f4ec;
-  --color-brand: #c6f232;
-  --color-brand-hover: #b3dd22;
-  --color-brand-fg: #121316;
-  --color-brand-text: #c6f232;
+  --color-brand: #0078d4;
+  --color-brand-hover: #026ec1;
+  --color-brand-fg: #ffffff;
+  --color-brand-text: #4daafc;
 
-  /* Switches: one plain blue in every theme, so a switch reads as a control, not as the brand */
-  --color-control: #3b82f6;
-  --color-control-hover: #2f72e0;
+  /* Switches: the accent blue in Dark and Light; Dark Orange keeps its own blue */
+  --color-control: #0078d4;
+  --color-control-hover: #026ec1;
   --color-control-fg: #ffffff;
 
   /* Status */
@@ -110,20 +110,20 @@
   --color-fg: #d3d8df;
   --color-fg-muted: #8b94a3;
 
-  --color-accent: #c6f232;
-  --color-accent-hover: #b3dd22;
-  --color-accent-fg: #121316;
-  --color-accent-text: #c6f232;
+  --color-accent: #0078d4;
+  --color-accent-hover: #026ec1;
+  --color-accent-fg: #ffffff;
+  --color-accent-text: #4daafc;
 
-  /* Brand: the logo's ring and the lime piece that completes it. Welcome and other brand moments only. */
+  /* Brand: the logo's ring and the blue piece that completes it. Welcome and other brand moments only. */
   --color-brand-ring: #f3f4ec;
-  --color-brand: #c6f232;
-  --color-brand-hover: #b3dd22;
-  --color-brand-fg: #121316;
-  --color-brand-text: #c6f232;
+  --color-brand: #0078d4;
+  --color-brand-hover: #026ec1;
+  --color-brand-fg: #ffffff;
+  --color-brand-text: #4daafc;
 
-  --color-control: #3b82f6;
-  --color-control-hover: #2f72e0;
+  --color-control: #0078d4;
+  --color-control-hover: #026ec1;
   --color-control-fg: #ffffff;
 
   --color-danger: #f0846f;
@@ -151,20 +151,20 @@
   --color-fg: #2a303a;
   --color-fg-muted: #5f6877;
 
-  --color-accent: #6f9a00;
-  --color-accent-hover: #5f8400;
-  --color-accent-fg: #121316;
-  --color-accent-text: #4f6e00;
+  --color-accent: #005fb8;
+  --color-accent-hover: #0258a8;
+  --color-accent-fg: #ffffff;
+  --color-accent-text: #005fb8;
 
-  /* Brand: the logo's ring and the lime piece that completes it. Welcome and other brand moments only. */
+  /* Brand: the logo's ring and the blue piece that completes it. Welcome and other brand moments only. */
   --color-brand-ring: #121316;
-  --color-brand: #6f9a00;
-  --color-brand-hover: #5f8400;
-  --color-brand-fg: #121316;
-  --color-brand-text: #4f6e00;
+  --color-brand: #005fb8;
+  --color-brand-hover: #0258a8;
+  --color-brand-fg: #ffffff;
+  --color-brand-text: #005fb8;
 
-  --color-control: #2563eb;
-  --color-control-hover: #1d4fd0;
+  --color-control: #005fb8;
+  --color-control-hover: #0258a8;
   --color-control-fg: #ffffff;
 
   --color-danger: #c2412d;
@@ -204,12 +204,12 @@
   --color-accent-fg: #ffffff;
   --color-accent-text: #d97757;
 
-  /* Brand: the logo's ring and the lime piece that completes it. Welcome and other brand moments only. */
+  /* Brand: the logo's ring and the blue piece that completes it. Welcome and other brand moments only. */
   --color-brand-ring: #faf9f5;
-  --color-brand: #c6f232;
-  --color-brand-hover: #b3dd22;
-  --color-brand-fg: #121316;
-  --color-brand-text: #c6f232;
+  --color-brand: #0078d4;
+  --color-brand-hover: #026ec1;
+  --color-brand-fg: #ffffff;
+  --color-brand-text: #4daafc;
 
   --color-control: #2c84db;
   --color-control-hover: #2573c2;
