@@ -1,5 +1,5 @@
 /*
- * The Dyno mark: a ring with one piece missing at the upper right, and the lime piece that
+ * The Dyno mark: a ring with one piece missing at the upper right, and the blue piece that
  * completes it. Geometry is measured from the logo artwork (dyno-icon-light-1024.png), so the
  * gaps between the ring and the piece stay as they are in the icon.
  */
@@ -27,7 +27,7 @@ export function DynoMark({ size, className }: { size: number; className?: string
 
 /*
  * The wordmark's "o" is drawn at the weight of the letters around it, so it is heavier than the
- * icon. The arcs are shorter than the icon's to keep a clear gap on each side of the lime piece
+ * icon. The arcs are shorter than the icon's to keep a clear gap on each side of the blue piece
  * at that weight: each rounded end reaches about 28° past its arc, and the ends sit 68° apart.
  */
 const WORD_RING = "M63.71 62.79 A18.75 18.75 0 1 1 37.21 36.29";

@@ -21,7 +21,7 @@ const StatusBar = () => {
   }, []);
 
   return (
-    <div className="h-6 bg-accent flex items-center justify-between px-2 text-accent-fg text-xs select-none">
+    <div className="h-6 bg-surface border-t border-line flex items-center justify-between px-2 text-fg-muted text-xs select-none">
       <span>{connection ? `connected to: ${connection.displayName}` : ""}</span>
       <div className="flex items-center space-x-4">
         {items.map((item) => (

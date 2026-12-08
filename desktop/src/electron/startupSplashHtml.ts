@@ -83,7 +83,7 @@ export function buildStartupSplashHtml(scheme: StartupSplashScheme = "default") 
         font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
         --canvas: #0f1013;
         --mark: #f3f4ec;
-        --accent: #c6f232;
+        --accent: #0078d4;
         --fg: #8b8f98;
         --line: #26282e;
         --cycle: ${STARTUP_SPLASH_ANIMATION_MS}ms;
@@ -96,7 +96,7 @@ export function buildStartupSplashHtml(scheme: StartupSplashScheme = "default") 
         :root {
           --canvas: #f6f7f9;
           --mark: #111214;
-          --accent: #6f9a00;
+          --accent: #005fb8;
           --fg: #5b616b;
           --line: #d6dae1;
         }
@@ -106,7 +106,7 @@ export function buildStartupSplashHtml(scheme: StartupSplashScheme = "default") 
       :root[data-theme="dark-orange"] {
         --canvas: #1f1e1d;
         --mark: #faf9f5;
-        --accent: #c6f232;
+        --accent: #0078d4;
         --fg: #9c9a92;
         --line: #3e3d39;
       }
@@ -230,7 +230,7 @@ export function buildStartupSplashHtml(scheme: StartupSplashScheme = "default") 
         width: 40%;
       }
 
-      /* The animation plays once (3.6 s): 0-25% the ring draws, 25-34% the green arc lands, 34-62% one spin,
+      /* The animation plays once (3.6 s): 0-25% the ring draws, 25-34% the blue arc lands, 34-62% one spin,
          62-91% the ring settles as the "o" while the letters fade in, 88-100% the tagline. It then holds on the
          finished wordmark while the bar keeps moving. */
       @keyframes draw-ring {
