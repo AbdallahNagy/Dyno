@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { TabData } from "../tabs/types";
 import type { ToolDefinition } from "../../tools/defineTool";
 import { PrimaryActionScope } from "../../shared/keyboard";
+import { ToolSurface } from "../../shared/ui";
 import { ToolErrorBoundary } from "./ToolErrorBoundary";
 import { ToolRuntimeContext } from "./ToolRuntimeContext";
 
@@ -24,9 +25,12 @@ export default function ToolHost({ tab, definition }: ToolHostProps) {
   return (
     <ToolRuntimeContext.Provider value={runtime}>
       <PrimaryActionScope instanceId={tab.id}>
-        <ToolErrorBoundary toolTitle={definition.title}>
-          <Tool />
-        </ToolErrorBoundary>
+        {/* The outer surface keeps the tab-matching background even for a tool that forgets its own. */}
+        <ToolSurface bleed>
+          <ToolErrorBoundary toolTitle={definition.title}>
+            <Tool />
+          </ToolErrorBoundary>
+        </ToolSurface>
       </PrimaryActionScope>
     </ToolRuntimeContext.Provider>
   );

@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { useTabConnection } from "../../shared/connections";
 import { useToolStatus } from "../../shared/status";
-import { Button, DataTable, SearchInput, Spinner, ToastProvider, useToast } from "../../shared/ui";
+import { Button, DataTable, SearchInput, Spinner, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
 import { fetchActivityProcesses, useActivityProcesses, useWorkflowActivities } from "./api/workflowActivitiesApi";
 import { workflowActivityKeys } from "./api/queryKeys";
 import { toWorkflowActivitiesError } from "./model/apiError";
@@ -41,7 +41,9 @@ const processColumns = [
 export default function WorkflowActivitiesViewer() {
   return (
     <ToastProvider>
-      <WorkflowActivitiesPage />
+      <ToolSurface bleed>
+        <WorkflowActivitiesPage />
+      </ToolSurface>
     </ToastProvider>
   );
 }
@@ -148,7 +150,7 @@ function WorkflowActivitiesPage() {
   };
 
   return (
-    <Group orientation="horizontal" className="flex min-h-0 flex-1 bg-canvas">
+    <Group orientation="horizontal" className="flex min-h-0 flex-1">
       <Panel defaultSize="50%" minSize="20%" className="flex min-h-0 min-w-0 flex-col bg-surface">
         <div className="flex shrink-0 items-center gap-2 border-b border-line p-3">
           <fieldset disabled={!connectionId} className="m-0 min-w-0 flex-1 border-0 p-0">

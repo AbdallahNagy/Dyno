@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { usePrimaryAction } from "../../shared/keyboard";
-import { Button, Combobox, Field, Spinner, ToastProvider, useToast, type ComboboxOption } from "../../shared/ui";
+import { Button, Combobox, Field, Spinner, ToastProvider, ToolSurface, useToast, type ComboboxOption } from "../../shared/ui";
 import type { EntityInfo } from "../../shared/contracts/dataverse";
 import { useConnections, useTabConnection } from "../../shared/connections";
 import type { EntityView, FetchResult } from "./model/types";
@@ -204,7 +204,7 @@ function FetchXmlBuilderPage() {
 
   return (
     <FetchXmlBuilderProvider connectionId={connectionId || null} tables={tables ?? []}>
-      <div className="flex flex-col flex-1 min-h-0 p-4 gap-4 text-fg overflow-hidden">
+      <ToolSurface className="gap-4">
       {/* Top bar */}
       <div className="flex items-end gap-4 flex-wrap">
         <div className="ml-auto flex items-center gap-2">
@@ -325,7 +325,7 @@ function FetchXmlBuilderPage() {
           </div>
         </Panel>
       </Group>
-      </div>
+      </ToolSurface>
       <ColumnPickerModal
         open={columnPickerOpen}
         fields={fields ?? []}

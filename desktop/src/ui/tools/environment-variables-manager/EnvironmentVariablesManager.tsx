@@ -14,6 +14,7 @@ import {
   Spinner,
   ToastProvider,
   Toolbar,
+  ToolSurface,
   Tooltip,
   useToast,
 } from "../../shared/ui";
@@ -341,9 +342,9 @@ function Manager() {
 
   if (!connectionId) {
     return (
-      <div className="flex h-full min-h-0 flex-col bg-surface">
+      <ToolSurface bleed>
         <EmptyState className="flex-1" title="Connect to an environment to see its environment variables." />
-      </div>
+      </ToolSurface>
     );
   }
 
@@ -401,50 +402,54 @@ function Manager() {
   const blockedReason = invalid > 0 ? `Fix ${invalid} invalid ${invalid === 1 ? "value" : "values"} first` : "Fix the definition first";
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-canvas">
-      <Toolbar
-        aria-label="Environment variables"
-        end={
-          <>
-            <Button variant="ghost" size="sm" disabled={changeCount === 0 || busy} onClick={() => discardChanges()}>
-              Discard Changes
-            </Button>
-            {blocked ? (
-              <Tooltip content={blockedReason}>
-                <span tabIndex={0} className="inline-flex">
-                  {saveButton}
-                </span>
-              </Tooltip>
-            ) : (
-              saveButton
-            )}
-          </>
-        }
-      >
-        <SearchInput
-          className="w-72 max-w-full"
-          value={search}
-          onChange={setSearch}
-          placeholder="Filter by name, schema name, or value"
-          aria-label="Filter by name, schema name, or value"
-        />
-        <Tooltip content="Reload from the environment">
-          <Button variant="ghost" size="sm" aria-label="Refresh" disabled={busy} onClick={() => void reload()}>
-            <RotateCw size={14} aria-hidden="true" />
-          </Button>
-        </Tooltip>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={busy || listQuery.isError}
-          onClick={() => {
-            setNewError(null);
-            setNewOpen(true);
-          }}
+    <ToolSurface
+      bleed
+      toolbar={
+        <Toolbar
+          aria-label="Environment variables"
+          end={
+            <>
+              <Button variant="ghost" size="sm" disabled={changeCount === 0 || busy} onClick={() => discardChanges()}>
+                Discard Changes
+              </Button>
+              {blocked ? (
+                <Tooltip content={blockedReason}>
+                  <span tabIndex={0} className="inline-flex">
+                    {saveButton}
+                  </span>
+                </Tooltip>
+              ) : (
+                saveButton
+              )}
+            </>
+          }
         >
-          New Variable
-        </Button>
-      </Toolbar>
+          <SearchInput
+            className="w-72 max-w-full"
+            value={search}
+            onChange={setSearch}
+            placeholder="Filter by name, schema name, or value"
+            aria-label="Filter by name, schema name, or value"
+          />
+          <Tooltip content="Reload from the environment">
+            <Button variant="ghost" size="sm" aria-label="Refresh" disabled={busy} onClick={() => void reload()}>
+              <RotateCw size={14} aria-hidden="true" />
+            </Button>
+          </Tooltip>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy || listQuery.isError}
+            onClick={() => {
+              setNewError(null);
+              setNewOpen(true);
+            }}
+          >
+            New Variable
+          </Button>
+        </Toolbar>
+      }
+    >
       {saving ? (
         <div className="border-b border-line bg-surface px-3 py-2">
           <ProgressBar value={saving.done} max={saving.total} label={`Saving ${saving.done} of ${saving.total}…`} />
@@ -535,6 +540,6 @@ function Manager() {
           onConfirm={() => void confirmDelete()}
         />
       ) : null}
-    </div>
+    </ToolSurface>
   );
 }
