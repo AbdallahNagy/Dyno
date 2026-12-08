@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { Spinner, ToastProvider } from "../../shared/ui";
+import { Spinner, ToastProvider, ToolSurface } from "../../shared/ui";
 import { useToolStatus } from "../../shared/status";
 import { usePolymorphicMetadata, useUnmanagedSolutions } from "./api/lookupApi";
 import { DeleteLookupModal, DiscardChangesModal, RemoveRelationshipsModal } from "./components/LookupModals";
@@ -197,7 +197,7 @@ function PolymorphicLookupPage() {
     setExpandedPicker((current) => (current === step ? collapseTo : step));
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-canvas text-fg-strong">
+    <ToolSurface bleed className="text-fg-strong">
       {!connection.ready ? (
         <div className="flex flex-1 items-center justify-center p-6">
           <Spinner />
@@ -385,6 +385,6 @@ function PolymorphicLookupPage() {
         onCancel={() => setModal(null)}
         onDelete={() => void writes.remove()}
       />
-    </div>
+    </ToolSurface>
   );
 }

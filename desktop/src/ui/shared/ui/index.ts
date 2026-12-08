@@ -20,6 +20,7 @@ export { Switch } from "./Switch";
 export { Tabs } from "./Tabs";
 export { ToastProvider } from "./Toast";
 export { Toolbar } from "./Toolbar";
+export { ToolSurface } from "./ToolSurface";
 export { Tooltip } from "./Tooltip";
 export { ColumnResizeHandle } from "./ColumnResizeHandle";
 export { useColumnResize, type ColumnResize } from "./useColumnResize";

@@ -45,7 +45,7 @@ export function RunView({
   ];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto bg-canvas p-4">
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4">
       <div className="flex max-w-4xl flex-col gap-4">
         <header className="flex flex-col gap-1">
           <h2 className="text-base text-fg-strong">{info.workflow.name}</h2>

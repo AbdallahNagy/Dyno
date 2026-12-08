@@ -3,7 +3,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { useConnection, useTabConnection } from "../../shared/connections";
 import { useToolStatus } from "../../shared/status";
 import { usePrimaryAction } from "../../shared/keyboard";
-import { Button, Checkbox, Spinner, ToastProvider, useToast } from "../../shared/ui";
+import { Button, Checkbox, Spinner, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
 import { useQueryLibrary } from "./api/useQueryLibrary";
 import { useRunFetch } from "./api/useRunFetch";
 import { QueryEditor } from "./components/QueryEditor";
@@ -125,7 +125,7 @@ function FetchXmlTesterPage() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden bg-canvas p-4 text-fg">
+    <ToolSurface className="gap-3">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="secondary" onClick={handleFormat} disabled={isPending}>
@@ -206,6 +206,6 @@ function FetchXmlTesterPage() {
         onClose={() => setSaveOpen(false)}
         onSave={handleSave}
       />
-    </div>
+    </ToolSurface>
   );
 }
