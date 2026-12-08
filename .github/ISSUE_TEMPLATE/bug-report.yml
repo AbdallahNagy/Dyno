@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in Dyno doesn't work as expected.
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Search open issues first, and add a 👍 to one that matches instead of opening a duplicate.
+        Never paste secrets, tokens, connection strings, or customer data.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the FetchXML Builder
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Dyno version
+      description: Shown under Settings > About.
+      placeholder: 2.1.1
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Tool or area
+      description: The tool, the MCP server, settings, or the website.
+      placeholder: Plugin Registration
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - Dataverse online
+        - On-premises
+        - Both
+        - Not related to an environment
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Error messages, screenshots, or a screen recording.

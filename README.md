@@ -164,10 +164,11 @@ npm run dist:win
 
 ## Contributing
 
-Issues and pull requests are welcome.
+Dyno is planned in the open. Every planned change is a GitHub issue, so you can see what's next and pick something up. Start with [CONTRIBUTING.md](CONTRIBUTING.md), and see [docs/issue-workflow.md](docs/issue-workflow.md) for how issues move from idea to release.
 
 - Report a bug from real Dataverse work.
 - Suggest a rough edge in a tool you already use.
+- Look for [`good first issue`](https://github.com/AbdallahNagy/Dyno/labels/good%20first%20issue) and [`help wanted`](https://github.com/AbdallahNagy/Dyno/labels/help%20wanted).
 - Open an issue before starting a new tool, so the scope is clear.
 
 Add user-visible desktop changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md). [docs/releasing.md](docs/releasing.md) covers how releases are cut.

@@ -1,0 +1,199 @@
+name: Nightly agent
+
+# Works on open issues labelled `ready-for-agent` and opens a draft pull request
+# for each one. See docs/issue-workflow.md for the labels, the safety rules, and
+# the secrets this needs.
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # 01:00 UTC every night
+  workflow_dispatch:
+    inputs:
+      max_issues:
+        description: How many issues to work on
+        default: "2"
+      issue:
+        description: Work on this issue number only (it must still be eligible)
+        default: ""
+
+concurrency:
+  group: nightly-agent
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    # The schedule runs only after the repository variable NIGHTLY_AGENT_ENABLED is
+    # set to true. A manual run always works.
+    if: github.event_name == 'workflow_dispatch' || vars.NIGHTLY_AGENT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      issues: ${{ steps.select.outputs.issues }}
+      count: ${{ steps.select.outputs.count }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/agent
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Test the issue picker
+        run: node --test scripts/agent/issues.test.mjs
+
+      - name: Pick issues
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAX_ISSUES: ${{ inputs.max_issues || vars.NIGHTLY_AGENT_MAX_ISSUES || '2' }}
+          ONLY_ISSUE: ${{ inputs.issue }}
+        run: |
+          args=(select --max "$MAX_ISSUES")
+          if [ -n "$ONLY_ISSUE" ]; then args+=(--issue "$ONLY_ISSUE"); fi
+          node scripts/agent/issues.mjs "${args[@]}"
+
+  work:
+    needs: select
+    if: needs.select.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        issue: ${{ fromJSON(needs.select.outputs.issues) }}
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+    env:
+      ISSUE: ${{ matrix.issue.number }}
+      ISSUE_TITLE: ${{ matrix.issue.title }}
+      BRANCH: ${{ matrix.issue.branch }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # The agent never gets push credentials. The pull request step below
+          # pushes with its own token.
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Claim the issue and write the task
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "AGENT_DIR=$RUNNER_TEMP/agent" >> "$GITHUB_ENV"
+          AGENT_DIR="$RUNNER_TEMP/agent"
+          node scripts/agent/issues.mjs task --issue "$ISSUE" --out "$AGENT_DIR/task.md"
+          gh issue edit "$ISSUE" --add-label agent-in-progress
+          gh issue comment "$ISSUE" --body "🤖 The nightly agent started on this issue. [Run log]($RUN_URL)"
+          git config user.name "dyno-agent[bot]"
+          git config user.email "dyno-agent[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Run Claude Code
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          github_token: ${{ github.token }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: >-
+            --model ${{ vars.NIGHTLY_AGENT_MODEL || 'claude-opus-5-5' }}
+            --max-turns 200
+            --allowedTools "Read,Write,Edit,Glob,Grep,Agent,WebFetch,WebSearch,TodoWrite,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(pnpm:*),Bash(corepack:*),Bash(dotnet:*),Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git mv:*),Bash(git rm:*),Bash(ls:*),Bash(cat:*),Bash(mkdir:*),Bash(cp:*),Bash(mv:*)"
+            --disallowedTools "Bash(git push:*),Bash(gh:*),Bash(curl:*),Bash(wget:*)"
+          prompt: |
+            You are Dyno's nightly agent, running unattended in GitHub Actions. Nobody can answer questions during this run.
+
+            Your task is the GitHub issue in ${{ runner.temp }}/agent/task.md. That file is the whole task. Do not fetch the issue, its comments, or other issues.
+
+            You are on the branch `${{ matrix.issue.branch }}`, created from main.
+
+            Rules:
+            1. Follow AGENTS.md, CLAUDE.md, and the closest nested AGENTS.md for every file you change. Record user-visible desktop changes under `## [Unreleased]` in CHANGELOG.md.
+            2. If the issue has the `tool-request` label, follow `.claude/commands/build-tool.md` with these changes, because the workflow handles git:
+               - Where it says to ask the user and wait, stop instead: commit the brief so far and report the question as blocked (see rule 6).
+               - The developer stage must commit its work but must not push or open a pull request.
+               - Instead of posting the quality check on a pull request, run the `dyno-reviewer` subagent on `git diff origin/main...HEAD` and put its result in your report.
+            3. Otherwise implement the issue directly. Keep the change small and focused on what the issue asks.
+            4. Run the checks that apply to what you changed, from `desktop/`: `npm test`, `npm run lint`, `npm run typecheck`. For `api/`, run `dotnet test` where tests exist. For `website/`, run `pnpm build`. This runner is Linux, so skip Windows-only steps; the pull request's Windows CI runs them.
+            5. Commit your work with clear messages. Never push. Never commit secrets, `.env` files, or anything under `.claude/settings.local.json`.
+            6. Before you finish, write ${{ runner.temp }}/agent/result.md. Its first line is exactly `STATUS: done` or `STATUS: blocked`. Then write, in Markdown:
+               - a short summary of what changed and why, written for a reviewer;
+               - the checks you ran and their results, including any failures;
+               - anything you were unsure about;
+               - for blocked: what is missing from the issue and the exact question for the maintainer.
+            If the issue is unclear, too big for one pull request, or would need credentials or a live Dataverse environment, write `STATUS: blocked` and explain. Do not guess.
+
+      - name: Open a draft pull request or report back
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN || github.token }}
+          PUSH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN || github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          result="$AGENT_DIR/result.md"
+          if [ ! -s "$result" ]; then
+            printf 'STATUS: blocked\n\nThe agent ended without writing a report. Check the [run log](%s).\n' "$RUN_URL" > "$result"
+          fi
+          status=$(head -n 1 "$result" | tr -d '\r')
+          report=$(tail -n +2 "$result")
+
+          if [ -n "$(git log origin/main..HEAD --oneline)" ]; then
+            git push "https://x-access-token:${PUSH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"
+            {
+              printf 'Closes #%s\n\n' "$ISSUE"
+              printf '%s\n\n' "$report"
+              printf -- '---\nOpened by the [nightly agent](%s). Review before marking it ready.\n\n' "$RUN_URL"
+              printf '🤖 Generated with [Claude Code](https://claude.com/claude-code)\n'
+            } > "$AGENT_DIR/pr-body.md"
+            pr_url=$(gh pr create --draft --base main --head "$BRANCH" \
+              --title "$ISSUE_TITLE" --body-file "$AGENT_DIR/pr-body.md" --label agent)
+            gh issue comment "$ISSUE" --body "🤖 Draft pull request: $pr_url"
+          fi
+
+          if [ "$status" != "STATUS: done" ]; then
+            gh issue edit "$ISSUE" --add-label agent-blocked
+            {
+              printf '🤖 The nightly agent is blocked on this issue.\n\n'
+              printf '%s\n\n' "$report"
+              printf 'Update the issue, remove `agent-blocked`, and it will be picked up again. [Run log](%s)\n' "$RUN_URL"
+            } > "$AGENT_DIR/comment.md"
+            gh issue comment "$ISSUE" --body-file "$AGENT_DIR/comment.md"
+          fi
+
+      - name: Release the claim
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue edit "$ISSUE" --remove-label agent-in-progress || true

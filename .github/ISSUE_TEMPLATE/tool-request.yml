@@ -1,7 +1,7 @@
 name: Tool request
 description: Ask for a new Dyno tool.
 title: "[Tool request]: "
-labels: ["tool-request"]
+labels: ["tool-request", "needs-triage"]
 body:
   - type: markdown
     attributes:
