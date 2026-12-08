@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest a change to an existing tool, the MCP server, or the app.
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a brand-new tool, use the Tool request form instead. For a rough idea you want to talk through first, start a discussion.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: The task you're trying to do and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should Dyno do?
+      description: The change you'd like to see.
+    validations:
+      required: true
+  - type: input
+    id: area
+    attributes:
+      label: Tool or area
+      placeholder: FetchXML Builder
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else
+      description: Screenshots, alternatives you considered, or links that help.
