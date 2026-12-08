@@ -1,6 +1,6 @@
 # Contributing to Dyno
 
-Thanks for helping. Dyno is planned in the open: every planned change is a GitHub issue, and the [project board](https://github.com/users/AbdallahNagy/projects) shows what's next, what's in progress, and what's done. [docs/issue-workflow.md](docs/issue-workflow.md) explains the full process.
+Thanks for helping. Dyno is planned in the open: every planned change is a GitHub issue, and the [project board](https://github.com/users/AbdallahNagy/projects/9) shows what's next, what's in progress, and what's done. [docs/issue-workflow.md](docs/issue-workflow.md) explains the full process.
 
 ## Find something to work on
 

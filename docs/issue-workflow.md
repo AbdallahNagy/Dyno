@@ -1,6 +1,6 @@
 # Issue workflow
 
-Dyno is planned in public. Every piece of work, from a one-line fix to a new tool, is a GitHub issue. Contributors and the nightly agent pick work from the same issue list, and the [project board](https://github.com/users/AbdallahNagy/projects) shows where everything stands.
+Dyno is planned in public. Every piece of work, from a one-line fix to a new tool, is a GitHub issue. Contributors and the nightly agent pick work from the same issue list, and the [project board](https://github.com/users/AbdallahNagy/projects/9) shows where everything stands.
 
 ## Where things go
 
@@ -96,7 +96,7 @@ Optional repository variables: `NIGHTLY_AGENT_MAX_ISSUES` (default `2`) and `NIG
 
 ## Project board
 
-The board is a GitHub Project linked to this repository, public, with these settings:
+The board is [Dyno Roadmap](https://github.com/users/AbdallahNagy/projects/9), a public GitHub Project linked to this repository, with these settings:
 
 - **Status** field: `Backlog`, `Ready`, `In progress`, `In review`, `Done`.
 - **Board** view grouped by Status, plus a **Table** view grouped by label for triage.
