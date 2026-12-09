@@ -254,4 +254,24 @@ describe("tab header", () => {
       screen.getByRole("tab", { name: "Plugin Registration, Contoso · dev" }).closest("[data-tab-id]"),
     ).not.toHaveAttribute("data-production");
   });
+
+  it("shows the connection in a chip and no native tooltip", () => {
+    renderWithProviders(
+      <Tab id="builder" title="FetchXML Builder" connectionLabel="Fabrikam UAT – Customer Service" active />,
+    );
+
+    const tab = screen.getByRole("tab", { name: "FetchXML Builder, Fabrikam UAT – Customer Service" });
+    expect(tab).not.toHaveAttribute("title");
+    expect(within(tab).getByText("Fabrikam UAT – Customer Service")).toHaveAttribute("data-tab-connection");
+  });
+
+  it("shows the tool and the connection in a hover card on keyboard focus", async () => {
+    renderWithProviders(<Tab id="builder" title="FetchXML Builder" connectionLabel="Contoso · prod" production active />);
+
+    fireEvent.focus(screen.getByRole("tab", { name: "FetchXML Builder, Contoso · prod (production)" }));
+
+    const card = await screen.findByRole("tooltip");
+    expect(card).toHaveTextContent("FetchXML Builder");
+    expect(card).toHaveTextContent("Contoso · prod");
+  });
 });

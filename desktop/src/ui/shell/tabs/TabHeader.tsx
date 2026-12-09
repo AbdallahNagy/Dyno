@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
 
-import { cn } from "../../shared/ui";
+import { Tooltip, cn } from "../../shared/ui";
 
 interface TabProps {
   id: string;
@@ -19,6 +19,33 @@ interface TabProps {
   onClose?: () => void;
   onContextMenu?: (event: React.MouseEvent) => void;
   onPointerDown?: (event: React.PointerEvent) => void;
+}
+
+/** The connection name in a small chip, red for production. */
+function ConnectionChip({
+  label,
+  production,
+  active = false,
+  truncate = false,
+}: {
+  label: string;
+  production: boolean;
+  active?: boolean;
+  /** Cut long names in the tab; the hover card shows them in full. */
+  truncate?: boolean;
+}) {
+  return (
+    <span
+      data-tab-connection=""
+      className={cn(
+        "rounded-sm px-1.5 text-2xs",
+        truncate ? "max-w-48 shrink-0 truncate" : "break-words",
+        production ? "bg-danger-soft font-semibold text-danger" : active ? "bg-hover text-fg" : "bg-raised text-fg",
+      )}
+    >
+      {label}
+    </span>
+  );
 }
 
 function Tab({
@@ -55,40 +82,58 @@ function Tab({
         if (event.button === 1) onClose?.();
       }}
       className={cn(
-        "group relative flex h-9 max-w-64 shrink-0 select-none items-center border-r border-line",
-        active ? "bg-canvas text-fg-strong" : "text-fg hover:bg-hover hover:text-fg-strong",
+        "group relative flex h-8 max-w-96 shrink-0 select-none items-center rounded-t-lg",
+        "transition-colors duration-100 motion-reduce:transition-none",
+        // The active tab has the tool body's color and an outline that the cover below opens, so the two join.
+        active ? "z-[1] bg-canvas text-fg-strong shadow-[0_0_0_1px_var(--color-line)]" : "text-fg-muted hover:text-fg-strong",
         dragging && "z-10 bg-raised text-fg-strong shadow-lg",
       )}
     >
-      {production ? (
-        <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0", active ? "bg-danger-soft" : "bg-danger-soft/60")} />
+      {active ? (
+        <>
+          <span aria-hidden="true" className="tab-flare tab-flare-left" />
+          <span aria-hidden="true" className="tab-flare tab-flare-right" />
+          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-px h-0.5 bg-canvas" />
+        </>
+      ) : (
+        // Inactive tabs have no border, only a soft fill on hover. Production tabs keep a red fill.
+        <span
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-x-0.5 top-0.5 bottom-1 rounded-md transition-colors duration-100 motion-reduce:transition-none",
+            production ? "bg-danger-soft group-hover:bg-danger/20" : "group-hover:bg-hover",
+          )}
+        />
+      )}
+      {production && active ? (
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-2 top-0 h-0.5 rounded-b-sm bg-danger" />
       ) : null}
-      {/* The line along the top marks the active tab, and production in red on every tab. */}
-      <span
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute inset-x-0 top-0 h-0.5",
-          production ? (active ? "bg-danger" : "bg-danger/50") : active ? "bg-accent-text" : "bg-transparent",
-        )}
-      />
-      <button
-        type="button"
-        role="tab"
-        aria-selected={active}
-        aria-label={label}
-        title={label}
-        tabIndex={active ? 0 : -1}
-        onClick={onClick}
-        className="relative flex h-full min-w-0 flex-1 items-center gap-2 pl-3 pr-1.5 text-left"
-      >
-        {icon}
-        <span className="truncate">{title}</span>
-        {connectionLabel ? (
-          <span className={cn("max-w-32 truncate text-xs", production ? "text-danger" : "text-fg-muted")}>
-            {connectionLabel}
+      <Tooltip
+        side="bottom"
+        disabled={dragging}
+        content={
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="font-semibold text-fg-strong">{title}</span>
+            {connectionLabel ? <ConnectionChip label={connectionLabel} production={production} active /> : null}
           </span>
-        ) : null}
-      </button>
+        }
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={active}
+          aria-label={label}
+          tabIndex={active ? 0 : -1}
+          onClick={onClick}
+          className="relative flex h-full min-w-0 flex-1 items-center gap-2 pl-3 pr-1.5 text-left"
+        >
+          {icon}
+          <span className="truncate">{title}</span>
+          {connectionLabel ? (
+            <ConnectionChip label={connectionLabel} production={production} active={active} truncate />
+          ) : null}
+        </button>
+      </Tooltip>
       {onClose && (
         <button
           type="button"
