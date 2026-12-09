@@ -77,9 +77,9 @@ describe("FetchXML Builder columns", () => {
     expect(onApply).toHaveBeenCalledWith(["name", "telephone1"]);
   });
 
-  it("lists system and personal views and removes a chosen column", () => {
+  it("lists system and personal views and summarizes the chosen columns", () => {
     const onSelectView = vi.fn();
-    const onRemoveColumn = vi.fn();
+    const onEditColumns = vi.fn();
     render(
       <ColumnsBar
         columns={["name", "telephone1"]}
@@ -89,8 +89,7 @@ describe("FetchXML Builder columns", () => {
         viewsError={null}
         selectedViewId=""
         onSelectView={onSelectView}
-        onRemoveColumn={onRemoveColumn}
-        onEditColumns={() => {}}
+        onEditColumns={onEditColumns}
       />,
     );
 
@@ -99,7 +98,11 @@ describe("FetchXML Builder columns", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "View" }), { target: { value: "v2" } });
     expect(onSelectView).toHaveBeenCalledWith(views[1]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove Main Phone" }));
-    expect(onRemoveColumn).toHaveBeenCalledWith("telephone1");
+    const summary = screen.getByRole("button", { name: "Columns" });
+    expect(summary).toHaveTextContent("2 columns");
+    expect(summary).toHaveAttribute("title", "Account Name, Main Phone");
+    expect(screen.queryByRole("list", { name: "Chosen columns" })).not.toBeInTheDocument();
+    fireEvent.click(summary);
+    expect(onEditColumns).toHaveBeenCalled();
   });
 });
