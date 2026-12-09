@@ -1,5 +1,6 @@
-import { Plus, X } from "lucide-react";
-import { Button, Field, Select, Spinner } from "../../../shared/ui";
+import { useId } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import { Field, Select, Spinner, cn } from "../../../shared/ui";
 import type { EntityView, FieldMetadata } from "../model/types";
 
 interface ColumnsBarProps {
@@ -10,11 +11,10 @@ interface ColumnsBarProps {
   viewsError: string | null;
   selectedViewId: string;
   onSelectView: (view: EntityView) => void;
-  onRemoveColumn: (column: string) => void;
   onEditColumns: () => void;
 }
 
-/** View picker and chosen columns, stacked under the table picker. */
+/** View picker and a compact column summary that opens the column picker. */
 export function ColumnsBar({
   columns,
   fields,
@@ -23,12 +23,16 @@ export function ColumnsBar({
   viewsError,
   selectedViewId,
   onSelectView,
-  onRemoveColumn,
   onEditColumns,
 }: ColumnsBarProps) {
+  const columnsId = useId();
   const displayNames = new Map(fields.map((field) => [field.logicalName, field.displayName]));
   const systemViews = views.filter((view) => view.kind === "system");
   const personalViews = views.filter((view) => view.kind === "personal");
+  const columnNames = columns.map((column) => displayNames.get(column) ?? column);
+  const summary =
+    columns.length === 0 ? "All columns" : `${columns.length} column${columns.length === 1 ? "" : "s"}`;
+  const summaryTitle = columns.length === 0 ? "The query returns every column" : columnNames.join(", ");
 
   return (
     <>
@@ -69,37 +73,22 @@ export function ColumnsBar({
         </div>
       </Field>
 
-      <div className="flex flex-col gap-1 shrink-0 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-fg-muted">Columns</span>
-          <Button variant="ghost" onClick={onEditColumns} className="text-xs py-1 px-2 shrink-0 ml-auto">
-            <Plus size={14} aria-hidden="true" /> Add columns
-          </Button>
-        </div>
-        {columns.length === 0 ? (
-          <p className="text-xs text-fg-muted italic">No columns chosen. The query returns every column.</p>
-        ) : (
-          <ul className="flex flex-wrap gap-1.5 max-h-24 overflow-auto" aria-label="Chosen columns">
-            {columns.map((column) => (
-              <li
-                key={column}
-                className="inline-flex items-center gap-1 rounded-sm border border-line bg-raised pl-2 pr-1 py-0.5 text-xs text-fg"
-                title={column}
-              >
-                {displayNames.get(column) ?? column}
-                <button
-                  type="button"
-                  onClick={() => onRemoveColumn(column)}
-                  aria-label={`Remove ${displayNames.get(column) ?? column}`}
-                  className="rounded-sm p-0.5 text-fg-muted hover:text-fg-strong hover:bg-hover"
-                >
-                  <X size={12} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <Field label="Columns" id={columnsId} className="shrink-0 min-w-0">
+        <button
+          id={columnsId}
+          type="button"
+          onClick={onEditColumns}
+          title={summaryTitle}
+          className={cn(
+            "w-72 shrink-0 flex items-center gap-2 rounded-sm border border-line bg-raised",
+            "pl-2 pr-2 py-1.5 text-sm text-fg text-left",
+            "hover:bg-hover focus:outline-none focus:border-focus",
+          )}
+        >
+          <span className="truncate flex-1 min-w-0">{summary}</span>
+          <SlidersHorizontal size={14} className="shrink-0 text-fg-muted" aria-hidden="true" />
+        </button>
+      </Field>
     </>
   );
 }

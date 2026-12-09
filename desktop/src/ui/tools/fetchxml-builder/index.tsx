@@ -255,7 +255,6 @@ function FetchXmlBuilderPage() {
               viewsError={viewsError ? (viewsError as Error).message : null}
               selectedViewId={selectedViewId}
               onSelectView={handleSelectView}
-              onRemoveColumn={handleRemoveColumn}
               onEditColumns={() => setColumnPickerOpen(true)}
             />
           )}
