@@ -24,6 +24,8 @@ interface DataTableProps<T> {
   onRowDoubleClick?: (row: T) => void;
   getRowKey: (row: T, index: number) => string;
   selectedKey?: string | null;
+  /** Highlights several rows, for tables where the user picks more than one. */
+  selectedKeys?: ReadonlySet<string>;
   emptyMessage?: string;
   sortKey?: string | null;
   sortDirection?: "asc" | "desc";
@@ -45,6 +47,7 @@ export function DataTable<T>({
   onRowDoubleClick,
   getRowKey,
   selectedKey,
+  selectedKeys,
   emptyMessage = "No results.",
   sortKey,
   sortDirection = "asc",
@@ -143,7 +146,7 @@ export function DataTable<T>({
               {padTop > 0 ? <SpacerRow height={padTop} columns={columns.length} /> : null}
               {visible.map(({ row, index }) => {
                 const key = getRowKey(row, index);
-                const selected = selectedKey != null && selectedKey === key;
+                const selected = (selectedKey != null && selectedKey === key) || selectedKeys?.has(key) === true;
                 return (
                   <tr
                     key={key}
@@ -151,7 +154,7 @@ export function DataTable<T>({
                     ref={virtualize ? virtualizer.measureElement : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     onDoubleClick={onRowDoubleClick ? () => onRowDoubleClick(row) : undefined}
-                    aria-selected={selectedKey != null ? selected : undefined}
+                    aria-selected={selectedKey != null || selectedKeys != null ? selected : undefined}
                     aria-rowindex={virtualize ? index + 2 : undefined}
                     className={`border-b border-line last:border-0 transition-colors ${
                       selected ? "bg-accent-soft" : ""

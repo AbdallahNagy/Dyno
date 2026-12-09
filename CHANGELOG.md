@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Bulk Data Updater.** A new tool that loads records from a view or FetchXML query, lets you pick some or all of them, and sets, clears or copies column values (or fills text columns from a `{column}` template), or changes their status and status reason. Runs go out in batches with Execute Multiple or Update Multiple, can skip records that already hold the new value, pause between batches, stop at the first error, and be cancelled. A log lists every record's result. Statuses that need a close or qualify action are not offered in bulk.
+
 ### Changed
 
 - **Dyno is blue instead of lime.** The logo, app icon, buttons, links, focus rings, switches and the startup screen use VS Code's blue. The status bar is now a quiet gray bar instead of a bright strip. The Dark Orange theme keeps its orange buttons and shows the blue logo.

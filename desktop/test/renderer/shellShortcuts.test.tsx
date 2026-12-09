@@ -148,6 +148,8 @@ describe("shell keyboard shortcuts", () => {
       target: { value: "fetchxml" },
     });
     expect(screen.getByRole("option", { name: /FetchXML Builder/ })).toBeInTheDocument();
+    // Bulk Data Updater and Bulk Workflow Execution also mention FetchXML and are listed first.
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Open tool" }), { key: "ArrowDown" });
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Open tool" }), { key: "ArrowDown" });
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Open tool" }), { key: "ArrowDown" });
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Open tool" }), { key: "Enter" });

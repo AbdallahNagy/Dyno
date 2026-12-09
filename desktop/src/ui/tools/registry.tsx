@@ -1,4 +1,5 @@
 import { attributeExplorerTool } from "./attribute-explorer/tool";
+import { bulkDataUpdaterTool } from "./bulk-data-updater/tool";
 import { bulkWorkflowExecutionTool } from "./bulk-workflow-execution/tool";
 import { dataMigrationTool } from "./data-migration/tool";
 import { environmentVariablesManagerTool } from "./environment-variables-manager/tool";
@@ -16,6 +17,7 @@ import { welcomeTool } from "./welcome/tool";
 export const BUILT_IN_TOOLS = [
   welcomeTool,
   attributeExplorerTool,
+  bulkDataUpdaterTool,
   bulkWorkflowExecutionTool,
   dataMigrationTool,
   environmentVariablesManagerTool,
