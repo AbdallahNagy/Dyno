@@ -110,7 +110,7 @@ function TabBar() {
         onClickCapture={swallowDragClick}
         onKeyDown={focusNeighborTab}
         // The inset line is the strip's bottom edge; the active tab covers it and joins the content below.
-        className="tab-strip relative flex min-w-0 shrink-0 overflow-x-auto overflow-y-hidden bg-surface shadow-[inset_0_-1px_0_var(--color-line)]"
+        className="tab-strip relative flex min-w-0 shrink-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden bg-surface px-2 pt-1.5 shadow-[inset_0_-1px_0_var(--color-line)]"
       >
         {tabs.map((tab) => {
           const tool = toolsById[tab.toolId];

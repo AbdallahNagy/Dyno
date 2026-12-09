@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **Dyno is blue instead of lime.** The logo, app icon, buttons, links, focus rings, switches and the startup screen use VS Code's blue. The status bar is now a quiet gray bar instead of a bright strip. The Dark Orange theme keeps its orange buttons and shows the blue logo.
+- **Rounded tabs that show the whole connection.** Tabs have rounded tops, and the active tab joins the tool below it with no seam. The connection name sits in a chip next to the title instead of being cut short, and production tabs keep a red chip and fill. Hovering a tab shows a small card with the tool and its connection.
 - **Every tool's body matches its tab.** The toolbar and body under the active tab now use the tab's color in every tool, so there is no color jump between the tab and the tool. Solution Components Mover's top row is now a standard toolbar.
 
 ## [2.1.1] - 2026-11-30
