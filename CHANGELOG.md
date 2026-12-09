@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-09
+
 ### Changed
 
 - **Dyno is blue instead of lime.** The logo, app icon, buttons, links, focus rings, switches and the startup screen use VS Code's blue. The status bar is now a quiet gray bar instead of a bright strip. The Dark Orange theme keeps its orange buttons and shows the blue logo.
@@ -216,7 +218,8 @@ The first public beta, built for Windows.
 - **Data Migration.** Move data between Dataverse environments with a guided workflow.
 - **FetchXML Builder.** Build, run, and refine FetchXML queries.
 
-[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.1...HEAD
+[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.0.0...v2.0.1
