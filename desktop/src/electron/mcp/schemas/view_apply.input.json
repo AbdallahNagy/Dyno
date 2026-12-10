@@ -122,7 +122,7 @@
       }
     },
     "isDefault": {
-      "description": "Make this the table\u0027s default public view.",
+      "description": "true makes this the table\u0027s only default public view: the other public views stop being the default. false stops this view being the default, which leaves the table without a default public view until another view is made the default. Left out, the view stays as it is.",
       "type": "boolean"
     }
   },
