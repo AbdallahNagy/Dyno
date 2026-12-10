@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
 using Dyno.Api.Tools.Agent;
 using Dyno.Api.Tools.Agent.Components.Choices;
@@ -206,6 +207,84 @@ public sealed class ViewPlannerTests
         }));
 
         Assert.Contains("new_missing", error.Problem.Message);
+    }
+
+    private void AddDefault(string name) => world.Add(new Entity("savedquery")
+    {
+        ["name"] = name,
+        ["returnedtypecode"] = "new_project",
+        ["querytype"] = 0,
+        ["isdefault"] = true,
+        ["fetchxml"] = """<fetch><entity name="new_project"><attribute name="new_name"/></entity></fetch>""",
+        ["layoutxml"] = """<grid name="resultset" object="10000" jump="new_name" select="1" icon="1" preview="1"><row name="result" id="new_projectid"><cell name="new_name" width="300"/></row></grid>""",
+    });
+
+    private bool IsDefault(string name) => View(name).GetAttributeValue<bool?>("isdefault") == true;
+
+    [Fact]
+    public async Task A_new_default_view_clears_the_old_default_so_the_table_has_one()
+    {
+        AddDefault("Active New Projects");
+        var spec = new ViewApplySpec
+        {
+            Solution = "Core", Table = "new_project", Name = "Active projects", Columns = [new() { Name = "new_name" }], IsDefault = true,
+        };
+
+        var plan = await PlanAsync(spec);
+        var result = await world.ApplyAsync(Family, spec);
+
+        Assert.Equal(["createView", "clearDefault"], plan.Steps.Select(s => s.Op));
+        Assert.Equal("new_project/Active New Projects", plan.Steps[1].Target);
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        Assert.True(IsDefault("Active projects"));
+        Assert.False(IsDefault("Active New Projects"));
+        Assert.Empty((await PlanAsync(spec)).Steps);
+    }
+
+    [Fact]
+    public async Task Making_the_default_again_clears_a_second_default_left_behind()
+    {
+        AddDefault("Active New Projects");
+        AddDefault("Active projects");
+        var spec = new ViewApplySpec { Solution = "Core", Table = "new_project", Name = "Active projects", IsDefault = true };
+
+        var plan = await PlanAsync(spec);
+        await world.ApplyAsync(Family, spec);
+
+        var step = Assert.Single(plan.Steps);
+        Assert.Equal("clearDefault", step.Op);
+        Assert.True(IsDefault("Active projects"));
+        Assert.False(IsDefault("Active New Projects"));
+    }
+
+    [Fact]
+    public async Task IsDefault_false_clears_the_flag_and_warns_that_the_table_has_no_default()
+    {
+        AddDefault("Active New Projects");
+        var spec = new ViewApplySpec { Solution = "Core", Table = "new_project", Name = "Active New Projects", IsDefault = false };
+
+        var plan = await PlanAsync(spec);
+        var result = await world.ApplyAsync(Family, spec);
+
+        var step = Assert.Single(plan.Steps);
+        Assert.Equal("updateView", step.Op);
+        Assert.Contains("stop being the default", step.Detail);
+        Assert.Contains(plan.Warnings, w => w.Contains("no default public view"));
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        Assert.False(IsDefault("Active New Projects"));
+        Assert.Empty((await PlanAsync(spec)).Steps);
+    }
+
+    [Fact]
+    public async Task Leaving_isDefault_out_keeps_the_default()
+    {
+        AddDefault("Active New Projects");
+
+        var plan = await PlanAsync(new ViewApplySpec { Solution = "Core", Table = "new_project", Name = "Active New Projects", Description = "All active" });
+
+        var step = Assert.Single(plan.Steps);
+        Assert.DoesNotContain("default", step.Detail);
+        Assert.False(((UpdateRequest)step.Request!).Target.Contains("isdefault"));
     }
 
     [Fact]

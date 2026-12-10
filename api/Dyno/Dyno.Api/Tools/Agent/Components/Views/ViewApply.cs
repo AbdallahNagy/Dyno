@@ -59,7 +59,7 @@ public sealed class ViewApplySpec : IApplySpec
     [Description("quickFind: the columns searched.")]
     public List<string>? FindColumns { get; init; }
 
-    [Description("Make this the table's default public view.")]
+    [Description("true makes this the table's only default public view: the other public views stop being the default. false stops this view being the default, which leaves the table without a default public view until another view is made the default. Left out, the view stays as it is.")]
     public bool? IsDefault { get; init; }
 }
 
@@ -308,6 +308,7 @@ public sealed class ViewPlanner : IComponentPlanner<ViewApplySpec>
             };
             if (spec.Description is not null) row["description"] = spec.Description;
             if (spec.IsDefault == true) row["isdefault"] = true;
+            var others = spec.IsDefault == true ? await DefaultsAsync(context.Client, table, null, ct) : [];
             return new Plan(
                 [new PlanStep
                 {
@@ -316,8 +317,8 @@ public sealed class ViewPlanner : IComponentPlanner<ViewApplySpec>
                     Detail = Describe(spec),
                     Request = new CreateRequest { Target = row },
                     Publishes = publish,
-                }],
-                lockKeys: [lockKey]);
+                }, .. ClearDefaults(table, others, publish)],
+                lockKeys: [lockKey, .. others.Select(o => Locks.RecordKey(o.Id))]);
         }
 
         if (view.GetAttributeValue<BooleanManagedProperty>("iscustomizable")?.Value == false)
@@ -326,8 +327,16 @@ public sealed class ViewPlanner : IComponentPlanner<ViewApplySpec>
         var currentFetch = ViewXml.Parse(view.GetAttributeValue<string>("fetchxml") ?? "", "fetch");
         var currentLayout = ViewXml.Parse(view.GetAttributeValue<string>("layoutxml") ?? "", "grid");
         var changes = Changes(spec, type, view, currentFetch, currentLayout);
-        var stateToken = Hash($"{view.GetAttributeValue<string>("fetchxml")}|{view.GetAttributeValue<string>("layoutxml")}|{view.GetAttributeValue<string>("name")}");
-        if (changes.Count == 0) return new Plan([], lockKeys: [lockKey, Locks.RecordKey(view.Id)], stateToken: stateToken);
+        var isDefault = view.GetAttributeValue<bool?>("isdefault") == true;
+        var stateToken = Hash($"{view.GetAttributeValue<string>("fetchxml")}|{view.GetAttributeValue<string>("layoutxml")}|{view.GetAttributeValue<string>("name")}|{isDefault}");
+        // Dataverse leaves the old default in place when another view becomes the default, so Dyno clears it.
+        var otherDefaults = spec.IsDefault is not null && type == ViewType.Public ? await DefaultsAsync(context.Client, table, view.Id, ct) : [];
+        var clears = spec.IsDefault == true ? ClearDefaults(table, otherDefaults, publish) : [];
+        var lockKeys = new[] { lockKey, Locks.RecordKey(view.Id) }.Concat(clears.Count > 0 ? otherDefaults.Select(o => Locks.RecordKey(o.Id)) : []).ToList();
+        if (changes.Count == 0) return new Plan(clears, lockKeys: lockKeys, stateToken: stateToken);
+        var warnings = new List<string>();
+        if (spec.IsDefault == false && isDefault && otherDefaults.Count == 0)
+            warnings.Add($"Table {table} has no default public view after this change. Make another view the default with isDefault true.");
 
         var editedFetch = new XDocument(currentFetch);
         var editedLayout = new XDocument(currentLayout);
@@ -339,7 +348,7 @@ public sealed class ViewPlanner : IComponentPlanner<ViewApplySpec>
         };
         if (spec.Name is not null && type != ViewType.Public) update["name"] = spec.Name.Trim();
         if (spec.Description is not null) update["description"] = spec.Description;
-        if (spec.IsDefault == true) update["isdefault"] = true;
+        if (spec.IsDefault is { } makeDefault && makeDefault != isDefault) update["isdefault"] = makeDefault;
         return new Plan(
             [new PlanStep
             {
@@ -348,10 +357,42 @@ public sealed class ViewPlanner : IComponentPlanner<ViewApplySpec>
                 Detail = string.Join("; ", changes),
                 Request = new UpdateRequest { Target = update },
                 Publishes = publish,
-            }],
-            lockKeys: [lockKey, Locks.RecordKey(view.Id)],
-            stateToken: stateToken);
+            }, .. clears],
+            warnings,
+            lockKeys,
+            stateToken);
     }
+
+    /// <summary>The table's default public views other than <paramref name="except"/>, unpublished changes included.</summary>
+    private static async Task<List<Entity>> DefaultsAsync(IAgentClient client, string table, Guid? except, CancellationToken ct)
+    {
+        var query = new QueryExpression("savedquery") { NoLock = true, ColumnSet = new ColumnSet("name", "isdefault", "iscustomizable") };
+        query.Criteria.AddCondition("returnedtypecode", ConditionOperator.Equal, table);
+        query.Criteria.AddCondition("querytype", ConditionOperator.Equal, 0);
+        query.Criteria.AddCondition("isdefault", ConditionOperator.Equal, true);
+        var response = (RetrieveUnpublishedMultipleResponse)await client.ExecuteAsync(new RetrieveUnpublishedMultipleRequest { Query = query }, ct);
+        return response.EntityCollection.Entities
+            .Where(v => v.Id != except && v.GetAttributeValue<bool?>("isdefault") == true)
+            .OrderBy(v => v.GetAttributeValue<string>("name"), StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>One step per other default view, so the view made the default is the table's only one.</summary>
+    private static List<PlanStep> ClearDefaults(string table, IEnumerable<Entity> others, IReadOnlyList<PublishTarget> publish) =>
+        others.Select(other =>
+        {
+            var label = $"{table}/{other.GetAttributeValue<string>("name")}";
+            return other.GetAttributeValue<BooleanManagedProperty>("iscustomizable")?.Value == false
+                ? PlanStep.Blocked("clearDefault", label, $"View {label} is the default and is managed and not customizable, so it cannot stop being the default.")
+                : new PlanStep
+                {
+                    Op = "clearDefault",
+                    Target = label,
+                    Detail = "no longer the default public view",
+                    Request = new UpdateRequest { Target = new Entity("savedquery", other.Id) { ["isdefault"] = false } },
+                    Publishes = publish,
+                };
+        }).ToList();
 
     private static void Edit(ViewApplySpec spec, XDocument fetch, XDocument layout)
     {
@@ -369,6 +410,8 @@ public sealed class ViewPlanner : IComponentPlanner<ViewApplySpec>
         if (spec.Description is not null && (view.GetAttributeValue<string>("description") ?? "") != spec.Description)
             changes.Add($"description → {spec.Description}");
         if (spec.IsDefault == true && view.GetAttributeValue<bool?>("isdefault") != true) changes.Add("make default");
+        if (spec.IsDefault == false && view.GetAttributeValue<bool?>("isdefault") == true)
+            changes.Add("stop being the default");
         if (spec.Columns is { Count: > 0 } columns)
         {
             var current = ViewXml.Columns(layout);
