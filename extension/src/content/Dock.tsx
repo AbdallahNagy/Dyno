@@ -1,4 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 import {
   clampPosition,
   defaultPlacement,
@@ -23,6 +34,23 @@ const ARROW_EDGES: Record<string, Edge> = {
 
 function readViewport(): Size {
   return { width: document.documentElement.clientWidth || window.innerWidth, height: document.documentElement.clientHeight || window.innerHeight }
+}
+
+/** Where the dock is, so a popover can open next to it. */
+export interface DockFrame {
+  edge: Edge
+  rect: Point & Size
+  viewport: Size
+}
+
+const DockContext = createContext<DockFrame>({
+  edge: defaultPlacement.edge,
+  rect: { left: 0, top: 0, width: 0, height: 0 },
+  viewport: { width: 0, height: 0 },
+})
+
+export function useDockFrame(): DockFrame {
+  return useContext(DockContext)
 }
 
 interface DragStart {
@@ -81,6 +109,10 @@ export function Dock({ store, children }: { store: PlacementStore; children: Rea
   })
 
   const position = dragPosition ?? placementPosition(placement, size, viewport)
+  const frame = useMemo<DockFrame>(
+    () => ({ edge: placement.edge, rect: { ...position, ...size }, viewport }),
+    [placement.edge, position.left, position.top, size, viewport], // eslint-disable-line react-hooks/exhaustive-deps
+  )
 
   const place = (next: Placement) => {
     setAnimate(true)
@@ -90,8 +122,10 @@ export function Dock({ store, children }: { store: PlacementStore; children: Rea
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const target = event.target as Element
-    // Buttons keep their clicks. Only the handle and the pill's padding start a drag.
-    if (event.button !== 0 || (target.closest('button') && !target.closest('.handle'))) return
+    // Buttons keep their clicks, and popovers their text selection. Only the
+    // handle and the pill's padding start a drag.
+    if (event.button !== 0) return
+    if (!target.closest('.handle') && (target.closest('button') || !target.closest('.pill'))) return
     drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, origin: position, moved: false }
     // Capture now, so a fast move that leaves the pill still reaches the dock.
     ref.current?.setPointerCapture?.(event.pointerId)
@@ -141,7 +175,7 @@ export function Dock({ store, children }: { store: PlacementStore; children: Rea
       onPointerCancel={endDrag}
       onKeyDown={onKeyDown}
     >
-      {children}
+      <DockContext.Provider value={frame}>{children}</DockContext.Provider>
     </div>
   )
 }

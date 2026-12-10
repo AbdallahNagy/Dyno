@@ -1,25 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isToContent, type LensState } from '../bridge/protocol'
-import { fakeAttribute, fakeControl, fakeForm } from '../test/fakeXrm'
+import { isToContent, type FieldInfo, type LensState } from '../bridge/protocol'
+import { fakeAttribute, fakeControl, fakeForm, type FakeAttribute } from '../test/fakeXrm'
 import { startController, type Controller } from './controller'
-import type { PageDom } from './dom'
+import { fakeDom } from '../test/fakeDom'
 import type { FormContext } from './xrm'
-
-const fakeDom = (): PageDom => ({
-  addBadge: vi.fn(() => false),
-  removeBadges: vi.fn(),
-  mark: vi.fn(() => true),
-  removeMarks: vi.fn(),
-})
 
 let controller: Controller | null = null
 
 function start(initialForm: FormContext | null) {
   let form = initialForm
   const posted: LensState[] = []
+  const fieldLists: FieldInfo[][] = []
   const win = window
   vi.spyOn(win, 'postMessage').mockImplementation((data: unknown) => {
-    if (isToContent(data)) posted.push(data.state)
+    if (!isToContent(data)) return
+    if (data.type === 'state') posted.push(data.state)
+    else fieldLists.push(data.fields)
   })
   const dom = fakeDom()
   controller = startController({ win, getForm: () => form, dom, intervalMs: 60_000 })
@@ -27,6 +23,7 @@ function start(initialForm: FormContext | null) {
     controller,
     dom,
     posted,
+    fieldLists,
     setForm: (next: FormContext | null) => (form = next),
   }
 }
@@ -103,5 +100,104 @@ describe('startController', () => {
 
     window.dispatchEvent(new MessageEvent('message', { source: window, data: { source: 'dyno-lens', dir: 'to-page', type: 'set-god-mode', on: true } }))
     expect(control.disabled).toBe(false)
+  })
+
+  describe('fields', () => {
+    function fieldsForm(): { form: FormContext; phone: FakeAttribute; name: FakeAttribute } {
+      const phone = fakeAttribute('telephone1', 'none', { value: '555-0150' })
+      const name = fakeAttribute('name', 'required', { value: 'Fourth Coffee' })
+      const form = fakeForm({
+        attributes: [phone, name],
+        controls: [fakeControl('telephone1', { label: 'Phone', attribute: phone }), fakeControl('name', { label: 'Account Name', attribute: name })],
+      })
+      return { form, phone, name }
+    }
+
+    it('counts changed fields on every tick, even with the popover closed', () => {
+      const { form, phone } = fieldsForm()
+      const { controller, fieldLists } = start(form)
+      expect(controller.state().dirtyCount).toBe(0)
+
+      phone.setValue('555-0199')
+      controller.tick()
+
+      expect(controller.state().dirtyCount).toBe(1)
+      expect(fieldLists).toHaveLength(0)
+    })
+
+    it('sends the list while the popover is open, and only when it changes', () => {
+      const { form } = fieldsForm()
+      const { controller, fieldLists } = start(form)
+
+      controller.handle({ type: 'set-fields', open: true, changedOnly: false, expanded: null })
+      expect(fieldLists.at(-1)?.map((field) => field.name)).toEqual(['name', 'telephone1'])
+
+      controller.tick()
+      expect(fieldLists).toHaveLength(1)
+
+      controller.handle({ type: 'set-fields', open: false, changedOnly: false, expanded: null })
+      controller.tick()
+      expect(fieldLists).toHaveLength(1)
+    })
+
+    it('refreshes the list and the count when a field changes', async () => {
+      const { form, phone } = fieldsForm()
+      const { controller, fieldLists } = start(form)
+      controller.handle({ type: 'set-fields', open: true, changedOnly: false, expanded: null })
+
+      phone.setValue('555-0199')
+      phone.setValue('555-0123')
+      await Promise.resolve()
+
+      expect(fieldLists).toHaveLength(2)
+      expect(fieldLists.at(-1)?.find((field) => field.name === 'telephone1')).toMatchObject({ value: '555-0123', dirty: true })
+      expect(controller.state().dirtyCount).toBe(1)
+    })
+
+    it('dots changed fields only with the Changed filter, and removes the dots on close', () => {
+      const { form, phone } = fieldsForm()
+      const { controller, dom } = start(form)
+      phone.dirty = true
+
+      controller.handle({ type: 'set-fields', open: true, changedOnly: false, expanded: null })
+      expect(dom.addDot).not.toHaveBeenCalled()
+
+      controller.handle({ type: 'set-fields', open: true, changedOnly: true, expanded: null })
+      expect(dom.addDot).toHaveBeenCalledWith('telephone1')
+
+      dom.removeDots.mockClear()
+      controller.handle({ type: 'set-fields', open: false, changedOnly: false, expanded: null })
+      expect(dom.removeDots).toHaveBeenCalled()
+      expect(phone.handlers.size).toBe(0)
+    })
+
+    it('follows the user to the next record and clears the old dots', () => {
+      const first = fieldsForm()
+      const { controller, dom, fieldLists, setForm } = start(first.form)
+      controller.handle({ type: 'set-fields', open: true, changedOnly: true, expanded: null })
+
+      const next = fieldsForm()
+      next.form.data.entity.getId = () => '{B}'
+      setForm(next.form)
+      dom.removeDots.mockClear()
+      controller.tick()
+
+      expect(dom.removeDots).toHaveBeenCalled()
+      expect(first.phone.handlers.size).toBe(0)
+      expect(next.phone.handlers.size).toBe(1)
+      expect(fieldLists).toHaveLength(2)
+    })
+
+    it('focuses a field, and reports one that is not on the form', () => {
+      const { form } = fieldsForm()
+      const { controller, dom } = start(form)
+
+      controller.handle({ type: 'focus-field', name: 'telephone1' })
+      expect(dom.scrollToField).toHaveBeenCalledWith('telephone1')
+      expect(controller.state().error).toBeNull()
+
+      controller.handle({ type: 'focus-field', name: 'missing' })
+      expect(controller.state().error).toBe("missing isn't on this form.")
+    })
   })
 })

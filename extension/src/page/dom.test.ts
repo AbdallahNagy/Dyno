@@ -36,4 +36,30 @@ describe('createPageDom', () => {
     expect(field.style.outline).toBe('1px solid red')
     expect(field.hasAttribute('data-dyno-lens-mark')).toBe(false)
   })
+
+  it('adds one dot per changed field and removes them all', () => {
+    const dom = createPageDom(document)
+    expect(dom.addDot('telephone1')).toBe(true)
+    expect(dom.addDot('telephone1')).toBe(true)
+    expect(document.querySelectorAll('[data-dyno-lens-dot]')).toHaveLength(1)
+    expect(document.querySelector('label')!.firstElementChild?.hasAttribute('data-dyno-lens-dot')).toBe(true)
+
+    dom.removeDots()
+    expect(document.querySelectorAll('[data-dyno-lens-dot]')).toHaveLength(0)
+    expect(document.querySelector('label')!.textContent).toBe('Phone')
+  })
+
+  it('copes with a field that is not in the page', () => {
+    const dom = createPageDom(document)
+    expect(dom.addDot('missing')).toBe(false)
+    expect(dom.scrollToField('missing')).toBe(false)
+    expect(() => dom.removeDots()).not.toThrow()
+  })
+
+  it('scrolls a field into view', () => {
+    const scrollIntoView = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scrollIntoView
+    expect(createPageDom(document).scrollToField('telephone1')).toBe(true)
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' })
+  })
 })

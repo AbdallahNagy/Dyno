@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampPosition, isPlacement, placementPosition, snapPlacement } from './placement'
+import { clampPosition, isPlacement, placementPosition, popoverPosition, snapPlacement } from './placement'
 
 const viewport = { width: 1000, height: 600 }
 const pill = { width: 200, height: 40 }
@@ -50,5 +50,34 @@ describe('isPlacement', () => {
     expect(isPlacement({ edge: 'left', offset: 2 })).toBe(false)
     expect(isPlacement({ edge: 'left', offset: Number.NaN })).toBe(false)
     expect(isPlacement(null)).toBe(false)
+  })
+})
+
+describe('popoverPosition', () => {
+  it('opens above a bar on the bottom edge, centered on it', () => {
+    const box = popoverPosition('bottom', { left: 400, top: 544, width: 200, height: 40 }, 300, viewport)
+    expect(box).toEqual({ left: 320, top: 236, width: 360, maxHeight: 480 })
+  })
+
+  it('opens below a bar on the top edge', () => {
+    const box = popoverPosition('top', { left: 400, top: 16, width: 200, height: 40 }, 300, viewport)
+    expect(box).toMatchObject({ top: 64, maxHeight: 480 })
+  })
+
+  it('stays inside the window when the bar is in a corner', () => {
+    expect(popoverPosition('bottom', { left: 8, top: 544, width: 200, height: 40 }, 300, viewport).left).toBe(8)
+    expect(popoverPosition('top', { left: 792, top: 16, width: 200, height: 40 }, 300, viewport).left).toBe(632)
+  })
+
+  it('opens to the right of a bar on the left edge and to the left on the right edge', () => {
+    const left = popoverPosition('left', { left: 16, top: 240, width: 90, height: 120 }, 300, viewport)
+    expect(left).toEqual({ left: 114, top: 150, width: 360, maxHeight: 480 })
+    const right = popoverPosition('right', { left: 894, top: 240, width: 90, height: 120 }, 300, viewport)
+    expect(right).toEqual({ left: 526, top: 150, width: 360, maxHeight: 480 })
+  })
+
+  it('limits its height to the room above the bar', () => {
+    const box = popoverPosition('bottom', { left: 400, top: 200, width: 200, height: 40 }, 600, viewport)
+    expect(box).toMatchObject({ top: 8, maxHeight: 184 })
   })
 })

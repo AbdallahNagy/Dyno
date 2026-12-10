@@ -81,3 +81,40 @@ export function snapPlacement(center: { x: number; y: number }, viewport: Size):
   const offset = isVertical(edge) ? center.y / viewport.height : center.x / viewport.width
   return { edge, offset: clamp01(offset) }
 }
+
+/** Gap between the pill bar and a popover it opens. */
+export const POPOVER_GAP = 8
+const POPOVER_WIDTH = 360
+const POPOVER_HEIGHT = 480
+
+export interface PopoverBox extends Point {
+  width: number
+  maxHeight: number
+}
+
+/**
+ * Where a popover goes for a pill bar at `anchor` on `edge`. It opens toward
+ * the inside of the window: above the bar on the bottom edge, below it on the
+ * top edge, and beside it on the left and right. `height` is the popover's
+ * measured height, used to keep it next to the bar and inside the window.
+ */
+export function popoverPosition(edge: Edge, anchor: Point & Size, height: number, viewport: Size): PopoverBox {
+  if (!isVertical(edge)) {
+    const width = Math.max(0, Math.min(POPOVER_WIDTH, viewport.width - 2 * CORNER_GAP))
+    const left = clamp(anchor.left + anchor.width / 2 - width / 2, CORNER_GAP, viewport.width - width - CORNER_GAP)
+    if (edge === 'bottom') {
+      const maxHeight = clamp(anchor.top - POPOVER_GAP - CORNER_GAP, 0, POPOVER_HEIGHT)
+      return { left, top: anchor.top - POPOVER_GAP - Math.min(height, maxHeight), width, maxHeight }
+    }
+    const top = anchor.top + anchor.height + POPOVER_GAP
+    return { left, top, width, maxHeight: clamp(viewport.height - top - CORNER_GAP, 0, POPOVER_HEIGHT) }
+  }
+
+  const room = edge === 'left' ? viewport.width - (anchor.left + anchor.width + POPOVER_GAP) - CORNER_GAP : anchor.left - POPOVER_GAP - CORNER_GAP
+  const width = clamp(room, 0, POPOVER_WIDTH)
+  const left = edge === 'left' ? anchor.left + anchor.width + POPOVER_GAP : anchor.left - POPOVER_GAP - width
+  const maxHeight = clamp(viewport.height - 2 * CORNER_GAP, 0, POPOVER_HEIGHT)
+  const shown = Math.min(height, maxHeight)
+  const top = clamp(anchor.top + anchor.height / 2 - shown / 2, CORNER_GAP, viewport.height - shown - CORNER_GAP)
+  return { left, top, width, maxHeight }
+}

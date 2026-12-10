@@ -13,6 +13,7 @@ import { tokens } from '../theme/tokens'
 
 const BADGE_ATTR = 'data-dyno-lens-name'
 const MARK_ATTR = 'data-dyno-lens-mark'
+const DOT_ATTR = 'data-dyno-lens-dot'
 
 export type Target = { kind: 'field' | 'tab' | 'section'; name: string }
 
@@ -23,6 +24,11 @@ export interface PageDom {
   /** Outlines the target to show god mode changed it. Returns false if it isn't in the page. */
   mark(target: Target): boolean
   removeMarks(): void
+  /** Puts a dot before a field's label to show it changed. Returns false if the label isn't in the page. */
+  addDot(controlName: string): boolean
+  removeDots(): void
+  /** Scrolls a field into the middle of the window. Returns false if it isn't in the page. */
+  scrollToField(controlName: string): boolean
 }
 
 function escapeAttr(value: string): string {
@@ -76,6 +82,24 @@ function createBadge(doc: Document, logicalName: string): HTMLElement {
   return badge
 }
 
+function createDot(doc: Document): HTMLElement {
+  const dot = doc.createElement('span')
+  dot.setAttribute(DOT_ATTR, '')
+  dot.setAttribute('role', 'img')
+  dot.setAttribute('aria-label', 'Changed')
+  dot.title = 'Changed (Dyno Lens)'
+  Object.assign(dot.style, {
+    display: 'inline-block',
+    width: '6px',
+    height: '6px',
+    marginRight: '6px',
+    borderRadius: '50%',
+    background: tokens['accent-text'],
+    verticalAlign: 'middle',
+  } satisfies Partial<CSSStyleDeclaration>)
+  return dot
+}
+
 export function createPageDom(doc: Document = document): PageDom {
   return {
     addBadge(target, logicalName) {
@@ -105,6 +129,22 @@ export function createPageDom(doc: Document = document): PageDom {
         el.style.outlineOffset = ''
         el.removeAttribute(MARK_ATTR)
       })
+    },
+    addDot(controlName) {
+      const container = findContainer(doc, { kind: 'field', name: controlName })
+      const label = container && findLabel(container, 'field')
+      if (!label) return false
+      if (!label.querySelector(`[${DOT_ATTR}]`)) label.prepend(createDot(doc))
+      return true
+    },
+    removeDots() {
+      doc.querySelectorAll(`[${DOT_ATTR}]`).forEach((dot) => dot.remove())
+    },
+    scrollToField(controlName) {
+      const container = findContainer(doc, { kind: 'field', name: controlName })
+      if (!container) return false
+      container.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+      return true
     },
   }
 }

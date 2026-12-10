@@ -4,10 +4,16 @@ A Chrome and Edge extension that adds a small pill bar to Dynamics 365 forms.
 
 - **Names**: shows the logical name under each field, tab and section label. Click a name to copy it.
 - **God mode**: shows hidden tabs, sections and fields, unlocks read-only fields and makes every field optional. Changed fields get a dashed outline. Switching it off restores everything without a reload.
+- **Fields**: opens a popover that lists every field on the form with its display name, logical name and current value. Lookups show the record names, choices their labels and dates `YYYY-MM-DD`. The number on the button is how many fields have unsaved changes.
+  - Type to search by display name or logical name.
+  - Choice, multi-select choice and yes/no fields have an arrow that lists every option's label and value. The current option is highlighted.
+  - **Changed** shows only the fields with unsaved changes and puts a blue dot next to their labels on the form. The dots go away when you switch back to **All**, close the popover or open another record.
+  - Select a field to switch to its tab, scroll to it and focus it.
+  - The search box has focus when the popover opens. The down arrow moves into the list, the up and down arrows move between fields, the right and left arrows open and close a field's options, and Esc closes the popover.
 
-Drag the pill bar by its logo, or by the space around its buttons, and drop it near any edge of the window. It snaps to that edge and turns vertical on the left and right. You can also focus the logo and press an arrow key to move it to that edge. The position is saved and applies in every org.
+Drag the pill bar by its logo, or by the space around its buttons, and drop it near any edge of the window. It snaps to that edge and turns vertical on the left and right. The Fields popover opens toward the middle of the window from whichever edge the bar is on. You can also focus the logo and press an arrow key to move it to that edge. The position is saved and applies in every org.
 
-The pill bar appears only on `*.dynamics.com` pages with an open form. The extension uses your existing browser session and makes no network calls. The only thing it stores is the pill bar's position.
+The pill bar appears only on `*.dynamics.com` pages with an open form. The extension uses your existing browser session and makes no network calls. The only thing it stores is the pill bar's position. Field values stay in the page and are never saved.
 
 ## Build
 

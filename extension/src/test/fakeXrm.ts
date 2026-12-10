@@ -1,4 +1,4 @@
-import type { FormContext, RequiredLevel, XrmAttribute, XrmControl, XrmSection, XrmTab } from '../page/xrm'
+import type { FormContext, RequiredLevel, XrmAttribute, XrmControl, XrmHandler, XrmOption, XrmSection, XrmTab } from '../page/xrm'
 
 const collection = <T>(items: T[]) => ({ get: () => items })
 
@@ -6,26 +6,73 @@ export interface FakeControl extends XrmControl {
   label: string
   visible: boolean
   disabled: boolean
+  focused: number
 }
 
-export function fakeAttribute(name: string, level: RequiredLevel = 'none'): XrmAttribute & { level: RequiredLevel } {
-  const attribute = {
+export interface FakeAttributeOptions {
+  type?: string
+  value?: unknown
+  format?: string
+  options?: XrmOption[]
+  /** Overrides getText. By default it returns the selected option labels, like Dynamics 365. */
+  text?: string | string[] | null
+}
+
+export interface FakeAttribute extends XrmAttribute {
+  level: RequiredLevel
+  value: unknown
+  dirty: boolean
+  handlers: Set<XrmHandler>
+  /** Sets the value the way a user edit does: marks it dirty and runs the OnChange handlers. */
+  setValue(value: unknown): void
+}
+
+export function fakeAttribute(name: string, level: RequiredLevel = 'none', options: FakeAttributeOptions = {}): FakeAttribute {
+  const type = options.type ?? 'string'
+  const optionLabels = (): string[] => {
+    const values = Array.isArray(attribute.value) ? attribute.value : [attribute.value]
+    return values.flatMap((value) => options.options?.find((option) => option.value === value)?.text ?? [])
+  }
+  const attribute: FakeAttribute = {
     level,
+    value: options.value ?? null,
+    dirty: false,
+    handlers: new Set(),
     getName: () => name,
     getRequiredLevel: () => attribute.level,
     setRequiredLevel: (next: RequiredLevel) => void (attribute.level = next),
+    getAttributeType: () => type,
+    getFormat: () => options.format ?? null,
+    getValue: () => attribute.value,
+    getText: () => {
+      if (options.text !== undefined) return options.text
+      if (type === 'multiselectoptionset') return optionLabels()
+      return optionLabels()[0] ?? null
+    },
+    getIsDirty: () => attribute.dirty,
+    addOnChange: (handler) => void attribute.handlers.add(handler),
+    removeOnChange: (handler) => void attribute.handlers.delete(handler),
+    setValue: (value) => {
+      attribute.value = value
+      attribute.dirty = true
+      attribute.handlers.forEach((handler) => handler())
+    },
   }
+  if (options.options) attribute.getOptions = () => options.options!
   return attribute
 }
 
 export function fakeControl(
   name: string,
-  options: { label?: string; attribute?: XrmAttribute; visible?: boolean; disabled?: boolean } = {},
+  options: { label?: string; attribute?: XrmAttribute; visible?: boolean; disabled?: boolean; section?: XrmSection } = {},
 ): FakeControl {
   const control: FakeControl = {
     label: options.label ?? name,
     visible: options.visible ?? true,
     disabled: options.disabled ?? false,
+    focused: 0,
+    setFocus: () => void control.focused++,
+    getParent: () => options.section ?? null,
     getName: () => name,
     getAttribute: () => options.attribute ?? null,
     getLabel: () => control.label,
@@ -39,7 +86,7 @@ export function fakeControl(
 }
 
 export type FakeSection = XrmSection & { label: string; visible: boolean }
-export type FakeTab = XrmTab & { label: string; visible: boolean }
+export type FakeTab = XrmTab & { label: string; visible: boolean; focused: number }
 
 export function fakeSection(name: string, label = name, visible = true): FakeSection {
   const section: FakeSection = {
@@ -55,7 +102,13 @@ export function fakeSection(name: string, label = name, visible = true): FakeSec
 }
 
 export function fakeTab(name: string, sections: FakeSection[], label = name, visible = true): FakeTab {
-  return Object.assign(fakeSection(name, label, visible), { sections: collection(sections) }) as FakeTab
+  const tab = Object.assign(fakeSection(name, label, visible), {
+    sections: collection(sections),
+    focused: 0,
+    setFocus: () => void tab.focused++,
+  }) as FakeTab
+  for (const section of sections) section.getParent = () => tab
+  return tab
 }
 
 export function fakeForm(parts: {
