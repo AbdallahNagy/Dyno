@@ -205,8 +205,23 @@ export interface CommunityToolFileFilter {
 /** A file a community tool opened: its name and text, never its path. */
 export type CommunityToolOpenFileResult = { name: string; content: string } | { error: string };
 
+/** A dyno:// link asked to open a tool. Mirrors DeepLinkRequest in src/electron/deepLink.ts. */
+export interface DeepLinkRequest {
+  toolId: "attribute-explorer";
+  connectionId: string;
+  table: string;
+}
+
 export interface DesktopBridge {
   createConnectionWindow(): Promise<void>;
+  /** The server URL Add connection was opened with, from a dyno:// link. Handed out once. */
+  takeAddConnectionPrefill(): Promise<string | null>;
+  /** Add connection, already open, was asked to fill in a server URL. */
+  onAddConnectionPrefill(callback: (serverUrl: string) => void): () => void;
+  /** The tool a dyno:// link asked to open. Handed out once. */
+  takeDeepLinkRequest(): Promise<DeepLinkRequest | null>;
+  /** A dyno:// link is waiting; take it with takeDeepLinkRequest. */
+  onDeepLinkRequest(callback: () => void): () => void;
   saveConnectionData(data: ConnectionInput): Promise<DesktopOperationResult>;
   getPendingConnection(): Promise<{ envUrl: string; crmType: "online" | "onpremise" } | null>;
   saveConnectionDetails(description: ConnectionDescription): Promise<SaveConnectionResult>;
@@ -315,6 +330,10 @@ function bridge(): DesktopBridge {
 
 export const desktopBridge: DesktopBridge = {
   createConnectionWindow: () => bridge().createConnectionWindow(),
+  takeAddConnectionPrefill: () => bridge().takeAddConnectionPrefill(),
+  onAddConnectionPrefill: (callback) => bridge().onAddConnectionPrefill(callback),
+  takeDeepLinkRequest: () => bridge().takeDeepLinkRequest(),
+  onDeepLinkRequest: (callback) => bridge().onDeepLinkRequest(callback),
   saveConnectionData: (data) => bridge().saveConnectionData(data),
   getPendingConnection: () => bridge().getPendingConnection(),
   saveConnectionDetails: (description) => bridge().saveConnectionDetails(description),

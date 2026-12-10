@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { desktopBridge } from "../../platform/desktopBridge";
 import { Field, Input } from "../../shared/ui";
 
@@ -21,6 +21,21 @@ const ConnectionWindow = () => {
     domain: "",
   });
   const [loading, setLoading] = useState(false);
+
+  // Opened from a dyno:// link for an org with no saved connection: fill in its URL.
+  useEffect(() => {
+    let disposed = false;
+    const fill = (serverUrl: string | null) => {
+      if (disposed || !serverUrl) return;
+      setFormData((prev) => ({ ...prev, serverUrl }));
+    };
+    const unsubscribe = desktopBridge.onAddConnectionPrefill(fill);
+    void desktopBridge.takeAddConnectionPrefill().then(fill);
+    return () => {
+      disposed = true;
+      unsubscribe();
+    };
+  }, []);
   const [error, setError] = useState<string | null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {

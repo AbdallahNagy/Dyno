@@ -40,6 +40,8 @@ vi.mock("electron", () => {
       getPath: () => "/nonexistent-user-data",
       isPackaged: false,
       on: vi.fn(),
+      requestSingleInstanceLock: () => true,
+      setAsDefaultProtocolClient: vi.fn(),
       quit: vi.fn(),
       whenReady: () => Promise.resolve(),
     },

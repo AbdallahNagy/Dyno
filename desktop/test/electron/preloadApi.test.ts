@@ -99,6 +99,8 @@ describe("createPreloadApi", () => {
     ["openSettingsFolder", ["data"], "app-settings-open-folder", ["data"]],
     ["respondMcpApproval", ["req-1", true], "mcp-approval-respond", ["req-1", true]],
     ["getPendingMcpApproval", [], "mcp-approval-pending", []],
+    ["takeAddConnectionPrefill", [], "take-add-connection-prefill", []],
+    ["takeDeepLinkRequest", [], "take-deep-link-request", []],
   ] as const)(
     "%s invokes %s with the existing arguments",
     async (methodName, methodArgs, expectedChannel, expectedArgs) => {
@@ -122,6 +124,24 @@ describe("createPreloadApi", () => {
 
     expect(result).toBeUndefined();
     expect(received).toEqual([null]);
+  });
+
+  it("forwards dyno:// link events and unsubscribes the same listeners", () => {
+    const { ipcRenderer, listeners, removals } = createIpcRendererFake();
+    const api = createPreloadApi(ipcRenderer as Pick<IpcRenderer, "invoke" | "on" | "removeListener">);
+    const prefills: string[] = [];
+    let requests = 0;
+
+    const offPrefill = api.onAddConnectionPrefill((url) => prefills.push(url));
+    const offRequest = api.onDeepLinkRequest(() => (requests += 1));
+    listeners.get("add-connection-prefill")?.({ ignored: true }, "https://contoso.crm.dynamics.com");
+    listeners.get("deep-link-request")?.({ ignored: true }, undefined);
+    offPrefill();
+    offRequest();
+
+    expect(prefills).toEqual(["https://contoso.crm.dynamics.com"]);
+    expect(requests).toBe(1);
+    expect(removals.map((removal) => removal.channel)).toEqual(["add-connection-prefill", "deep-link-request"]);
   });
 
   it("reads the starting theme from the window arguments and forwards theme changes", () => {
@@ -246,6 +266,10 @@ describe("createPreloadApi", () => {
 
     expect(Object.keys(createPreloadApi(ipcRenderer as Pick<IpcRenderer, "invoke" | "on" | "removeListener">))).toEqual([
       "createConnectionWindow",
+      "takeAddConnectionPrefill",
+      "onAddConnectionPrefill",
+      "takeDeepLinkRequest",
+      "onDeepLinkRequest",
       "saveConnectionData",
       "getPendingConnection",
       "saveConnectionDetails",

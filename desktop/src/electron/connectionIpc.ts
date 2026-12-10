@@ -103,6 +103,8 @@ export function registerConnectionIpc({
   let pendingImport: ImportEntry[] = [];
   // What the manager window should do once it has loaded.
   let pendingManagerRequest: { selectId: string | null; action: "import" | null } | null = null;
+  // Server URL to fill in when Add connection opens from a dyno:// link.
+  let pendingAddPrefill: string | null = null;
 
   function showWindow(
     route: ConnectionWindowRoute,
@@ -254,8 +256,23 @@ export function registerConnectionIpc({
     }
   }
 
+  /** Opens Add connection. A server URL is filled in; a window that is still loading asks for it itself. */
+  function openAddConnection(serverUrl?: string) {
+    const window = showWindow("connection", ADD_WINDOW);
+    if (serverUrl) {
+      pendingAddPrefill = serverUrl;
+      window.webContents.send("add-connection-prefill", serverUrl);
+    }
+  }
+
   ipcMain.handle("create-connection-window", () => {
     showWindow("connection", ADD_WINDOW);
+  });
+
+  ipcMain.handle("take-add-connection-prefill", () => {
+    const serverUrl = pendingAddPrefill;
+    pendingAddPrefill = null;
+    return serverUrl;
   });
 
   ipcMain.handle("save-connection-data", async (event: IpcMainInvokeEvent, data: ConnectionInput) => {
@@ -487,7 +504,7 @@ export function registerConnectionIpc({
   return {
     registerRestoredOnPremises,
     openManager,
-    openAddConnection: () => showWindow("connection", ADD_WINDOW),
+    openAddConnection,
     exportToFile,
     broadcastConnections,
     broadcastActive,
