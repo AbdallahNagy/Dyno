@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
-import type { FormInfo } from '../bridge/protocol'
+import type { FormInfo, PageCommand } from '../bridge/protocol'
 import { useDockFrame } from './Dock'
 import { openInFrame, watchLaunch } from './launch'
 import { DOWNLOAD_URL, dynoUrl, makerPortalUrl } from './links'
@@ -12,6 +12,7 @@ type Launch = 'idle' | 'opening' | 'failed'
 export interface OpenMenuProps {
   id: string
   form: FormInfo
+  send: (command: PageCommand) => void
   /** The Open button. The menu opens next to it and gives it focus back on Esc. */
   button: RefObject<HTMLButtonElement | null>
   /** Which item gets focus first: the first, or the last when the menu was opened with the up arrow. */
@@ -37,7 +38,7 @@ function readRect(element: HTMLElement | null): Point & Size {
  * The Open menu: the table in the maker portal, or in Dyno's Attribute
  * Explorer. Opens next to the Open button, toward the middle of the window.
  */
-export function OpenMenu({ id, form, button, initialFocus, onClose }: OpenMenuProps) {
+export function OpenMenu({ id, form, send, button, initialFocus, onClose }: OpenMenuProps) {
   const dock = useDockFrame()
   const ref = useRef<HTMLDivElement>(null)
   const stopWatching = useRef<(() => void) | null>(null)
@@ -87,6 +88,12 @@ export function OpenMenu({ id, form, button, initialFocus, onClose }: OpenMenuPr
   }, [button, onClose])
 
   useEffect(() => () => stopWatching.current?.(), [])
+
+  // The maker portal link needs the table's metadata id. Look it up the first time the menu opens.
+  const needsTableId = !!form.org?.environmentId && form.tableLookup === 'idle'
+  useEffect(() => {
+    if (needsTableId) send({ type: 'find-table-id' })
+  }, [needsTableId, send])
 
   useEffect(() => {
     if (launch === 'failed') ref.current?.querySelector<HTMLElement>('[data-item="download"]')?.focus()
@@ -144,6 +151,16 @@ export function OpenMenu({ id, form, button, initialFocus, onClose }: OpenMenuPr
 
   const box = popoverPosition(dock.edge, anchor, height, dock.viewport, MENU_WIDTH)
 
+  const makerDetail = maker
+    ? `${table} in Power Apps`
+    : !form.org
+      ? 'Not available for this org'
+      : !form.org.environmentId
+        ? 'Not available on-premises'
+        : form.tableLookup === 'failed'
+          ? 'Couldn\u2019t find this table'
+          : 'Finding the table\u2026'
+
   const dynoDetail = !dyno ? 'This org has no URL to open' : launch === 'opening' ? 'Opening Dyno…' : `Attribute Explorer on ${table}`
 
   return (
@@ -170,7 +187,7 @@ export function OpenMenu({ id, form, button, initialFocus, onClose }: OpenMenuPr
         >
           <span className="menu-text">
             <span className="menu-title">Maker portal</span>
-            <span className="menu-detail">{maker ? `${table} in Power Apps` : 'Not available for this org'}</span>
+            <span className="menu-detail">{makerDetail}</span>
           </span>
           {maker && <ExternalIcon />}
         </a>

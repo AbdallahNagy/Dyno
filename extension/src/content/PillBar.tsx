@@ -121,7 +121,7 @@ export function PillBar({ state, send, fields = noFields }: PillBarProps) {
           Open<span className="arrow" aria-hidden="true">↗</span>
         </button>
       </div>
-      {menu !== null && <OpenMenu id={menuId} form={state.form} button={openButton} initialFocus={menu} onClose={closeMenu} />}
+      {menu !== null && <OpenMenu id={menuId} form={state.form} send={send} button={openButton} initialFocus={menu} onClose={closeMenu} />}
       {open && <FieldsPopover id={popoverId} fields={fields} loaded={fields !== openedWith} send={send} onClose={closeFields} />}
     </>
   )

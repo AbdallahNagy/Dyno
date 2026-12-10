@@ -11,8 +11,8 @@ export interface ControllerDeps {
   getForm: () => FormContext | null
   /** The org the page belongs to, for the Open menu's links. */
   getOrg?: () => OrgInfo | null
-  /** The table's metadata id, for the maker portal link. */
-  getTableId?: (entityName: string) => Promise<string | null>
+  /** The table's metadata id, for the maker portal link. Null when it can't be found. */
+  getTableId?: (orgUrl: string, entityName: string) => Promise<string | null>
   dom: PageDom
   /** How often to look for form changes and re-apply badges and outlines. */
   intervalMs?: number
@@ -53,6 +53,27 @@ export function startController({
   let fieldsSession: FieldsSession | null = null
   let lastFields = ''
   let refreshQueued = false
+  // Table metadata ids found this session, by org URL and table. Kept in memory only.
+  const tableIds = new Map<string, string>()
+
+  const findTableId = () => {
+    const current = state.form
+    if (!current?.org?.environmentId || current.tableLookup !== 'idle') return
+    const { url } = current.org
+    const forKey = key
+    update({ form: { ...current, tableLookup: 'loading' } })
+    void getTableId(url, current.entityName).then(
+      (tableId) => {
+        if (tableId) tableIds.set(`${url}|${current.entityName}`, tableId)
+        // Ignore an answer for a form that is no longer open.
+        if (key !== forKey || !state.form) return
+        update({ form: { ...state.form, tableId, tableLookup: tableId ? 'done' : 'failed' } })
+      },
+      () => {
+        if (key === forKey && state.form) update({ form: { ...state.form, tableLookup: 'failed' } })
+      },
+    )
+  }
 
   const post = () => win.postMessage(toContent({ type: 'state', state }), win.location.origin)
   const update = (patch: Partial<LensState>) => {
@@ -119,19 +140,16 @@ export function startController({
       dom.removeMarks()
       dom.removeDots()
       const entityName = form?.data.entity.getEntityName() ?? null
+      const org = entityName ? getOrg() : null
+      const known = org && entityName ? tableIds.get(`${org.url}|${entityName}`) : undefined
       state = {
         ...initialState,
-        form: entityName ? { entityName, org: getOrg(), tableId: null } : null,
+        form: entityName
+          ? { entityName, org, tableId: known ?? null, tableLookup: known ? 'done' : 'idle' }
+          : null,
         dirtyCount: form ? dirtyCount(form) : 0,
       }
       post()
-      if (entityName) {
-        const forKey = key
-        void getTableId(entityName).then((tableId) => {
-          // Ignore an answer for a form that is no longer open.
-          if (tableId && key === forKey && state.form) update({ form: { ...state.form, tableId } })
-        })
-      }
       startFields(form)
       postFields(form, true)
       return
@@ -188,6 +206,9 @@ export function startController({
           if (!focusField(form, dom, command.name)) throw new Error(`${command.name} isn't on this form.`)
           return {}
         })
+        return
+      case 'find-table-id':
+        findTableId()
         return
     }
   }

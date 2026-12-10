@@ -18,9 +18,14 @@ export interface FormInfo {
   entityName: string
   /** Null when the global context isn't available. */
   org: OrgInfo | null
-  /** The table's metadata id, for the maker portal link. Null until `getEntityMetadata` answers, or if it fails. */
+  /** The table's metadata id, for the maker portal link. Looked up when the Open menu first opens. */
   tableId: string | null
+  /** Where that lookup is. */
+  tableLookup: TableLookup
 }
+
+export type TableLookup = 'idle' | 'loading' | 'done' | 'failed'
+const TABLE_LOOKUPS: readonly string[] = ['idle', 'loading', 'done', 'failed']
 
 export interface LensState {
   /** The open form, or null when the page has no form. */
@@ -87,6 +92,8 @@ export type PageCommand =
   | { type: 'set-fields'; open: boolean; changedOnly: boolean; expanded: string | null }
   /** Scrolls the form to a field and focuses it. */
   | { type: 'focus-field'; name: string }
+  /** Looks up the open table's metadata id for the maker portal link, once per form. */
+  | { type: 'find-table-id' }
 
 export type ToPage = { source: typeof SOURCE; dir: 'to-page' } & PageCommand
 export type ContentMessage = { type: 'state'; state: LensState } | { type: 'fields'; fields: FieldInfo[] }
@@ -100,6 +107,7 @@ export function isToPage(value: unknown): value is ToPage {
   if (!isRecord(value) || value.source !== SOURCE || value.dir !== 'to-page') return false
   switch (value.type) {
     case 'hello':
+    case 'find-table-id':
       return true
     case 'set-names':
     case 'set-god-mode':
@@ -151,7 +159,9 @@ function isFormInfo(value: unknown): value is FormInfo {
     isRecord(value) &&
     typeof value.entityName === 'string' &&
     (value.org === null || isOrgInfo(value.org)) &&
-    (value.tableId === null || isMetadataId(value.tableId))
+    (value.tableId === null || isMetadataId(value.tableId)) &&
+    typeof value.tableLookup === 'string' &&
+    TABLE_LOOKUPS.includes(value.tableLookup)
   )
 }
 

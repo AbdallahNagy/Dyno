@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { initialState } from '../bridge/protocol'
+import { initialState, type LensState } from '../bridge/protocol'
 import { PillBar } from './PillBar'
 
-const onForm = { ...initialState, form: { entityName: 'account', org: null, tableId: null } }
+const onForm: LensState = { ...initialState, form: { entityName: 'account', org: null, tableId: null, tableLookup: 'idle' } }
 
 afterEach(cleanup)
 

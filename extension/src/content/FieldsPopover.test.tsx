@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { initialState, type FieldInfo } from '../bridge/protocol'
+import { initialState, type FieldInfo, type LensState } from '../bridge/protocol'
 import { PillBar } from './PillBar'
 
-const onForm = { ...initialState, form: { entityName: 'account', org: null, tableId: null } }
+const onForm: LensState = { ...initialState, form: { entityName: 'account', org: null, tableId: null, tableLookup: 'idle' } }
 
 const fields: FieldInfo[] = [
   { name: 'name', label: 'Account Name', type: 'string', value: 'Fourth Coffee', dirty: false, onForm: true },

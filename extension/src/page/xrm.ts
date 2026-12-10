@@ -1,4 +1,4 @@
-import { isEnvironmentId, isMetadataId, isOrgUrl, type OrgInfo } from '../bridge/protocol'
+import { isEnvironmentId, isOrgUrl, type OrgInfo } from '../bridge/protocol'
 
 /**
  * The small part of the Dynamics 365 client API (`Xrm`) the extension uses.
@@ -94,11 +94,7 @@ interface XrmGlobalContext {
 
 interface XrmGlobal {
   Page?: Partial<FormContext> | null
-  Utility?: {
-    getGlobalContext?(): XrmGlobalContext | null
-    /** Resolves with the table's metadata. The client caches it, so this rarely reaches the server. */
-    getEntityMetadata?(entityName: string, attributes?: string[]): PromiseLike<{ MetadataId?: unknown } | null>
-  } | null
+  Utility?: { getGlobalContext?(): XrmGlobalContext | null } | null
 }
 
 /**
@@ -128,20 +124,6 @@ export function getOrgInfo(win: Window = window): OrgInfo | null {
     if (!isOrgUrl(url)) return null
     const environmentId = context?.organizationSettings?.bapEnvironmentId
     return { url, environmentId: isEnvironmentId(environmentId) ? environmentId : null }
-  } catch {
-    return null
-  }
-}
-
-/** The table's metadata id from `Xrm.Utility.getEntityMetadata`, or null when it isn't available. */
-export async function getTableMetadataId(win: Window, entityName: string): Promise<string | null> {
-  try {
-    const getEntityMetadata = (win as Window & { Xrm?: XrmGlobal }).Xrm?.Utility?.getEntityMetadata
-    if (!getEntityMetadata) return null
-    // No attributes: only the table's own metadata.
-    const metadata = await getEntityMetadata(entityName, [])
-    const id = typeof metadata?.MetadataId === 'string' ? metadata.MetadataId.replace(/^\{|\}$/g, '') : null
-    return isMetadataId(id) ? id.toLowerCase() : null
   } catch {
     return null
   }

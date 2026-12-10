@@ -2,7 +2,8 @@
 // global, which the isolated content script can't.
 import { startController } from './controller'
 import { createPageDom } from './dom'
-import { getFormContext, getOrgInfo, getTableMetadataId } from './xrm'
+import { fetchTableMetadataId } from './metadata'
+import { getFormContext, getOrgInfo } from './xrm'
 
 const flag = '__dynoLensPage'
 const host = window as Window & { [flag]?: boolean }
@@ -10,6 +11,6 @@ const host = window as Window & { [flag]?: boolean }
 if (!host[flag]) {
   host[flag] = true
   startController({ win: window, getForm: () => getFormContext(window), getOrg: () => getOrgInfo(window),
-    getTableId: (entityName) => getTableMetadataId(window, entityName),
+    getTableId: (orgUrl, entityName) => fetchTableMetadataId(window, orgUrl, entityName),
     dom: createPageDom(document) })
 }

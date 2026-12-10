@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fakeForm, fakeOrgWindow } from '../test/fakeXrm'
-import { formKey, getFormContext, getOrgInfo, getTableMetadataId } from './xrm'
+import { formKey, getFormContext, getOrgInfo } from './xrm'
 
 const windowWith = (xrm: unknown) => ({ Xrm: xrm }) as unknown as Window
 
@@ -47,22 +47,6 @@ describe('getOrgInfo', () => {
     expect(getOrgInfo(fakeOrgWindow({ throws: true }))).toBeNull()
     expect(getOrgInfo(fakeOrgWindow({ clientUrl: 'http://contoso.crm.dynamics.com' }))).toBeNull()
     expect(getOrgInfo(fakeOrgWindow({ clientUrl: 42 }))).toBeNull()
-  })
-})
-
-describe('getTableMetadataId', () => {
-  const id = '5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7'
-
-  it('reads the metadata id and drops braces', async () => {
-    expect(await getTableMetadataId(fakeOrgWindow({ metadataId: id }), 'account')).toBe(id)
-    expect(await getTableMetadataId(fakeOrgWindow({ metadataId: `{${id.toUpperCase()}}` }), 'account')).toBe(id)
-  })
-
-  it('returns null when the id is missing, malformed or the request fails', async () => {
-    expect(await getTableMetadataId(fakeOrgWindow({}), 'account')).toBeNull()
-    expect(await getTableMetadataId(fakeOrgWindow({ metadataId: 'x' }), 'account')).toBeNull()
-    expect(await getTableMetadataId(fakeOrgWindow({ metadataFails: true }), 'account')).toBeNull()
-    expect(await getTableMetadataId(windowWith({}), 'account')).toBeNull()
   })
 })
 

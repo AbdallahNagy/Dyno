@@ -8,7 +8,7 @@ const env = '6f2e1a0b-1c2d-4e5f-8a9b-0c1d2e3f4a5b'
 const tableId = '5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7'
 const onForm: LensState = {
   ...initialState,
-  form: { entityName: 'account', org: { url: 'https://contoso.crm.dynamics.com', environmentId: env }, tableId },
+  form: { entityName: 'account', org: { url: 'https://contoso.crm.dynamics.com', environmentId: env }, tableId, tableLookup: 'done' },
 }
 
 afterEach(() => {
@@ -20,8 +20,8 @@ const openButton = () => screen.getByRole('button', { name: 'Open' })
 const menu = () => screen.getByRole('menu', { name: 'Open' })
 const item = (name: RegExp) => within(menu()).getByRole('menuitem', { name })
 
-function openMenu(state: LensState = onForm) {
-  render(<PillBar state={state} send={vi.fn()} />)
+function openMenu(state: LensState = onForm, send = vi.fn()) {
+  render(<PillBar state={state} send={send} />)
   fireEvent.click(openButton())
   return menu()
 }
@@ -95,6 +95,26 @@ describe('Open menu', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  it('looks up the table id when it first opens, and says so', () => {
+    const send = vi.fn()
+    const looking: LensState = { ...onForm, form: { ...onForm.form!, tableId: null, tableLookup: 'idle' } }
+    openMenu(looking, send)
+    expect(send).toHaveBeenCalledWith({ type: 'find-table-id' })
+    expect(item(/Maker portal/).getAttribute('aria-disabled')).toBe('true')
+    expect(item(/Maker portal/).textContent).toContain('Finding the table')
+  })
+
+  it('does not look up the table id again once it has one, and explains a failed lookup', () => {
+    const send = vi.fn()
+    openMenu(onForm, send)
+    expect(send).not.toHaveBeenCalledWith({ type: 'find-table-id' })
+    cleanup()
+
+    openMenu({ ...onForm, form: { ...onForm.form!, tableId: null, tableLookup: 'failed' } }, send)
+    expect(send).not.toHaveBeenCalledWith({ type: 'find-table-id' })
+    expect(item(/Maker portal/).textContent).toContain('Couldn’t find this table')
+  })
+
   it('closes when the window loses focus', () => {
     openMenu()
     act(() => void window.dispatchEvent(new Event('blur')))
@@ -115,13 +135,14 @@ describe('Open menu', () => {
   })
 
   it('disables the maker portal without an environment id, and both without an org', () => {
-    openMenu({ ...onForm, form: { entityName: 'account', org: { url: 'https://crm.contoso.com', environmentId: null }, tableId } })
+    openMenu({ ...onForm, form: { entityName: 'account', org: { url: 'https://crm.contoso.com', environmentId: null }, tableId: null, tableLookup: 'idle' } })
     expect(item(/Maker portal/).getAttribute('aria-disabled')).toBe('true')
     expect(item(/Maker portal/).hasAttribute('href')).toBe(false)
+    expect(item(/Maker portal/).textContent).toContain('Not available on-premises')
     expect(item(/Dyno/).hasAttribute('aria-disabled')).toBe(false)
     cleanup()
 
-    openMenu({ ...onForm, form: { entityName: 'account', org: null, tableId: null } })
+    openMenu({ ...onForm, form: { entityName: 'account', org: null, tableId: null, tableLookup: 'idle' } })
     expect(item(/Maker portal/).getAttribute('aria-disabled')).toBe('true')
     expect(item(/Dyno/).getAttribute('aria-disabled')).toBe('true')
     expect(item(/Dyno/).hasAttribute('href')).toBe(false)

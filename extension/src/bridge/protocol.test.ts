@@ -27,7 +27,7 @@ describe('isToPage', () => {
 describe('isToContent', () => {
   it('accepts a state message', () => {
     expect(isToContent(toContent({ type: 'state', state: initialState }))).toBe(true)
-    expect(isToContent(toContent({ type: 'state', state: { ...initialState, form: { entityName: 'account', org: null, tableId: null }, error: 'x' } }))).toBe(true)
+    expect(isToContent(toContent({ type: 'state', state: { ...initialState, form: { entityName: 'account', org: null, tableId: null, tableLookup: 'idle' }, error: 'x' } }))).toBe(true)
   })
 
   it('rejects a malformed state', () => {
@@ -38,7 +38,7 @@ describe('isToContent', () => {
 })
 
 describe('org info', () => {
-  const withOrg = (org: unknown) => toContent({ type: 'state', state: { ...initialState, form: { entityName: 'account', org, tableId: null } as never } })
+  const withOrg = (org: unknown) => toContent({ type: 'state', state: { ...initialState, form: { entityName: 'account', org, tableId: null, tableLookup: 'idle' } as never } })
   const env = '6f2e1a0b-1c2d-4e5f-8a9b-0c1d2e3f4a5b'
 
   it('accepts an https org with or without an environment id', () => {
@@ -61,13 +61,25 @@ describe('org info', () => {
 
 describe('table id', () => {
   const withTable = (tableId: unknown) =>
-    toContent({ type: 'state', state: { ...initialState, form: { entityName: 'account', org: null, tableId } as never } })
+    toContent({ type: 'state', state: { ...initialState, form: { entityName: 'account', org: null, tableId, tableLookup: 'done' } as never } })
 
   it('accepts a GUID or null, and nothing else', () => {
     expect(isToContent(withTable('5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7'))).toBe(true)
     expect(isToContent(withTable(null))).toBe(true)
     expect(isToContent(withTable('../solutions'))).toBe(false)
     expect(isToContent(withTable(undefined))).toBe(false)
+  })
+
+  it('accepts only the known lookup states', () => {
+    const withLookup = (tableLookup: unknown) =>
+      toContent({ type: 'state', state: { ...initialState, form: { entityName: 'account', org: null, tableId: null, tableLookup } as never } })
+    for (const lookup of ['idle', 'loading', 'done', 'failed']) expect(isToContent(withLookup(lookup))).toBe(true)
+    expect(isToContent(withLookup('maybe'))).toBe(false)
+    expect(isToContent(withLookup(undefined))).toBe(false)
+  })
+
+  it('accepts the find-table-id command', () => {
+    expect(isToPage(toPage({ type: 'find-table-id' }))).toBe(true)
   })
 })
 

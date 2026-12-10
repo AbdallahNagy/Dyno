@@ -134,9 +134,7 @@ export function fakeForm(parts: {
 }
 
 /** A window whose `Xrm.Utility.getGlobalContext()` reports this org, like a Dynamics 365 page. */
-export function fakeOrgWindow(
-  org: { clientUrl?: unknown; environmentId?: unknown; throws?: boolean; metadataId?: unknown; metadataFails?: boolean } = {},
-): Window {
+export function fakeOrgWindow(org: { clientUrl?: unknown; environmentId?: unknown; throws?: boolean } = {}): Window {
   const getGlobalContext = () => {
     if (org.throws) throw new Error('Global context is not ready.')
     return {
@@ -144,9 +142,5 @@ export function fakeOrgWindow(
       organizationSettings: { bapEnvironmentId: org.environmentId },
     }
   }
-  const getEntityMetadata = async () => {
-    if (org.metadataFails) throw new Error('Metadata request failed.')
-    return { MetadataId: org.metadataId }
-  }
-  return { Xrm: { Utility: { getGlobalContext, getEntityMetadata } } } as unknown as Window
+  return { Xrm: { Utility: { getGlobalContext } } } as unknown as Window
 }

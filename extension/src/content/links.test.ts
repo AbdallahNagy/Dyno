@@ -4,7 +4,7 @@ import { dynoUrl, makerPortalUrl } from './links'
 
 const env = '69434523-cfd5-ebdb-9400-9950ed8b4841'
 const tableId = '5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7'
-const online: FormInfo = { entityName: 'dyt_rental', org: { url: 'https://contoso.crm4.dynamics.com', environmentId: env }, tableId }
+const online: FormInfo = { entityName: 'dyt_rental', org: { url: 'https://contoso.crm4.dynamics.com', environmentId: env }, tableId, tableLookup: 'done' }
 
 describe('makerPortalUrl', () => {
   it('opens the table in the Default Solution', () => {
