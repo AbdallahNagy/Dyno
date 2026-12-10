@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { solutionEditorUrl, useConnections, useOpenInBrowser, useTabConnection } from "../../shared/connections";
 import { useToolStatus } from "../../shared/status";
-import { Button, Checkbox, DataTable, SearchInput, Spinner, ToastProvider, useToast, type ToastType } from "../../shared/ui";
+import { Button, Checkbox, DataTable, SearchInput, Spinner, ToastProvider, Toolbar, ToolSurface, useToast, type ToastType } from "../../shared/ui";
 import { fetchComponentTypes, fetchCopyJob, fetchSolutions, startCopy } from "./api/solutionComponentsApi";
 import { solutionComponentKeys } from "./api/queryKeys";
 import { ComponentTypeModal } from "./components/ComponentTypeModal";
@@ -239,28 +239,38 @@ function SolutionComponentsMoverPage() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col bg-canvas text-fg-strong">
-      <div className="flex shrink-0 items-center justify-between gap-3 bg-surface px-3 py-2">
-        <label className="flex items-center gap-2 text-fg-strong">
-          <Checkbox checked={checkBestPractice} onChange={setCheckBestPractice} />
-          <span>Block a copy that would add a fully included managed table from an unmanaged source.</span>
-        </label>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            className="inline-flex items-center gap-2"
-            disabled={!canRefresh}
-            onClick={() => void refresh()}
-          >
-            {refreshing ? <Spinner size={14} /> : <RefreshIcon />}
-            Refresh solutions
-          </Button>
-          <Button type="button" onClick={() => setModalOpen(true)} disabled={!canCopy}>
-            Copy components
-          </Button>
-        </div>
-      </div>
+    <ToolSurface
+      bleed
+      className="text-fg-strong"
+      toolbar={
+        <Toolbar
+          aria-label="Solution Components Mover actions"
+          className="gap-3"
+          end={
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                className="inline-flex items-center gap-2"
+                disabled={!canRefresh}
+                onClick={() => void refresh()}
+              >
+                {refreshing ? <Spinner size={14} /> : <RefreshIcon />}
+                Refresh solutions
+              </Button>
+              <Button type="button" onClick={() => setModalOpen(true)} disabled={!canCopy}>
+                Copy components
+              </Button>
+            </>
+          }
+        >
+          <label className="flex items-center gap-2 text-fg-strong">
+            <Checkbox checked={checkBestPractice} onChange={setCheckBestPractice} />
+            <span>Block a copy that would add a fully included managed table from an unmanaged source.</span>
+          </label>
+        </Toolbar>
+      }
+    >
       <Group orientation="vertical" className="min-h-0 flex-1">
         <Panel minSize="30%" className="flex min-h-0 min-w-0 flex-col bg-surface">
           <div className="flex shrink-0 flex-col gap-2 p-3">
@@ -399,7 +409,7 @@ function SolutionComponentsMoverPage() {
         onRetry={() => void typesQuery.refetch()}
         onCopy={(componentTypes, allComponents) => void confirmCopy(componentTypes, allComponents)}
       />
-    </div>
+    </ToolSurface>
   );
 }
 

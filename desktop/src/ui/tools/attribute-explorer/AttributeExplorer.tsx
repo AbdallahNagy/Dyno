@@ -1,7 +1,7 @@
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { RotateCw } from "lucide-react";
 import { useToolStatus } from "../../shared/status";
-import { Button, Spinner, ToastProvider } from "../../shared/ui";
+import { Button, Spinner, ToastProvider, Toolbar, ToolSurface } from "../../shared/ui";
 import { FieldDetailsModal } from "./components/FieldDetailsModal";
 import { FieldsPane } from "./components/FieldsPane";
 import { TablesPane } from "./components/TablesPane";
@@ -20,8 +20,10 @@ function AttributeExplorerPage() {
   useToolStatus(explorer.status);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-canvas">
-      <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-2">
+    <ToolSurface
+      bleed
+      toolbar={
+        <Toolbar aria-label="Attribute Explorer actions">
         <Button
           type="button"
           variant="secondary"
@@ -32,7 +34,9 @@ function AttributeExplorerPage() {
           {explorer.busy ? <Spinner size={14} /> : <RefreshIcon />}
           Refresh metadata
         </Button>
-      </div>
+        </Toolbar>
+      }
+    >
       <Group orientation="horizontal" className="flex min-h-0 flex-1">
         <Panel
           defaultSize="30%"
@@ -78,7 +82,7 @@ function AttributeExplorerPage() {
         onClose={explorer.closeField}
         onOpenTable={explorer.openRelatedTable}
       />
-    </div>
+    </ToolSurface>
   );
 }
 

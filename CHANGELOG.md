@@ -10,9 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Bulk Data Updater.** A new tool that loads records from a view or FetchXML query, lets you pick some or all of them, and sets, clears or copies column values (or fills text columns from a `{column}` template), or changes their status and status reason. Runs go out in batches with Execute Multiple or Update Multiple, can skip records that already hold the new value, pause between batches, stop at the first error, and be cancelled. A log lists every record's result. Statuses that need a close or qualify action are not offered in bulk.
 
+## [2.2.0] - 2026-12-09
+
 ### Changed
 
 - **Dyno is blue instead of lime.** The logo, app icon, buttons, links, focus rings, switches and the startup screen use VS Code's blue. The status bar is now a quiet gray bar instead of a bright strip. The Dark Orange theme keeps its orange buttons and shows the blue logo.
+- **Rounded tabs that show the whole connection.** Tabs have rounded tops, and the active tab joins the tool below it with no seam. The connection name sits in a chip next to the title instead of being cut short, and production tabs keep a red chip and fill. Hovering a tab shows a small card with the tool and its connection.
+- **Every tool's body matches its tab.** The toolbar and body under the active tab now use the tab's color in every tool, so there is no color jump between the tab and the tool. Solution Components Mover's top row is now a standard toolbar.
+- **FetchXML Builder shows columns in one line.** The list of column chips is replaced by a single Columns control that shows how many columns are chosen. Click it to open the column picker, where you add or remove columns. Hover it to see the column names. You can still remove a column from the results grid header.
 
 ## [2.1.1] - 2026-11-30
 
@@ -217,7 +222,8 @@ The first public beta, built for Windows.
 - **Data Migration.** Move data between Dataverse environments with a guided workflow.
 - **FetchXML Builder.** Build, run, and refine FetchXML queries.
 
-[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.1...HEAD
+[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.0.0...v2.0.1

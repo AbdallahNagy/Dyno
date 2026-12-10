@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { MouseEvent } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { Spinner, ToastProvider, useToast } from "../../shared/ui";
+import { Spinner, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
 import { useConnection, useTabConnection } from "../../shared/connections";
 import { usePrimaryAction } from "../../shared/keyboard";
 import { useToolStatus } from "../../shared/status";
@@ -226,7 +226,7 @@ function PluginRegistrationPage() {
   });
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 p-4 gap-4 text-fg overflow-hidden">
+    <ToolSurface className="gap-4">
       <ToolHeader
         search={search}
         onSearchChange={setSearch}
@@ -324,7 +324,7 @@ function PluginRegistrationPage() {
             .catch((error) => showToast(toRegistrationError(error).message, "error"));
         }}
       />
-    </div>
+    </ToolSurface>
   );
 }
 

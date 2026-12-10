@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { useTabConnection } from "../../shared/connections";
 import { useToolStatus } from "../../shared/status";
-import { Alert, Button, EmptyState, Spinner, Tabs, ToastProvider, useToast } from "../../shared/ui";
+import { Alert, Button, EmptyState, Spinner, Tabs, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
 import {
   removeActiveLayer,
   useComponentSearch,
@@ -77,7 +77,9 @@ interface BulkFinished {
 export default function SolutionLayersExplorer() {
   return (
     <ToastProvider>
-      <SolutionLayersTool />
+      <ToolSurface bleed>
+        <SolutionLayersTool />
+      </ToolSurface>
     </ToastProvider>
   );
 }
@@ -457,7 +459,7 @@ function ExplorerPage({ connectionId, bulkStatus, bulkFinished, onBulkRemove }: 
 
   return (
     <>
-    <Group orientation="horizontal" className="flex min-h-0 flex-1 bg-canvas">
+    <Group orientation="horizontal" className="flex min-h-0 flex-1">
       <Panel id="sle-components" defaultSize="32%" minSize="22%" className="flex min-h-0 min-w-0 flex-col bg-surface">
         <ComponentPicker
           disabled={!connectionId}

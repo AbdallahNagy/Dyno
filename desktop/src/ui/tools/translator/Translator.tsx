@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { RotateCw } from "lucide-react";
 import { useToolStatus } from "../../shared/status";
-import { Button, EmptyState, Select, ToastProvider, Toolbar, Tooltip } from "../../shared/ui";
+import { Button, EmptyState, Select, ToastProvider, Toolbar, ToolSurface, Tooltip } from "../../shared/ui";
 import { ApplyModal } from "./components/ApplyModal";
 import { ConfirmModal } from "./components/ConfirmModal";
 import { LabelGrid } from "./components/LabelGrid";
@@ -38,57 +38,61 @@ function TranslatorPage() {
   const edits = translator.editedCount;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-canvas">
-      <Toolbar
-        aria-label="Translator"
-        end={
-          <>
-            <Button variant="ghost" size="sm" disabled={edits === 0} onClick={translator.requestDiscard}>
-              Discard changes
-            </Button>
-            <Button
-              disabled={edits === 0 || translator.invalid > 0}
-              onClick={translator.openApply}
-            >
-              {edits === 0 ? "Apply changes" : `Apply ${plural(edits, "change")}`}
-            </Button>
-            <Tooltip content="Reload labels">
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Reload labels"
-                disabled={!hasConnection}
-                onClick={translator.requestReload}
-              >
-                <RotateCw size={14} aria-hidden="true" />
+    <ToolSurface
+      bleed
+      toolbar={
+        <Toolbar
+          aria-label="Translator"
+          end={
+            <>
+              <Button variant="ghost" size="sm" disabled={edits === 0} onClick={translator.requestDiscard}>
+                Discard changes
               </Button>
-            </Tooltip>
-          </>
-        }
-      >
-        <span className="text-xs text-fg-muted" aria-hidden="true">
-          Show
-        </span>
-        <Select
-          aria-label="Show"
-          className="w-48"
-          value={translator.show}
-          disabled={!ready}
-          onChange={(event) => translator.setShow(event.target.value as ShowFilter)}
+              <Button
+                disabled={edits === 0 || translator.invalid > 0}
+                onClick={translator.openApply}
+              >
+                {edits === 0 ? "Apply changes" : `Apply ${plural(edits, "change")}`}
+              </Button>
+              <Tooltip content="Reload labels">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Reload labels"
+                  disabled={!hasConnection}
+                  onClick={translator.requestReload}
+                >
+                  <RotateCw size={14} aria-hidden="true" />
+                </Button>
+              </Tooltip>
+            </>
+          }
         >
-          <option value="both">Names and descriptions</option>
-          <option value="names">Names only</option>
-          <option value="descriptions">Descriptions only</option>
-        </Select>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!ready}
-          onClick={() => translator.setLanguagesOpen(true)}
-        >
-          {`Languages (${translator.visibleLanguages.length} of ${translator.languages.length})`}
-        </Button>
-      </Toolbar>
+          <span className="text-xs text-fg-muted" aria-hidden="true">
+            Show
+          </span>
+          <Select
+            aria-label="Show"
+            className="w-48"
+            value={translator.show}
+            disabled={!ready}
+            onChange={(event) => translator.setShow(event.target.value as ShowFilter)}
+          >
+            <option value="both">Names and descriptions</option>
+            <option value="names">Names only</option>
+            <option value="descriptions">Descriptions only</option>
+          </Select>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!ready}
+            onClick={() => translator.setLanguagesOpen(true)}
+          >
+            {`Languages (${translator.visibleLanguages.length} of ${translator.languages.length})`}
+          </Button>
+        </Toolbar>
+      }
+    >
       {!hasConnection ? (
         <EmptyState className="flex-1" title="Right-click this tab and choose Change connection." />
       ) : (
@@ -208,6 +212,6 @@ function TranslatorPage() {
         onClose={translator.closeApply}
         onRetryPublish={() => void translator.retryPublish()}
       />
-    </div>
+    </ToolSurface>
   );
 }

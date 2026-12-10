@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { useTabConnection } from "../../shared/connections";
 import { useToolStatus } from "../../shared/status";
-import { ToastProvider, useToast } from "../../shared/ui";
+import { ToastProvider, ToolSurface, useToast } from "../../shared/ui";
 import {
   cancelRun,
   countRecords,
@@ -42,7 +42,9 @@ const separatorClass =
 export default function BulkWorkflowExecution() {
   return (
     <ToastProvider>
-      <BulkWorkflowExecutionPage />
+      <ToolSurface bleed>
+        <BulkWorkflowExecutionPage />
+      </ToolSurface>
     </ToastProvider>
   );
 }
@@ -260,7 +262,7 @@ function BulkWorkflowExecutionPage() {
 
   if (!connectionId) {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center bg-canvas p-6">
+      <div className="flex min-h-0 flex-1 items-center justify-center p-6">
         <p className="text-sm text-fg-muted">
           Connect to an environment to list on-demand workflows.
         </p>
@@ -270,7 +272,7 @@ function BulkWorkflowExecutionPage() {
 
   return (
     <>
-      <Group orientation="horizontal" className="flex min-h-0 flex-1 bg-canvas">
+      <Group orientation="horizontal" className="flex min-h-0 flex-1">
         <Panel defaultSize="30%" minSize="20%" className="flex min-h-0 min-w-0 flex-col bg-canvas">
           <WorkflowList
             workflows={workflows}

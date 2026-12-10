@@ -4,6 +4,7 @@ import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { desktopBridge } from "../../platform/desktopBridge";
 import { useMcpServer } from "../../shared/agents";
 import { openToolRequest } from "../../shared/links/openToolRequest";
+import { ToolSurface } from "../../shared/ui";
 import { useAgentSettings, useNewConnection, useOpenTool } from "../../shared/workspace";
 import { PUBLIC_TOOLS } from "../publicCatalog";
 import { TOOL_REGISTRY } from "../registry";
@@ -64,7 +65,7 @@ export default function WelcomeTab() {
   const moreCount = PUBLIC_TOOLS.length - featured.length;
 
   return (
-    <div className="h-full overflow-y-auto bg-canvas text-sm text-fg">
+    <ToolSurface bleed scroll className="block text-sm">
       {/* Hero */}
       <section
         className="px-8 pb-14 pt-16"
@@ -282,7 +283,7 @@ export default function WelcomeTab() {
           </a>
         </div>
       </section>
-    </div>
+    </ToolSurface>
   );
 }
 

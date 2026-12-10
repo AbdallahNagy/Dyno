@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { Alert, ToastProvider, useToast } from "../../shared/ui";
+import { Alert, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { ConnectionsBar } from "./components/ConnectionsBar";
 import { MigrationOptions } from "./components/MigrationOptions";
@@ -222,7 +222,7 @@ function DataMigrationPage() {
       : undefined;
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 p-4 gap-4 text-fg overflow-hidden">
+    <ToolSurface className="gap-4">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <ConnectionsBar
           connections={connections}
@@ -336,6 +336,6 @@ function DataMigrationPage() {
           }}
         />
       )}
-    </div>
+    </ToolSurface>
   );
 }

@@ -35,6 +35,7 @@ Shape:
 - Sidecar endpoints under `api/Dyno/Dyno.Api/Tools/<Tool>/`, registered from `api/Dyno/Dyno.Api/Program.cs`
 - Sidecar tests in the folder `api/Dyno/Dyno.Api.Tests/Tools/<Tool>/` of the existing test project, as its [`AGENTS.md`](../../api/Dyno/Dyno.Api.Tests/AGENTS.md) describes
 - `DataverseContextFilter` on those routes, and `DataverseClientFactory` for the organization service
+- The tool body renders its root through `ToolSurface` from `desktop/src/ui/shared/ui`, with its toolbar in the `toolbar` slot and `bleed` for split panes, grids, or editors. Do not set a background on the tool root
 - Renderer calls through `desktop/src/ui/shared/api/client.ts` with `meta.connectionId` and, when the brief requires a second environment, `meta.targetConnectionId`
 - Links to Dataverse pages (a record, a solution) open with `useOpenInBrowser` from `desktop/src/ui/shared/connections`, so they use the browser profile the user chose for the connection. Never `openExternalUrl` for environment pages
 

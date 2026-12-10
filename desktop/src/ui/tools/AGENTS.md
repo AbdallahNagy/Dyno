@@ -4,6 +4,7 @@
 - Register a tool once in the central registry.
 - Keep tool-specific components, models, API calls, state, fixtures, and tests private.
 - Use shared contracts, UI, connections, API helpers, and desktop capabilities through public modules.
+- Render the tool root through `ToolSurface` from `shared/ui`. It owns the background that matches the active tab, the full-height layout, and the toolbar and status rows. Use `bleed` for split panes, grids, and editors. Never set a background on the tool root.
 - Publish status-bar content through `useToolStatus`; never manage status IDs manually.
 - Key connections by `id` and show `displayName` ("Organization · Environment"). Never show a connection id to the user.
 - Open Dataverse pages, such as a record or a solution, with `useOpenInBrowser` from `shared/connections`. It uses the browser and profile the user chose for the connection. Keep `openExternalUrl` for pages that do not belong to an environment.
