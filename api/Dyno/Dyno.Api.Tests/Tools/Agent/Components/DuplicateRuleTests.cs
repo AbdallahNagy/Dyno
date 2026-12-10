@@ -135,6 +135,20 @@ public sealed class DuplicateRuleTests
         Assert.Contains(message, error.Message);
     }
 
+    [Theory]
+    [InlineData(DuplicateMatch.ChoiceValue, "same choice value")]
+    [InlineData(DuplicateMatch.ChoiceLabel, "same choice label")]
+    public async Task Refuses_choice_operators_Dataverse_rejects_before_writing(DuplicateMatch match, string name)
+    {
+        var spec = Spec(new DuplicateRuleDefinition { Name = "Rule", Conditions = [new() { Column = "new_code", Match = match }] });
+
+        var error = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(spec));
+
+        Assert.Contains($"match {name} is not accepted", error.Message);
+        Assert.Contains("Use exact", error.Message);
+        Assert.Empty(world.Writes);
+    }
+
     [Fact]
     public async Task Blocks_a_sixth_published_rule()
     {

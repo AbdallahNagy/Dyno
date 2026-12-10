@@ -90,6 +90,8 @@ public static partial class TableSpecRules
                 if (condition.MatchingColumn is { } other) LogicalName(other, $"{where}.matchingColumn");
                 if (!pairs.Add($"{condition.Column}|{condition.MatchingColumn ?? condition.Column}")) throw Invalid($"{where}: column {condition.Column} is compared twice.");
                 var match = condition.Match ?? DuplicateMatch.Exact;
+                if (!DuplicateRules.CanCreate(match))
+                    throw Invalid($"{where}.match {DuplicateRules.MatchName(match)} is not accepted by Dataverse (0x80048415). Use exact to compare choice columns.");
                 if (DuplicateRules.HasCharacters(match))
                 {
                     if (condition.Characters is not { } characters) throw Invalid($"{where}.characters is required for {DuplicateRules.MatchName(match)}.");

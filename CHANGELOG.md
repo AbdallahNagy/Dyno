@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **MCP: `table_apply` refuses choice operators in duplicate rules before writing.** Dataverse rejects a duplicate rule condition with `match` `choiceValue` or `choiceLabel` (0x80048415), which left a rule with no conditions behind. The plan now refuses them up front and says to use `exact`, which compares choice columns.
 - **MCP: `execute_message` can send Int64 parameters.** A plain number is sent as a 32-bit integer, so messages that take a 64-bit value, such as `SetAutoNumberSeed`, were refused. Parameters can now be tagged `{"$type":"Int64","value":1}`; values too large for JavaScript can be given as a string.
 
 ## [2.2.0] - 2026-12-09
