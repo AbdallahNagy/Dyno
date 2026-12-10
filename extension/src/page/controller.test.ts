@@ -43,8 +43,15 @@ describe('startController', () => {
   it('reports the open form and answers hello', () => {
     const { controller, posted } = start(fakeForm({ entityName: 'contact' }))
     controller.handle({ type: 'hello' })
-    expect(posted.at(-1)?.form).toEqual({ entityName: 'contact' })
+    expect(posted.at(-1)?.form).toEqual({ entityName: 'contact', org: null })
     expect(posted).toHaveLength(2)
+  })
+
+  it('reports the org with the form', () => {
+    const org = { url: 'https://contoso.crm.dynamics.com', environmentId: null }
+    vi.spyOn(window, 'postMessage').mockImplementation(() => undefined)
+    controller = startController({ win: window, getForm: () => fakeForm({}), getOrg: () => org, dom: fakeDom(), intervalMs: 60_000 })
+    expect(controller.state().form).toEqual({ entityName: 'account', org })
   })
 
   it('turns god mode on and off', () => {

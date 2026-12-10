@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fakeForm } from '../test/fakeXrm'
-import { formKey, getFormContext } from './xrm'
+import { fakeForm, fakeOrgWindow } from '../test/fakeXrm'
+import { formKey, getFormContext, getOrgInfo } from './xrm'
 
 const windowWith = (xrm: unknown) => ({ Xrm: xrm }) as unknown as Window
 
@@ -23,6 +23,30 @@ describe('getFormContext', () => {
       },
     }
     expect(getFormContext(windowWith(xrm))).toBeNull()
+  })
+})
+
+describe('getOrgInfo', () => {
+  const env = '6f2e1a0b-1c2d-4e5f-8a9b-0c1d2e3f4a5b'
+
+  it('reads the org URL and environment id from the global context', () => {
+    expect(getOrgInfo(fakeOrgWindow({ clientUrl: 'https://contoso.crm4.dynamics.com/', environmentId: env }))).toEqual({
+      url: 'https://contoso.crm4.dynamics.com',
+      environmentId: env,
+    })
+  })
+
+  it('leaves out an environment id it does not recognize', () => {
+    expect(getOrgInfo(fakeOrgWindow({ environmentId: undefined }))?.environmentId).toBeNull()
+    expect(getOrgInfo(fakeOrgWindow({ environmentId: 'x/../y' }))?.environmentId).toBeNull()
+  })
+
+  it('returns null without a usable global context', () => {
+    expect(getOrgInfo(windowWith(undefined))).toBeNull()
+    expect(getOrgInfo(windowWith({ Utility: {} }))).toBeNull()
+    expect(getOrgInfo(fakeOrgWindow({ throws: true }))).toBeNull()
+    expect(getOrgInfo(fakeOrgWindow({ clientUrl: 'http://contoso.crm.dynamics.com' }))).toBeNull()
+    expect(getOrgInfo(fakeOrgWindow({ clientUrl: 42 }))).toBeNull()
   })
 })
 

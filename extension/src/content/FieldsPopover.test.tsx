@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { initialState, type FieldInfo } from '../bridge/protocol'
 import { PillBar } from './PillBar'
 
-const onForm = { ...initialState, form: { entityName: 'account' } }
+const onForm = { ...initialState, form: { entityName: 'account', org: null } }
 
 const fields: FieldInfo[] = [
   { name: 'name', label: 'Account Name', type: 'string', value: 'Fourth Coffee', dirty: false, onForm: true },

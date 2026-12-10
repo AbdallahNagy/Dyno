@@ -1,3 +1,5 @@
+import { isEnvironmentId, isOrgUrl, type OrgInfo } from '../bridge/protocol'
+
 /**
  * The small part of the Dynamics 365 client API (`Xrm`) the extension uses.
  * Methods that not every control type has are optional.
@@ -84,8 +86,15 @@ export interface FormContext {
   }
 }
 
+interface XrmGlobalContext {
+  getClientUrl?(): string
+  /** Not in the documented typings, but set on every online org. Holds the Power Platform environment id. */
+  organizationSettings?: { bapEnvironmentId?: unknown } | null
+}
+
 interface XrmGlobal {
   Page?: Partial<FormContext> | null
+  Utility?: { getGlobalContext?(): XrmGlobalContext | null } | null
 }
 
 /**
@@ -97,6 +106,24 @@ export function getFormContext(win: Window = window): FormContext | null {
     const page = (win as Window & { Xrm?: XrmGlobal }).Xrm?.Page
     if (!page?.data?.entity || !page.ui?.controls || !page.ui.tabs) return null
     return page as FormContext
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The org from `Xrm.Utility.getGlobalContext()`: its URL, and the environment id
+ * the maker portal needs. Null when the page has no global context or an unusable URL.
+ */
+export function getOrgInfo(win: Window = window): OrgInfo | null {
+  try {
+    const context = (win as Window & { Xrm?: XrmGlobal }).Xrm?.Utility?.getGlobalContext?.()
+    const raw = context?.getClientUrl?.()
+    if (typeof raw !== 'string') return null
+    const url = raw.replace(/\/+$/, '')
+    if (!isOrgUrl(url)) return null
+    const environmentId = context?.organizationSettings?.bapEnvironmentId
+    return { url, environmentId: isEnvironmentId(environmentId) ? environmentId : null }
   } catch {
     return null
   }

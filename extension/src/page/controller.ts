@@ -4,10 +4,13 @@ import { collectFields, dirtyCount, focusField, watchFields, type FieldsSession 
 import { enableGodMode, type GodModeSession } from './godMode'
 import { showNames, type NamesSession } from './names'
 import { formKey, type FormContext } from './xrm'
+import type { OrgInfo } from '../bridge/protocol'
 
 export interface ControllerDeps {
   win: Window
   getForm: () => FormContext | null
+  /** The org the page belongs to, for the Open menu's links. */
+  getOrg?: () => OrgInfo | null
   dom: PageDom
   /** How often to look for form changes and re-apply badges and outlines. */
   intervalMs?: number
@@ -29,7 +32,7 @@ function message(error: unknown): string {
  * Runs in the page world. Owns the god mode and names sessions for the open
  * form and reports state to the content script.
  */
-export function startController({ win, getForm, dom, intervalMs = 1000 }: ControllerDeps): Controller {
+export function startController({ win, getForm, getOrg = () => null, dom, intervalMs = 1000 }: ControllerDeps): Controller {
   let state: LensState = initialState
   // undefined until the first tick, so the first tick always reports state.
   let key: string | null | undefined
@@ -108,7 +111,7 @@ export function startController({ win, getForm, dom, intervalMs = 1000 }: Contro
       dom.removeDots()
       state = {
         ...initialState,
-        form: form ? { entityName: form.data.entity.getEntityName() } : null,
+        form: form ? { entityName: form.data.entity.getEntityName(), org: getOrg() } : null,
         dirtyCount: form ? dirtyCount(form) : 0,
       }
       post()

@@ -132,3 +132,15 @@ export function fakeForm(parts: {
     },
   }
 }
+
+/** A window whose `Xrm.Utility.getGlobalContext()` reports this org, like a Dynamics 365 page. */
+export function fakeOrgWindow(org: { clientUrl?: unknown; environmentId?: unknown; throws?: boolean } = {}): Window {
+  const getGlobalContext = () => {
+    if (org.throws) throw new Error('Global context is not ready.')
+    return {
+      getClientUrl: () => org.clientUrl ?? 'https://contoso.crm.dynamics.com',
+      organizationSettings: { bapEnvironmentId: org.environmentId },
+    }
+  }
+  return { Xrm: { Utility: { getGlobalContext } } } as unknown as Window
+}

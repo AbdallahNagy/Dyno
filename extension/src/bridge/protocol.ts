@@ -6,8 +6,18 @@
  */
 export const SOURCE = 'dyno-lens'
 
+/** The org the page belongs to, from `Xrm.Utility.getGlobalContext()`. */
+export interface OrgInfo {
+  /** `getClientUrl()`, for example `https://contoso.crm.dynamics.com`. Always https. */
+  url: string
+  /** The Power Platform environment id, or null when the page doesn't expose one (on-premises). */
+  environmentId: string | null
+}
+
 export interface FormInfo {
   entityName: string
+  /** Null when the global context isn't available. */
+  org: OrgInfo | null
 }
 
 export interface LensState {
@@ -105,8 +115,30 @@ export function isToPage(value: unknown): value is ToPage {
   }
 }
 
+const ENVIRONMENT_ID = /^(Default-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** An https URL without credentials, query or fragment. */
+export function isOrgUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 2048) return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
+  } catch {
+    return false
+  }
+}
+
+/** A Power Platform environment id: a GUID, or `Default-<tenant GUID>` for a tenant's default environment. */
+export function isEnvironmentId(value: unknown): value is string {
+  return typeof value === 'string' && ENVIRONMENT_ID.test(value)
+}
+
+function isOrgInfo(value: unknown): value is OrgInfo {
+  return isRecord(value) && isOrgUrl(value.url) && (value.environmentId === null || isEnvironmentId(value.environmentId))
+}
+
 function isFormInfo(value: unknown): value is FormInfo {
-  return isRecord(value) && typeof value.entityName === 'string'
+  return isRecord(value) && typeof value.entityName === 'string' && (value.org === null || isOrgInfo(value.org))
 }
 
 export function isLensState(value: unknown): value is LensState {
