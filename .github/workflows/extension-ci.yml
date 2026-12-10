@@ -48,3 +48,13 @@ jobs:
           name: dyno-lens-unpacked
           path: extension/dist
           retention-days: 7
+
+      - name: Package for the stores
+        run: node scripts/package.mjs
+
+      - name: Upload store package
+        uses: actions/upload-artifact@v4
+        with:
+          name: dyno-lens-package
+          path: extension/release/*.zip
+          retention-days: 30

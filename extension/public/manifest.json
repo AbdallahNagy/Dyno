@@ -3,7 +3,8 @@
   "name": "Dyno Lens",
   "short_name": "Dyno Lens",
   "version": "0.0.0",
-  "description": "See inside Dynamics 365 forms: logical names and god mode in one small pill bar.",
+  "description": "See inside Dynamics 365 forms: logical names, god mode, every field's value and quick links, in one small pill bar.",
+  "homepage_url": "https://dyno.abdallahnagy.com/lens/",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],
   "icons": {

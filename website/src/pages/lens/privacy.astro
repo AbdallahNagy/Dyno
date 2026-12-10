@@ -1,0 +1,99 @@
+---
+// The privacy policy the Chrome Web Store and Edge Add-ons listings link to.
+// Keep it in step with extension/store/privacy.md and the extension's code.
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+const githubUrl = "https://github.com/AbdallahNagy/Dyno";
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const localPath = (path: string) => `${basePath}${path}`;
+const updated = "December 10, 2026";
+---
+
+<BaseLayout
+  title="Dyno Lens Privacy Policy"
+  description="What the Dyno Lens browser extension reads, stores and sends: it collects no data, stores only the pill bar's position, and makes one read-only request to your own Dynamics 365 org."
+  currentPath="/lens/"
+>
+  <section class="page-hero">
+    <p class="eyebrow">Dyno Lens</p>
+    <h1>Privacy policy</h1>
+    <p class="lead">Dyno Lens collects nothing. Here is exactly what it reads, stores and sends.</p>
+  </section>
+
+  <section class="section">
+    <article class="tool-prose lens-policy">
+      <p><em>Last updated {updated}.</em></p>
+      <p>
+        This policy covers the Dyno Lens extension for Microsoft Edge and Google Chrome. Dyno Lens is
+        open source, so you can check every statement here against
+        <a href={`${githubUrl}/tree/main/extension`}>its code</a>.
+      </p>
+
+      <h2>What it reads</h2>
+      <p>
+        On Dynamics 365 and Power Apps model-driven forms (<code>https://*.dynamics.com</code>),
+        Dyno Lens reads the open form through the page's own client API: field, tab and section
+        labels and logical names, field values and options, which fields have unsaved changes, the
+        org URL and the environment id. It shows these to you in the pill bar and on the form. They
+        stay in the browser tab and are never saved or sent anywhere.
+      </p>
+
+      <h2>What it sends</h2>
+      <p>
+        One request, and only to the org you are already signed in to. The first time you open the
+        <strong>Open ↗</strong> menu on a table, Dyno Lens asks that org's Web API for the table's
+        metadata id (<code>EntityDefinitions(LogicalName='…')?$select=MetadataId</code>), using
+        your existing session. The request is read-only and goes to the same address as the page.
+        The id is kept in memory for that tab and used only to build the maker portal link.
+      </p>
+      <p>
+        Nothing is sent to Dyno, its author or any third party. There are no analytics, no
+        telemetry, no ads and no remote code.
+      </p>
+
+      <h2>What it stores</h2>
+      <p>
+        One thing, in the browser's extension storage: where you put the pill bar (the window edge
+        and the position along it). You can remove it by removing the extension.
+      </p>
+
+      <h2>Links it opens</h2>
+      <p>
+        When you choose an item in the <strong>Open ↗</strong> menu, Dyno Lens opens the maker
+        portal (for example <code>make.powerapps.com</code>) in a new tab, asks your computer to open
+        a <code>dyno://</code> link in the Dyno desktop app, or opens the Dyno download page. Those
+        sites and apps have their own policies. The Dyno desktop app runs on your machine and
+        connects directly to your environments.
+      </p>
+
+      <h2>Permissions</h2>
+      <ul>
+        <li>
+          <strong>Access to <code>*.dynamics.com</code>:</strong> to show the pill bar on Dynamics
+          365 forms and to make the one request above.
+        </li>
+        <li><strong>Storage:</strong> to remember the pill bar's position.</li>
+      </ul>
+
+      <h2>Changes and contact</h2>
+      <p>
+        If this policy changes, the new version is published on this page with a new date, and the
+        history is on <a href={`${githubUrl}/commits/main/website/src/pages/lens/privacy.astro`}>GitHub</a>.
+        Questions: <a href="mailto:abdallah@abdallahnagy.com">abdallah@abdallahnagy.com</a> or
+        <a href={`${githubUrl}/issues`}>GitHub issues</a>.
+      </p>
+      <p><a href={localPath("/lens/")}>← Back to Dyno Lens</a></p>
+    </article>
+  </section>
+</BaseLayout>
+
+<style>
+  .lens-policy {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  .lens-policy code {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.9em;
+  }
+</style>

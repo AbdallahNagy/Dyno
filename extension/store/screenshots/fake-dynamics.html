@@ -1,0 +1,411 @@
+<!doctype html>
+<!--
+  A fake Dynamics 365 account form for the store screenshots. It is served at
+  https://contoso.crm.dynamics.com/ by scripts/screenshots.mjs, so the
+  extension's content scripts run on it. It copies only what Dyno Lens reads:
+  a mock `Xrm` (Xrm.Page and Xrm.Utility.getGlobalContext) and the data-id
+  attributes src/page/dom.ts looks for. The data is made up.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Account: Northwind Traders - Dynamics 365</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; }
+      body {
+        font: 14px/1.4 "Segoe UI", "Segoe UI Web (West European)", system-ui, sans-serif;
+        color: #242424;
+        background: #f5f5f5;
+        display: grid;
+        grid-template-rows: 48px 44px 1fr;
+        grid-template-columns: 220px 1fr;
+        grid-template-areas: "top top" "nav cmd" "nav main";
+        overflow: hidden;
+      }
+      .topbar {
+        grid-area: top;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 0 16px;
+        background: #002050;
+        color: #fff;
+      }
+      .waffle { display: grid; grid-template-columns: repeat(3, 4px); gap: 3px; }
+      .waffle i { width: 4px; height: 4px; background: #fff; border-radius: 1px; }
+      .app-name { font-weight: 600; font-size: 15px; }
+      .app-sep { opacity: 0.5; }
+      .app-area { opacity: 0.9; }
+      .search {
+        margin-left: auto;
+        width: 320px;
+        height: 30px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.12);
+        color: rgba(255, 255, 255, 0.75);
+        display: flex;
+        align-items: center;
+        padding: 0 10px;
+        font-size: 13px;
+      }
+      .avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: #8a5aa7;
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        font-weight: 600;
+        margin-left: 12px;
+      }
+      .sitemap { grid-area: nav; background: #efefef; border-right: 1px solid #e0e0e0; padding: 12px 0; }
+      .sitemap h4 { margin: 14px 18px 6px; font-size: 12px; font-weight: 600; color: #616161; }
+      .sitemap a { display: flex; gap: 10px; align-items: center; padding: 7px 18px; color: #242424; text-decoration: none; font-size: 13px; }
+      .sitemap a.active { background: #fff; border-left: 3px solid #0f6cbd; padding-left: 15px; font-weight: 600; }
+      .sitemap .ico { width: 14px; height: 14px; border: 1.5px solid #616161; border-radius: 3px; }
+      .commandbar {
+        grid-area: cmd;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 12px;
+        background: #fff;
+        border-bottom: 1px solid #e0e0e0;
+        font-size: 13px;
+      }
+      .commandbar span { padding: 6px 10px; border-radius: 4px; color: #242424; }
+      .commandbar span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border: 1.5px solid #0f6cbd; border-radius: 2px; vertical-align: -1px; }
+      main { grid-area: main; overflow: auto; padding: 16px 20px 120px; }
+      .header { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+      .record-avatar { width: 44px; height: 44px; border-radius: 50%; background: #0f6cbd; color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 16px; }
+      .header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+      .header .entity { color: #616161; font-size: 13px; }
+      .header .meta { margin-left: auto; display: flex; gap: 28px; font-size: 12px; color: #616161; }
+      .header .meta b { display: block; color: #242424; font-weight: 600; font-size: 13px; }
+      ul.tabs { list-style: none; display: flex; gap: 2px; margin: 0 0 12px; padding: 0; border-bottom: 1px solid #e0e0e0; }
+      ul.tabs li { padding: 8px 12px 9px; font-weight: 600; color: #616161; cursor: default; }
+      ul.tabs li.active { color: #242424; box-shadow: inset 0 -2px #0f6cbd; }
+      .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+      section.card { background: #fff; border-radius: 6px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); padding: 12px 16px 6px; margin-bottom: 16px; }
+      section.card h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+      .field { display: grid; grid-template-columns: 170px 1fr; align-items: center; min-height: 40px; border-bottom: 1px solid #f0f0f0; }
+      .field:last-child { border-bottom: 0; }
+      .field label { color: #424242; font-size: 13px; padding-right: 10px; }
+      .field .req { color: #c50f1f; margin-left: 4px; }
+      .field input, .field .value {
+        width: 100%;
+        height: 30px;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        background: transparent;
+        font: inherit;
+        padding: 0 8px;
+        color: #242424;
+        display: flex;
+        align-items: center;
+      }
+      .field input:not([readonly]):hover { border-color: #d1d1d1; }
+      .field input[readonly] { color: #707070; background: #f5f5f5; }
+      .field .lookup { color: #0f6cbd; text-decoration: underline; text-underline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <span class="waffle" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="app-name">Dynamics 365</span>
+      <span class="app-sep">|</span>
+      <span class="app-area">Sales Hub</span>
+      <span class="search">Search</span>
+      <span class="avatar">MA</span>
+    </header>
+    <nav class="sitemap" aria-label="Site map">
+      <a><span class="ico"></span>Home</a>
+      <a><span class="ico"></span>Recent</a>
+      <h4>Customers</h4>
+      <a class="active"><span class="ico"></span>Accounts</a>
+      <a><span class="ico"></span>Contacts</a>
+      <h4>Sales</h4>
+      <a><span class="ico"></span>Leads</a>
+      <a><span class="ico"></span>Opportunities</a>
+      <a><span class="ico"></span>Quotes</a>
+      <a><span class="ico"></span>Orders</a>
+    </nav>
+    <div class="commandbar">
+      <span>Save</span><span>Save &amp; Close</span><span>New</span><span>Deactivate</span><span>Assign</span><span>Share</span>
+    </div>
+    <main>
+      <div class="header">
+        <span class="record-avatar">NT</span>
+        <div>
+          <h1>Northwind Traders</h1>
+          <div class="entity">Account · Account</div>
+        </div>
+        <div class="meta">
+          <span>Annual revenue<b>$4,200,000.00</b></span>
+          <span>Number of employees<b>240</b></span>
+          <span>Owner<b>Maria Anders</b></span>
+        </div>
+      </div>
+      <ul class="tabs" id="tabs"></ul>
+      <div class="columns" id="columns"></div>
+    </main>
+
+    <script>
+      // The form model: tabs hold sections, sections hold fields.
+      const choices = {
+        industrycode: [
+          { value: 1, text: 'Accounting' },
+          { value: 2, text: 'Agriculture' },
+          { value: 3, text: 'Consulting' },
+          { value: 4, text: 'Distribution' },
+          { value: 5, text: 'Financial services' },
+          { value: 6, text: 'Manufacturing' },
+          { value: 7, text: 'Retail' },
+        ],
+        customertypecode: [
+          { value: 1, text: 'Competitor' },
+          { value: 3, text: 'Customer' },
+          { value: 6, text: 'Partner' },
+          { value: 10, text: 'Prospect' },
+        ],
+        preferredcontactmethodcode: [
+          { value: 1, text: 'Any' },
+          { value: 2, text: 'Email' },
+          { value: 3, text: 'Phone' },
+        ],
+      }
+
+      const model = [
+        {
+          name: 'SUMMARY_TAB',
+          label: 'Summary',
+          sections: [
+            {
+              name: 'ACCOUNT_INFORMATION',
+              label: 'Account information',
+              column: 0,
+              fields: [
+                { name: 'name', label: 'Account name', type: 'string', value: 'Northwind Traders', level: 'required' },
+                { name: 'accountnumber', label: 'Account number', type: 'string', value: 'NW-10482' },
+                { name: 'telephone1', label: 'Phone', type: 'string', value: '+1 425 555 0142' },
+                { name: 'websiteurl', label: 'Website', type: 'string', value: 'https://northwind.example' },
+                { name: 'primarycontactid', label: 'Primary contact', type: 'lookup', value: [{ id: '{5D0F3C2E-8B7A-4E52-9C11-2B9A7F3E6D41}', name: 'Maria Anders', entityType: 'contact' }] },
+                { name: 'new_creditscore', label: 'Credit score', type: 'integer', value: 742, visible: false },
+              ],
+            },
+            {
+              name: 'PROFILE',
+              label: 'Profile',
+              column: 0,
+              fields: [
+                { name: 'industrycode', label: 'Industry', type: 'optionset', value: 4, level: 'recommended' },
+                { name: 'customertypecode', label: 'Relationship type', type: 'optionset', value: 3 },
+                { name: 'preferredcontactmethodcode', label: 'Preferred method of contact', type: 'optionset', value: 2 },
+                { name: 'creditlimit', label: 'Credit limit', type: 'money', value: 250000, disabled: true },
+              ],
+            },
+            {
+              name: 'ADDRESS',
+              label: 'Address',
+              column: 1,
+              fields: [
+                { name: 'address1_line1', label: 'Street', type: 'string', value: '2732 Baker Blvd.' },
+                { name: 'address1_city', label: 'City', type: 'string', value: 'Eugene' },
+                { name: 'address1_stateorprovince', label: 'State/Province', type: 'string', value: 'OR' },
+                { name: 'address1_postalcode', label: 'ZIP/Postal code', type: 'string', value: '97403' },
+                { name: 'address1_country', label: 'Country/Region', type: 'string', value: 'United States' },
+              ],
+            },
+            {
+              name: 'INTERNAL',
+              label: 'Internal review',
+              column: 1,
+              visible: false,
+              fields: [
+                { name: 'new_riskrating', label: 'Risk rating', type: 'string', value: 'Low' },
+                { name: 'new_lastreviewedon', label: 'Last reviewed on', type: 'datetime', format: 'date', value: new Date(2026, 10, 18) },
+              ],
+            },
+            {
+              name: 'SYSTEM',
+              label: 'System',
+              column: 1,
+              fields: [
+                { name: 'ownerid', label: 'Owner', type: 'lookup', level: 'required', disabled: true, value: [{ id: '{A1B2C3D4-0000-4000-8000-000000000001}', name: 'Maria Anders', entityType: 'systemuser' }] },
+                { name: 'modifiedon', label: 'Modified on', type: 'datetime', format: 'datetime', disabled: true, value: new Date(2026, 11, 9, 16, 42) },
+              ],
+            },
+          ],
+        },
+        { name: 'DETAILS_TAB', label: 'Details', sections: [] },
+        { name: 'RELATED_TAB', label: 'Related', sections: [] },
+        { name: 'tab_compliance', label: 'Compliance', visible: false, sections: [] },
+      ]
+
+      const formatValue = (field) => {
+        const value = field.value
+        if (value === null || value === undefined) return '---'
+        if (field.type === 'lookup') return value.map((item) => item.name).join('; ')
+        if (field.type === 'optionset') return choices[field.name].find((option) => option.value === value)?.text ?? ''
+        if (field.type === 'money') return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+        if (field.type === 'datetime') {
+          const pad = (n) => String(n).padStart(2, '0')
+          const day = `${pad(value.getMonth() + 1)}/${pad(value.getDate())}/${value.getFullYear()}`
+          return field.format === 'date' ? day : `${day} ${pad(value.getHours())}:${pad(value.getMinutes())}`
+        }
+        return String(value)
+      }
+
+      const show = (el, visible) => (el.style.display = visible ? '' : 'none')
+      const collection = (items) => ({ get: () => items })
+
+      // Builds the DOM and the Xrm objects that change it.
+      const controls = []
+      const attributes = []
+      const tabs = []
+      const tabList = document.getElementById('tabs')
+      const columns = [document.createElement('div'), document.createElement('div')]
+      document.getElementById('columns').append(...columns)
+
+      for (const tabModel of model) {
+        const li = document.createElement('li')
+        li.dataset.id = `tablist-${tabModel.name}`
+        li.textContent = tabModel.label
+        if (tabModel.name === 'SUMMARY_TAB') li.className = 'active'
+        tabList.append(li)
+        let tabVisible = tabModel.visible !== false
+        show(li, tabVisible)
+        const sections = []
+        const tab = {
+          sections: collection(sections),
+          getName: () => tabModel.name,
+          getLabel: () => li.firstChild.textContent,
+          setLabel: (label) => (li.firstChild.textContent = label),
+          getVisible: () => tabVisible,
+          setVisible: (visible) => show(li, (tabVisible = visible)),
+          setFocus: () => {},
+          getParent: () => null,
+        }
+        tabs.push(tab)
+
+        for (const sectionModel of tabModel.sections) {
+          const el = document.createElement('section')
+          el.className = 'card'
+          el.dataset.id = sectionModel.name
+          const heading = document.createElement('h2')
+          heading.textContent = sectionModel.label
+          el.append(heading)
+          columns[sectionModel.column].append(el)
+          let sectionVisible = sectionModel.visible !== false
+          show(el, sectionVisible)
+          const section = {
+            getName: () => sectionModel.name,
+            getLabel: () => heading.firstChild.textContent,
+            setLabel: (label) => (heading.firstChild.textContent = label),
+            getVisible: () => sectionVisible,
+            setVisible: (visible) => show(el, (sectionVisible = visible)),
+            getParent: () => tab,
+          }
+          sections.push(section)
+
+          for (const field of sectionModel.fields) {
+            const row = document.createElement('div')
+            row.className = 'field'
+            row.dataset.id = `${field.name}-FieldSectionItemContainer`
+            const label = document.createElement('label')
+            const labelText = document.createTextNode(field.label)
+            const req = document.createElement('span')
+            req.className = 'req'
+            label.append(labelText, req)
+            const input = document.createElement('input')
+            input.value = formatValue(field)
+            if (field.type === 'lookup') input.className = 'lookup'
+            row.append(label, input)
+            el.append(row)
+
+            let level = field.level ?? 'none'
+            let dirty = false
+            let disabled = field.disabled === true
+            let visible = field.visible !== false
+            const renderLevel = () => (req.textContent = level === 'required' ? '*' : level === 'recommended' ? '+' : '')
+            const renderDisabled = () => (input.readOnly = disabled)
+            renderLevel()
+            renderDisabled()
+            show(row, visible)
+
+            const handlers = new Set()
+            const attribute = {
+              getName: () => field.name,
+              getAttributeType: () => field.type,
+              getFormat: () => field.format ?? null,
+              getValue: () => field.value,
+              getText: () => (field.type === 'optionset' ? formatValue(field) : null),
+              getIsDirty: () => dirty,
+              getRequiredLevel: () => level,
+              setRequiredLevel: (next) => {
+                level = next
+                renderLevel()
+              },
+              addOnChange: (handler) => handlers.add(handler),
+              removeOnChange: (handler) => handlers.delete(handler),
+              // Not part of Xrm: lets the screenshot script make a field dirty.
+              __edit: (value) => {
+                field.value = value
+                dirty = true
+                input.value = formatValue(field)
+                handlers.forEach((handler) => handler())
+              },
+            }
+            if (choices[field.name]) attribute.getOptions = () => choices[field.name]
+            attributes.push(attribute)
+
+            const control = {
+              getName: () => field.name,
+              getControlType: () => (field.type === 'optionset' ? 'optionset' : field.type === 'lookup' ? 'lookup' : 'standard'),
+              getAttribute: () => attribute,
+              getLabel: () => labelText.textContent,
+              setLabel: (text) => (labelText.textContent = text),
+              getVisible: () => visible,
+              setVisible: (next) => show(row, (visible = next)),
+              getDisabled: () => disabled,
+              setDisabled: (next) => {
+                disabled = next
+                renderDisabled()
+              },
+              setFocus: () => input.focus(),
+              getParent: () => section,
+            }
+            attribute.controls = collection([control])
+            controls.push(control)
+          }
+        }
+      }
+
+      window.Xrm = {
+        Page: {
+          data: {
+            entity: {
+              getEntityName: () => 'account',
+              getId: () => '{3F2504E0-4F89-41D3-9A0C-0305E82C3301}',
+              attributes: collection(attributes),
+            },
+          },
+          ui: {
+            controls: collection(controls),
+            tabs: collection(tabs),
+            formSelector: { getCurrentItem: () => ({ getId: () => '8448b78f-8f42-454e-8e2a-f8196b0419af' }) },
+          },
+          getAttribute: (name) => attributes.find((attribute) => attribute.getName() === name) ?? null,
+        },
+        Utility: {
+          getGlobalContext: () => ({
+            getClientUrl: () => location.origin,
+            organizationSettings: { bapEnvironmentId: '6c1f8a2e-3b4d-4e5f-9a0b-1c2d3e4f5a6b' },
+          }),
+        },
+      }
+    </script>
+  </body>
+</html>

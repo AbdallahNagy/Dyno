@@ -1,6 +1,8 @@
 # Dyno Lens
 
-A Chrome and Edge extension that adds a small pill bar to Dynamics 365 forms.
+A Chrome and Edge extension that adds a small pill bar to Dynamics 365 forms. Website: [dyno.abdallahnagy.com/lens](https://dyno.abdallahnagy.com/lens/).
+
+Store listings: Edge Add-ons and Chrome Web Store, coming soon. Until then, [build it](#build) and [load it unpacked](#load-it-in-the-browser).
 
 - **Names**: shows the logical name under each field, tab and section label. Click a name to copy it.
 - **God mode**: shows hidden tabs, sections and fields, unlocks read-only fields and makes every field optional. Changed fields get a dashed outline. Switching it off restores everything without a reload.
@@ -27,6 +29,7 @@ cd extension
 npm install
 npm run build   # writes the unpacked extension to dist/
 npm run watch   # rebuilds on change, with source maps
+npm run package # builds, then zips dist/ into release/dyno-lens-<version>.zip for the stores
 ```
 
 ## Load it in the browser
@@ -44,3 +47,7 @@ npm run lint
 npm run typecheck
 npm run check    # all of the above, then build
 ```
+
+## Store listing
+
+[`store/`](store/README.md) holds the listing copy, the privacy answers, the screenshots and the release checklist for the Chrome Web Store and Edge Add-ons. `npm run screenshots` regenerates the images in Microsoft Edge with desktop's Playwright, on a fake Dynamics 365 form. The privacy policy the listings link to is [`website/src/pages/lens/privacy.astro`](../website/src/pages/lens/privacy.astro).
