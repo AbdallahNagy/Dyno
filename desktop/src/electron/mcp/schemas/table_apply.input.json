@@ -379,7 +379,7 @@
                   "type": "string"
                 },
                 "match": {
-                  "description": "Default exact.",
+                  "description": "Default exact. Use exact for choice columns; choiceLabel and choiceValue are read-only, from older rules.",
                   "enum": [
                     "exact",
                     "firstCharacters",

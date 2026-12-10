@@ -51,7 +51,7 @@ public sealed class DuplicateConditionDefinition
     [Description("Column of the matching table. Default: the same name.")]
     public string? MatchingColumn { get; init; }
 
-    [Description("Default exact.")]
+    [Description("Default exact. Use exact for choice columns; choiceLabel and choiceValue are read-only, from older rules.")]
     public DuplicateMatch? Match { get; init; }
 
     [Description("How many characters, for firstCharacters and lastCharacters only.")]
@@ -135,6 +135,13 @@ public static class DuplicateRules
     }
 
     public static bool HasCharacters(DuplicateMatch match) => match is DuplicateMatch.FirstCharacters or DuplicateMatch.LastCharacters;
+
+    /// <summary>
+    /// Operator codes 5 and 6 (pick list label and value) exist on duplicaterulecondition, but creating a condition
+    /// with them fails with "The operator is not valid or it is not supported" (0x80048415). Choice columns compare
+    /// with exact, as the rule designer does. They stay in the enum so older rules still read back.
+    /// </summary>
+    public static bool CanCreate(DuplicateMatch match) => match is not (DuplicateMatch.ChoiceLabel or DuplicateMatch.ChoiceValue);
 
     public static string MatchName(DuplicateMatch match) => match switch
     {
