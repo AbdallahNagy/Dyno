@@ -8,8 +8,12 @@ public sealed record Execution(
     IReadOnlyList<string> Published,
     IReadOnlyList<string> Warnings,
     string? StopCode,
-    string? StopMessage)
+    string? StopMessage,
+    IReadOnlyList<PublishTarget>? Unpublished = null)
 {
+    /// <summary>What the done steps touched but the publish after them failed to publish.</summary>
+    public IReadOnlyList<PublishTarget> Unpublished { get; init; } = Unpublished ?? [];
+
     public int Done => Steps.Count(step => step.Status == StepStatus.Done);
 
     /// <summary>True when a step ran, even one that then failed after creating something.</summary>
@@ -22,7 +26,7 @@ public sealed record Execution(
 /// Runs a plan's steps in order. Each request gets SolutionUniqueName and goes through the retry policy. It stops at
 /// the first step that fails or cannot run and never rolls back, then publishes exactly what the done steps touched.
 /// </summary>
-public sealed class PlanExecutor(IAgentClient client, RetryPolicy retry, string connectionKey)
+public sealed class PlanExecutor(IAgentClient client, RetryPolicy retry, string connectionKey, PendingPublishes? pending = null)
 {
     public async Task<Execution> RunAsync(Plan plan, string? solution, CancellationToken ct)
     {
@@ -66,6 +70,7 @@ public sealed class PlanExecutor(IAgentClient client, RetryPolicy retry, string 
 
         var warnings = new List<string>();
         var published = new List<string>();
+        var unpublished = new List<PublishTarget>();
         if (Publisher.Build(touched) is { } publish)
         {
             try
@@ -74,14 +79,16 @@ public sealed class PlanExecutor(IAgentClient client, RetryPolicy retry, string 
                 using (await Locks.HoldAsync(Locks.PublishKey(connectionKey), ct))
                     await retry.RunAsync(token => client.ExecuteAsync(publish, token), ct);
                 published.AddRange(Publisher.Names(touched));
+                pending?.Forget(connectionKey, touched);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                warnings.Add($"The changes were made but not published: {AgentFaults.From(ex).Message}");
+                warnings.Add($"The changes were made but not published: {AgentFaults.From(ex).Message.TrimEnd('.')}. Send the same spec again to publish them.");
+                unpublished.AddRange(touched.Distinct());
             }
         }
 
-        return new Execution(results, published, warnings, stopCode, stopMessage);
+        return new Execution(results, published, warnings, stopCode, stopMessage, unpublished);
     }
 
     /// <summary>Runs one step and answers the ids it created; <paramref name="created"/> keeps them if it then fails.</summary>

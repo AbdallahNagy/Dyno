@@ -226,4 +226,54 @@ public sealed class ApplyKernelTests
         Assert.Empty(result.Published);
         Assert.Contains(result.Warnings, w => w.Contains("not published"));
     }
+
+    [Fact]
+    public async Task Sending_the_same_spec_after_a_failed_publish_publishes_what_was_left()
+    {
+        var client = KernelFakes.Client(world);
+        var inner = client.OnExecute;
+        var publishBroken = true;
+        client.OnExecute = request => publishBroken && request is PublishXmlRequest ? throw FakeAgentClient.Fault(-2147220891, "publish timed out") : inner(request);
+        var kernel = KernelFakes.Kernel(client, new ItemsPlanner(world));
+
+        var hash = (await kernel.PlanAsync(Spec("a"), CancellationToken.None)).Hash;
+        var failed = await kernel.ApplyAsync(Spec("a"), hash, CancellationToken.None);
+
+        Assert.Equal(ApplyOutcome.PartlyApplied, failed.Outcome);
+        Assert.Equal(ApplyKernel.NotPublishedCode, failed.Code);
+        Assert.Contains(failed.Warnings, w => w.Contains("Send the same spec again"));
+        var left = Assert.Single(failed.Remaining.Steps);
+        Assert.Equal((PendingPublishes.Op, "a"), (left.Op, left.Target));
+
+        publishBroken = false;
+        var preview = await kernel.PlanAsync(Spec("a"), CancellationToken.None);
+        Assert.Equal([PendingPublishes.Op], preview.Steps.Select(s => s.Op));
+        var retry = await kernel.ApplyAsync(Spec("a"), preview.Hash, CancellationToken.None);
+
+        Assert.Equal(ApplyOutcome.Applied, retry.Outcome);
+        Assert.Equal(["a"], retry.Published);
+        Assert.Empty(retry.Remaining.Steps);
+        Assert.Equal(2, client.Executed.Count(r => r is PublishXmlRequest));
+        Assert.Single(client.Executed, r => r.RequestName == "CreateItem");
+
+        var after = await kernel.ApplyAsync(Spec("a"), (await kernel.PlanAsync(Spec("a"), CancellationToken.None)).Hash, CancellationToken.None);
+        Assert.Equal(ApplyOutcome.Unchanged, after.Outcome);
+    }
+
+    [Fact]
+    public async Task A_failed_publish_is_published_by_a_later_call_on_another_component_that_publishes_it()
+    {
+        var client = KernelFakes.Client(world);
+        var inner = client.OnExecute;
+        var publishBroken = true;
+        client.OnExecute = request => publishBroken && request is PublishXmlRequest ? throw FakeAgentClient.Fault(-2147220891, "publish timed out") : inner(request);
+        var kernel = KernelFakes.Kernel(client, new ItemsPlanner(world));
+        await kernel.ApplyAsync(Spec("a"), (await kernel.PlanAsync(Spec("a"), CancellationToken.None)).Hash, CancellationToken.None);
+
+        publishBroken = false;
+        await kernel.ApplyAsync(Spec("a", "b"), (await kernel.PlanAsync(Spec("a", "b"), CancellationToken.None)).Hash, CancellationToken.None);
+
+        var preview = await kernel.PlanAsync(Spec("a"), CancellationToken.None);
+        Assert.Empty(preview.Steps);
+    }
 }

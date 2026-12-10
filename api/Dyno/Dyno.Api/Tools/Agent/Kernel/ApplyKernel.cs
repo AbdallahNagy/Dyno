@@ -90,6 +90,9 @@ public sealed class ApplyFamily<TSpec>(
 
 public sealed record KernelOptions(TimeSpan LockTimeout, RetryPolicy Retry)
 {
+    /// <summary>Changes made but not yet published, shared by every kernel built with these options.</summary>
+    public PendingPublishes Pending { get; init; } = new();
+
     public static KernelOptions Default { get; } = new(TimeSpan.FromSeconds(60), new RetryPolicy());
 }
 
@@ -101,8 +104,15 @@ public sealed class ApplyKernel(IApplyFamily family, Func<PlanContext> newContex
 {
     private readonly KernelOptions options = options ?? KernelOptions.Default;
 
+    /// <summary>Code for a partly applied call whose changes were made but whose publish failed.</summary>
+    public const string NotPublishedCode = "NotPublished";
+
     public async Task<PlanPreview> PlanAsync(IApplySpec spec, CancellationToken ct) =>
-        (await family.PlanAsync(spec, newContext(), ct)).ToPreview();
+        (await PlanWithPendingAsync(spec, newContext(), ct)).ToPreview();
+
+    /// <summary>The family's plan, with a publish step in front when its components still wait to be published.</summary>
+    private async Task<Plan> PlanWithPendingAsync(IApplySpec spec, PlanContext context, CancellationToken ct) =>
+        options.Pending.AddTo(await family.PlanAsync(spec, context, ct), context.ConnectionKey);
 
     public async Task<ApplyResult> ApplyAsync(IApplySpec spec, string approvedHash, CancellationToken ct)
     {
@@ -116,7 +126,7 @@ public sealed class ApplyKernel(IApplyFamily family, Func<PlanContext> newContex
         }
 
         var context = newContext();
-        var plan = await family.PlanAsync(spec, context, ct);
+        var plan = await PlanWithPendingAsync(spec, context, ct);
         if (!string.Equals(plan.Hash, approvedHash, StringComparison.Ordinal))
         {
             return ApplyResult.Refused(
@@ -127,9 +137,20 @@ public sealed class ApplyKernel(IApplyFamily family, Func<PlanContext> newContex
 
         if (plan.IsEmpty) return ApplyResult.Unchanged(plan.Warnings);
 
-        var execution = await new PlanExecutor(context.Client, options.Retry, context.ConnectionKey).RunAsync(plan, spec.Solution, ct);
-        if (!family.Idempotent) return CombineNotIdempotent(plan, execution);
-        var verification = await family.PlanAsync(family.ForVerification(spec), newContext(), ct);
+        var execution = await new PlanExecutor(context.Client, options.Retry, context.ConnectionKey, options.Pending)
+            .RunAsync(plan, spec.Solution, ct);
+        if (!family.Idempotent)
+        {
+            options.Pending.Remember(context.ConnectionKey, plan.LockKeys, execution.Unpublished);
+            return CombineNotIdempotent(plan, execution);
+        }
+
+        var verifyContext = newContext();
+        var verification = await family.PlanAsync(family.ForVerification(spec), verifyContext, ct);
+        // A component created by this call locks under a new key once it exists (a form by its id), so the pending
+        // publish is kept under the keys of both plans: the same spec sent again finds it either way.
+        options.Pending.Remember(context.ConnectionKey, plan.LockKeys.Concat(verification.LockKeys), execution.Unpublished);
+        verification = options.Pending.AddTo(verification, verifyContext.ConnectionKey);
         return Combine(plan, execution, verification);
     }
 
@@ -164,7 +185,12 @@ public sealed class ApplyKernel(IApplyFamily family, Func<PlanContext> newContex
         else if (execution.Stopped || !verification.IsEmpty || execution.Warnings.Count > 0)
         {
             outcome = ApplyOutcome.PartlyApplied;
-            if (code is null && !verification.IsEmpty)
+            if (code is null && execution.Unpublished.Count > 0)
+            {
+                code = NotPublishedCode;
+                message = "The changes were made but not published. Send the same spec again to publish them.";
+            }
+            else if (code is null && !verification.IsEmpty)
             {
                 code = "VerificationFailed";
                 message = "Every step ran, but the environment still differs from the spec. See remaining.";
