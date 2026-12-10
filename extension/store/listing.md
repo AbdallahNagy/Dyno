@@ -90,6 +90,7 @@ All in [images/](images/). Regenerate them with `npm run screenshots` (see [READ
 | `4-open.png` | 1280×800 | Screenshot 4 | Screenshot 4 |
 | `promo-small-440x280.png` | 440×280 | Small promo tile (required) | Small promotional tile |
 | `promo-marquee-1400x560.png` | 1400×560 | Marquee promo tile (optional) | Large promotional tile (optional) |
-| `logo-300.png` | 300×300 | Not used: the store icon comes from the manifest | Extension logo |
+| `../../public/icons/icon-128.png` | 128×128 | Store icon | Not used |
+| `logo-300.png` | 300×300 | Not used: Chrome wants exactly 128×128 | Extension logo |
 
-The store icon is `public/icons/icon-128.png`: 96×96 artwork with 16 px of transparent padding, as Chrome recommends.
+Chrome's store icon is `public/icons/icon-128.png`, the same file as the manifest icon: 96×96 artwork with 16 px of transparent padding, as Chrome recommends. Upload it in the Store listing tab.
