@@ -63,7 +63,7 @@ Keep it to one pull request's worth of work. Split anything bigger.
 
 ## The nightly agent
 
-[`.github/workflows/nightly-agent.yml`](../.github/workflows/nightly-agent.yml) runs at 01:00 UTC. For each eligible issue, oldest first, up to the nightly limit, it:
+[`.github/workflows/nightly-agent.yml`](../.github/workflows/nightly-agent.yml) runs every 5 hours, at 01:00, 06:00, 11:00, 16:00, and 21:00 UTC. For each eligible issue, oldest first, up to the per-run limit, it:
 
 1. adds `agent-in-progress` and comments with a link to the run;
 2. creates a branch named by the [branch rules](../.claude/skills/git-branch-naming/SKILL.md), for example `fix/42-sidecar-crash-on-startup`;
