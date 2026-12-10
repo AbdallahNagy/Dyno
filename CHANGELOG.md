@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **MCP: `execute_message` can send Int64 parameters.** A plain number is sent as a 32-bit integer, so messages that take a 64-bit value, such as `SetAutoNumberSeed`, were refused. Parameters can now be tagged `{"$type":"Int64","value":1}`; values too large for JavaScript can be given as a string.
+- **MCP: `solution_apply` adds components to a patch.** Giving `patch` with `components` now adds the components to that patch, whether it is created in the same call or already exists for that version, instead of to the parent solution. A patch's unique name can also be given as the solution when the spec holds only components. The "already in the solution" checks read the patch, so a view or column goes into a patch even when the parent solution holds its whole table.
 
 ## [2.2.0] - 2026-12-09
 
