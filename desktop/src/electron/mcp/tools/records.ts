@@ -10,6 +10,7 @@ const TYPED_VALUES =
   'Plain strings, numbers, booleans and null are plain. Other types are objects with a "$type": ' +
   '{"$type":"EntityReference","logicalName":"account","id":"<guid>"}, {"$type":"OptionSetValue","value":1}, ' +
   '{"$type":"Money","value":9.5}, {"$type":"DateTime","value":"2026-01-31T10:00:00Z"}, also Decimal, Double, Guid. ' +
+  'Plain whole numbers are sent as Int32; for a parameter typed Int64 (long) use {"$type":"Int64","value":1}. ' +
   'Collections: {"$type":"EntityReferenceCollection","references":[{"logicalName":"savedquery","id":"<guid>"}]}, ' +
   '{"$type":"OptionSetValueCollection","values":[1,2]}, {"$type":"EntityCollection","entities":[{"$type":"Entity","logicalName":"account","values":{}}]}.';
 
