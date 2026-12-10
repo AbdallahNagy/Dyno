@@ -7,9 +7,9 @@ namespace Dyno.Api.Tests.Tools.Agent.Kernel;
 
 public sealed class RetryAndLockTests
 {
-    private static FaultException<OrganizationServiceFault> Fault(int code, object? retryAfter = null)
+    private static FaultException<OrganizationServiceFault> Fault(int code, object? retryAfter = null, string message = "fault")
     {
-        var detail = new OrganizationServiceFault { ErrorCode = code, Message = "fault" };
+        var detail = new OrganizationServiceFault { ErrorCode = code, Message = message };
         if (retryAfter is not null) detail.ErrorDetails["Retry-After"] = retryAfter;
         return new FaultException<OrganizationServiceFault>(detail, "fault");
     }
@@ -53,6 +53,39 @@ public sealed class RetryAndLockTests
         }, CancellationToken.None);
 
         Assert.Equal(3, calls);
+    }
+
+    [Fact]
+    public async Task Sql_deadlock_is_retried_with_backoff()
+    {
+        var waits = new List<TimeSpan>();
+        var policy = new RetryPolicy((wait, _) => { waits.Add(wait); return Task.CompletedTask; });
+        var calls = 0;
+
+        await policy.RunAsync(_ =>
+        {
+            if (++calls < 3)
+                throw Fault(unchecked((int)0x80044150), message: "Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205");
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+
+        Assert.Equal(3, calls);
+        Assert.Equal([TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4)], waits);
+    }
+
+    [Theory]
+    [InlineData("Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: -2")]
+    [InlineData("Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 12050")]
+    [InlineData("Generic SQL error.")]
+    public void Other_generic_sql_errors_such_as_timeouts_are_not_retried(string message)
+    {
+        Assert.Null(RetryPolicy.RetryDelay(Fault(unchecked((int)0x80044150), message: message), 1));
+    }
+
+    [Fact]
+    public void Deadlock_number_on_another_fault_code_is_not_retried()
+    {
+        Assert.Null(RetryPolicy.RetryDelay(Fault(-2147220891, message: "Sql Number: 1205"), 1));
     }
 
     [Fact]
