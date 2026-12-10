@@ -1,5 +1,5 @@
 {
-  "description": "The desired state of a solution: its publisher, the solution, a patch, the components in it, and a roll-up of its patches.",
+  "description": "The desired state of a solution: its publisher, the solution, a patch, the components in it, and a roll-up of its patches. To add components to a patch, give the parent solution with patch.version and components, or give the patch\u0027s unique name with components only.",
   "type": "object",
   "properties": {
     "publisher": {
@@ -57,7 +57,7 @@
       "additionalProperties": false
     },
     "components": {
-      "description": "Components that must be in the solution. Components already in it are skipped; none are removed. A column, key, form or view is already in it when its table is in it with all subcomponents, as a table this call adds is.",
+      "description": "Components that must be in the solution, or in the patch when patch is given. Components already in it are skipped; none are removed. A column, key, form or view is already in it when its table is in it with all subcomponents, as a table this call adds is.",
       "type": "array",
       "items": {
         "type": "object",
@@ -108,7 +108,7 @@
       }
     },
     "patch": {
-      "description": "A patch of the solution with this version. Created when the solution has none with it.",
+      "description": "A patch of the solution with this version. Created when the solution has none with it. The components go into this patch, not the solution.",
       "type": "object",
       "properties": {
         "version": {

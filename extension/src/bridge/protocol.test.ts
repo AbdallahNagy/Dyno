@@ -27,13 +27,59 @@ describe('isToPage', () => {
 describe('isToContent', () => {
   it('accepts a state message', () => {
     expect(isToContent(toContent({ type: 'state', state: initialState }))).toBe(true)
-    expect(isToContent(toContent({ type: 'state', state: { ...initialState, form: { entityName: 'account' }, error: 'x' } }))).toBe(true)
+    expect(isToContent(toContent({ type: 'state', state: { ...initialState, form: { entityName: 'account', org: null, tableId: null, tableLookup: 'idle' }, error: 'x' } }))).toBe(true)
   })
 
   it('rejects a malformed state', () => {
     expect(isToContent({ ...toContent({ type: 'state', state: initialState }), state: { ...initialState, names: 1 } })).toBe(false)
     expect(isToContent({ ...toContent({ type: 'state', state: initialState }), state: { ...initialState, form: { entityName: 3 } } })).toBe(false)
     expect(isToContent({ ...toContent({ type: 'state', state: initialState }), dir: 'to-page' })).toBe(false)
+  })
+})
+
+describe('org info', () => {
+  const withOrg = (org: unknown) => toContent({ type: 'state', state: { ...initialState, form: { entityName: 'account', org, tableId: null, tableLookup: 'idle' } as never } })
+  const env = '6f2e1a0b-1c2d-4e5f-8a9b-0c1d2e3f4a5b'
+
+  it('accepts an https org with or without an environment id', () => {
+    expect(isToContent(withOrg({ url: 'https://contoso.crm.dynamics.com', environmentId: env }))).toBe(true)
+    expect(isToContent(withOrg({ url: 'https://contoso.crm.dynamics.com', environmentId: `Default-${env}` }))).toBe(true)
+    expect(isToContent(withOrg({ url: 'https://crm.contoso.com/sales', environmentId: null }))).toBe(true)
+  })
+
+  it.each([
+    ['an http URL', { url: 'http://contoso.crm.dynamics.com', environmentId: null }],
+    ['a script URL', { url: 'javascript:alert(1)', environmentId: null }],
+    ['a URL with a query', { url: 'https://contoso.crm.dynamics.com/?a=1', environmentId: null }],
+    ['credentials', { url: 'https://a:b@contoso.crm.dynamics.com', environmentId: null }],
+    ['a bad environment id', { url: 'https://contoso.crm.dynamics.com', environmentId: '../solutions' }],
+    ['a missing environment id', { url: 'https://contoso.crm.dynamics.com' }],
+  ])('rejects %s', (_name, org) => {
+    expect(isToContent(withOrg(org))).toBe(false)
+  })
+})
+
+describe('table id', () => {
+  const withTable = (tableId: unknown) =>
+    toContent({ type: 'state', state: { ...initialState, form: { entityName: 'account', org: null, tableId, tableLookup: 'done' } as never } })
+
+  it('accepts a GUID or null, and nothing else', () => {
+    expect(isToContent(withTable('5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7'))).toBe(true)
+    expect(isToContent(withTable(null))).toBe(true)
+    expect(isToContent(withTable('../solutions'))).toBe(false)
+    expect(isToContent(withTable(undefined))).toBe(false)
+  })
+
+  it('accepts only the known lookup states', () => {
+    const withLookup = (tableLookup: unknown) =>
+      toContent({ type: 'state', state: { ...initialState, form: { entityName: 'account', org: null, tableId: null, tableLookup } as never } })
+    for (const lookup of ['idle', 'loading', 'done', 'failed']) expect(isToContent(withLookup(lookup))).toBe(true)
+    expect(isToContent(withLookup('maybe'))).toBe(false)
+    expect(isToContent(withLookup(undefined))).toBe(false)
+  })
+
+  it('accepts the find-table-id command', () => {
+    expect(isToPage(toPage({ type: 'find-table-id' }))).toBe(true)
   })
 })
 

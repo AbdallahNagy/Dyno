@@ -1,5 +1,5 @@
 import { useReducer, type ReactNode } from "react";
-import type { TabData } from "./types";
+import type { TabData, ToolLaunch } from "./types";
 import { getActiveConnectionSnapshot } from "../../shared/connections/activeConnectionSnapshot";
 import {
   activateTab,
@@ -24,6 +24,7 @@ type TabAction =
       tool: ToolDefinition;
       timestamp: number;
       connectionId: string | null;
+      launch?: ToolLaunch;
     }
   | { type: "add-tab"; tab: TabData }
   | { type: "close-tab"; tabId: string }
@@ -43,6 +44,7 @@ function tabReducer(state: TabState, action: TabAction): TabState {
         action.tool,
         action.timestamp,
         action.connectionId,
+        action.launch,
       );
     case "add-tab":
       return addTabToState(state, action.tab);
@@ -88,6 +90,7 @@ export const TabProvider = ({ children }: { children: ReactNode }) => {
       tool: def,
       timestamp: Date.now(),
       connectionId,
+      launch: options?.launch,
     });
   };
 

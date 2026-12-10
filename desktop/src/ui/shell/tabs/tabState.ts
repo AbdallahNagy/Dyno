@@ -1,4 +1,4 @@
-import type { TabData } from "./types";
+import type { TabData, ToolLaunch } from "./types";
 import type { ToolDefinition } from "../../tools/defineTool";
 
 export interface TabState {
@@ -52,6 +52,7 @@ export function openToolTab(
   tool: ToolTabDefinition,
   timestamp: number,
   connectionId: string | null = null,
+  launch?: ToolLaunch,
 ): TabState {
   const sameTool = state.tabs.filter((tab) => tab.toolId === tool.id);
 
@@ -73,6 +74,7 @@ export function openToolTab(
         toolId: tool.id,
         title: instanceTitle(tool, sameTool, boundConnection),
         connectionId: boundConnection,
+        ...(launch ? { launch } : {}),
       },
     ],
     activeTabId: instanceId,

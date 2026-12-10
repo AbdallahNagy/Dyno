@@ -4,10 +4,15 @@ import { collectFields, dirtyCount, focusField, watchFields, type FieldsSession 
 import { enableGodMode, type GodModeSession } from './godMode'
 import { showNames, type NamesSession } from './names'
 import { formKey, type FormContext } from './xrm'
+import type { OrgInfo } from '../bridge/protocol'
 
 export interface ControllerDeps {
   win: Window
   getForm: () => FormContext | null
+  /** The org the page belongs to, for the Open menu's links. */
+  getOrg?: () => OrgInfo | null
+  /** The table's metadata id, for the maker portal link. Null when it can't be found. */
+  getTableId?: (orgUrl: string, entityName: string) => Promise<string | null>
   dom: PageDom
   /** How often to look for form changes and re-apply badges and outlines. */
   intervalMs?: number
@@ -29,7 +34,14 @@ function message(error: unknown): string {
  * Runs in the page world. Owns the god mode and names sessions for the open
  * form and reports state to the content script.
  */
-export function startController({ win, getForm, dom, intervalMs = 1000 }: ControllerDeps): Controller {
+export function startController({
+  win,
+  getForm,
+  getOrg = () => null,
+  getTableId = async () => null,
+  dom,
+  intervalMs = 1000,
+}: ControllerDeps): Controller {
   let state: LensState = initialState
   // undefined until the first tick, so the first tick always reports state.
   let key: string | null | undefined
@@ -41,6 +53,27 @@ export function startController({ win, getForm, dom, intervalMs = 1000 }: Contro
   let fieldsSession: FieldsSession | null = null
   let lastFields = ''
   let refreshQueued = false
+  // Table metadata ids found this session, by org URL and table. Kept in memory only.
+  const tableIds = new Map<string, string>()
+
+  const findTableId = () => {
+    const current = state.form
+    if (!current?.org?.environmentId || current.tableLookup !== 'idle') return
+    const { url } = current.org
+    const forKey = key
+    update({ form: { ...current, tableLookup: 'loading' } })
+    void getTableId(url, current.entityName).then(
+      (tableId) => {
+        if (tableId) tableIds.set(`${url}|${current.entityName}`, tableId)
+        // Ignore an answer for a form that is no longer open.
+        if (key !== forKey || !state.form) return
+        update({ form: { ...state.form, tableId, tableLookup: tableId ? 'done' : 'failed' } })
+      },
+      () => {
+        if (key === forKey && state.form) update({ form: { ...state.form, tableLookup: 'failed' } })
+      },
+    )
+  }
 
   const post = () => win.postMessage(toContent({ type: 'state', state }), win.location.origin)
   const update = (patch: Partial<LensState>) => {
@@ -106,9 +139,14 @@ export function startController({ win, getForm, dom, intervalMs = 1000 }: Contro
       dom.removeBadges()
       dom.removeMarks()
       dom.removeDots()
+      const entityName = form?.data.entity.getEntityName() ?? null
+      const org = entityName ? getOrg() : null
+      const known = org && entityName ? tableIds.get(`${org.url}|${entityName}`) : undefined
       state = {
         ...initialState,
-        form: form ? { entityName: form.data.entity.getEntityName() } : null,
+        form: entityName
+          ? { entityName, org, tableId: known ?? null, tableLookup: known ? 'done' : 'idle' }
+          : null,
         dirtyCount: form ? dirtyCount(form) : 0,
       }
       post()
@@ -168,6 +206,9 @@ export function startController({ win, getForm, dom, intervalMs = 1000 }: Contro
           if (!focusField(form, dom, command.name)) throw new Error(`${command.name} isn't on this form.`)
           return {}
         })
+        return
+      case 'find-table-id':
+        findTableId()
         return
     }
   }

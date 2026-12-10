@@ -14,7 +14,7 @@ Dyno Lens is a Manifest V3 extension for Chrome and Edge. It adds a floating pil
 
 - Prefer supported `Xrm` APIs. When you need the DOM, add it to `dom.ts` with a fallback through the API.
 - Any change a toggle makes must be reversible without a reload. Record an undo step for each change, the way `godMode.ts` does.
-- No credentials, no storage of Dataverse data, and no network calls. Ask only for the Dynamics hosts and `storage`, which holds UI preferences such as the pill bar position.
+- No credentials and no storage of Dataverse data. No network calls, with one exception: `src/page/metadata.ts` may ask the org's own Web API (same origin, the page's session, read-only) for metadata that `Xrm` doesn't expose. Never call another host. Ask only for the Dynamics hosts and `storage`, which holds UI preferences such as the pill bar position.
 - Tests use the fake `Xrm` in `src/test/fakeXrm.ts`, never a live environment.
 
 ## Verification

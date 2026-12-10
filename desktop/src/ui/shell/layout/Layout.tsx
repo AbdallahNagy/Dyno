@@ -3,6 +3,7 @@ import { Bot, Boxes, Settings } from "lucide-react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 
 import { useTabs } from "../tabs/useTabs";
+import { useDeepLinks } from "./useDeepLinks";
 import { ShellShortcutDispatchContext, useShellShortcuts } from "../keyboard/useShellShortcuts";
 import { ConnectionsProvider } from "../../shared/connections";
 import { openToolRequest } from "../../shared/links/openToolRequest";
@@ -112,6 +113,7 @@ const ShellBody = () => {
   const [quickOpen, setQuickOpen] = useState(false);
   const { openTool } = useTabs();
   const { openSettings } = useSettings();
+  useDeepLinks(openTool);
 
   const dispatchShortcut = useShellShortcuts({
     quickOpen,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTabConnection } from "../../shared/connections";
 import { useToast } from "../../shared/ui";
+import { useToolLaunch } from "../../shared/workspace";
 import { useTableAttributes, useTables } from "./api/attributeExplorerApi";
 import { attributeExplorerKeys } from "./api/queryKeys";
 import { toAttributeExplorerError } from "./model/apiError";
@@ -14,10 +15,12 @@ export function useAttributeExplorer() {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const connection = connectionId || null;
+  // A dyno:// link opens the tab on one table: filter the list to it and select it.
+  const launchTable = useToolLaunch().table ?? null;
 
-  const [tableQuery, setTableQuery] = useState("");
+  const [tableQuery, setTableQuery] = useState(launchTable ?? "");
   const [fieldQuery, setFieldQuery] = useState("");
-  const [selectedName, setSelectedName] = useState<string | null>(null);
+  const [selectedName, setSelectedName] = useState<string | null>(launchTable);
   const [openFieldName, setOpenFieldName] = useState<string | null>(null);
   const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
 
@@ -57,6 +60,18 @@ export function useAttributeExplorer() {
     [attributes, openFieldName],
   );
   const knownTables = useMemo(() => new Set(tables.map((table) => table.logicalName)), [tables]);
+
+  // Tell the user once when the table a link asked for is not in this environment.
+  const launchChecked = useRef(launchTable === null);
+  useEffect(() => {
+    if (launchChecked.current || !tablesQuery.data) return;
+    launchChecked.current = true;
+    if (!tablesQuery.data.tables.some((table) => table.logicalName === launchTable)) {
+      showToast(`Table ${launchTable} was not found in this environment`, "error");
+      setTableQuery("");
+      setSelectedName(null);
+    }
+  }, [launchTable, showToast, tablesQuery.data]);
 
   useEffect(() => {
     if (!tablesQuery.isError) return;

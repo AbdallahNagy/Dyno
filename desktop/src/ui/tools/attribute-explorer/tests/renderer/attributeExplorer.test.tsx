@@ -118,9 +118,41 @@ function gridRowNames() {
     .map((row) => within(row).getAllByRole("cell")[1]?.textContent);
 }
 
+function renderLaunched(table: string) {
+  return renderWithProviders(
+    <ConnectionsProvider>
+      <StatusBarProvider>
+        <ToolHost tab={{ ...tab(connection.id), launch: { table } }} definition={attributeExplorerTool} />
+      </StatusBarProvider>
+    </ConnectionsProvider>,
+    { bridgeOverrides: toolBridge },
+  );
+}
+
 describe("Attribute Explorer", () => {
   beforeEach(() => {
     httpServer.use(...defaultHandlers());
+  });
+
+  it("opens on the table a dyno:// link asked for", async () => {
+    renderLaunched("account");
+
+    expect(await screen.findByText("Account Name")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search by display or logical name")).toHaveValue("account");
+    const list = screen.getByRole("list", { name: "Tables" });
+    expect(within(list).getByRole("button", { name: /Account/ })).toHaveAttribute("aria-current", "true");
+  });
+
+  it("says when the linked table is not in the environment", async () => {
+    renderLaunched("new_missing");
+
+    await waitFor(() =>
+      expect(document.querySelector("[data-toast-type='error']")).toHaveTextContent(
+        "Table new_missing was not found in this environment",
+      ),
+    );
+    expect(screen.getByPlaceholderText("Search by display or logical name")).toHaveValue("");
+    expect(within(screen.getByRole("list", { name: "Tables" })).getAllByRole("button")).toHaveLength(4);
   });
 
   it("asks for an environment and loads nothing", async () => {

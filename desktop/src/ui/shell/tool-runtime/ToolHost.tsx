@@ -7,7 +7,7 @@ import { ToolErrorBoundary } from "./ToolErrorBoundary";
 import { ToolRuntimeContext } from "./ToolRuntimeContext";
 
 interface ToolHostProps {
-  tab: Pick<TabData, "id" | "toolId" | "title" | "connectionId">;
+  tab: Pick<TabData, "id" | "toolId" | "title" | "connectionId" | "launch">;
   definition: ToolDefinition;
 }
 
@@ -17,8 +17,9 @@ export default function ToolHost({ tab, definition }: ToolHostProps) {
       toolId: tab.toolId,
       instanceId: tab.id,
       connectionId: tab.connectionId ?? null,
+      launch: tab.launch,
     }),
-    [tab.connectionId, tab.id, tab.toolId],
+    [tab.connectionId, tab.id, tab.launch, tab.toolId],
   );
   const Tool = definition.component;
 

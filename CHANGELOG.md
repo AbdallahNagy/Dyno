@@ -9,10 +9,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **Bulk Data Updater.** A new tool that loads records from a view or FetchXML query, lets you pick some or all of them, and sets, clears or copies column values (or fills text columns from a `{column}` template), or changes their status and status reason. Runs go out in batches with Execute Multiple or Update Multiple, can skip records that already hold the new value, pause between batches, stop at the first error, and be cancelled. A log lists every record's result. Statuses that need a close or qualify action are not offered in bulk.
+- **Open a table in Dyno from a link.** Dyno handles `dyno://open?org=<org url>&table=<logical name>` links, which the Dyno Lens browser extension will use. Dyno starts, or comes to the front if it's running, switches to the saved connection for that org and opens Attribute Explorer on the table. If no saved connection matches, Add connection opens with the URL filled in. Any other `dyno://` link is ignored.
+
+### Changed
+
+- **Dyno runs once.** Starting Dyno while it's already running brings the open window to the front instead of starting a second copy.
 
 ### Fixed
 
+- **MCP: `table_apply` refuses choice operators in duplicate rules before writing.** Dataverse rejects a duplicate rule condition with `match` `choiceValue` or `choiceLabel` (0x80048415), which left a rule with no conditions behind. The plan now refuses them up front and says to use `exact`, which compares choice columns.
 - **MCP: `execute_message` can send Int64 parameters.** A plain number is sent as a 32-bit integer, so messages that take a 64-bit value, such as `SetAutoNumberSeed`, were refused. Parameters can now be tagged `{"$type":"Int64","value":1}`; values too large for JavaScript can be given as a string.
+- **MCP: `solution_apply` adds components to a patch.** Giving `patch` with `components` now adds the components to that patch, whether it is created in the same call or already exists for that version, instead of to the parent solution. A patch's unique name can also be given as the solution when the spec holds only components. The "already in the solution" checks read the patch, so a view or column goes into a patch even when the parent solution holds its whole table.
 - **MCP: sending a spec again after a failed publish publishes it.** When the publish after an apply failed or timed out, the result said to send the spec again, but the next call found nothing to change and published nothing. Dyno now remembers changes it made but could not publish, and the next apply on the same components runs a publish step first. The failed result names that publish step under remaining.
 
 ## [2.2.0] - 2026-12-09

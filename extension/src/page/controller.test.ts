@@ -6,6 +6,8 @@ import { fakeDom } from '../test/fakeDom'
 import type { FormContext } from './xrm'
 
 let controller: Controller | null = null
+const ENV = '6f2e1a0b-1c2d-4e5f-8a9b-0c1d2e3f4a5b'
+const TABLE = '5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7'
 
 function start(initialForm: FormContext | null) {
   let form = initialForm
@@ -43,8 +45,77 @@ describe('startController', () => {
   it('reports the open form and answers hello', () => {
     const { controller, posted } = start(fakeForm({ entityName: 'contact' }))
     controller.handle({ type: 'hello' })
-    expect(posted.at(-1)?.form).toEqual({ entityName: 'contact' })
+    expect(posted.at(-1)?.form).toEqual({ entityName: 'contact', org: null, tableId: null, tableLookup: 'idle' })
     expect(posted).toHaveLength(2)
+  })
+
+  it('reports the org with the form and looks up the table id only when asked', async () => {
+    const org = { url: 'https://contoso.crm.dynamics.com', environmentId: ENV }
+    vi.spyOn(window, 'postMessage').mockImplementation(() => undefined)
+    const getTableId = vi.fn(async () => TABLE)
+    controller = startController({ win: window, getForm: () => fakeForm({}), getOrg: () => org, getTableId, dom: fakeDom(), intervalMs: 60_000 })
+    expect(controller.state().form).toEqual({ entityName: 'account', org, tableId: null, tableLookup: 'idle' })
+    expect(getTableId).not.toHaveBeenCalled()
+
+    controller.handle({ type: 'find-table-id' })
+    expect(controller.state().form?.tableLookup).toBe('loading')
+    await vi.waitFor(() => expect(controller?.state().form).toMatchObject({ tableId: TABLE, tableLookup: 'done' }))
+    expect(getTableId).toHaveBeenCalledWith('https://contoso.crm.dynamics.com', 'account')
+
+    controller.handle({ type: 'find-table-id' })
+    expect(getTableId).toHaveBeenCalledOnce()
+  })
+
+  it('remembers a table id for the next record of the same table', async () => {
+    const org = { url: 'https://contoso.crm.dynamics.com', environmentId: ENV }
+    let form = fakeForm({ id: '{A}' })
+    vi.spyOn(window, 'postMessage').mockImplementation(() => undefined)
+    const getTableId = vi.fn(async () => TABLE)
+    controller = startController({ win: window, getForm: () => form, getOrg: () => org, getTableId, dom: fakeDom(), intervalMs: 60_000 })
+    controller.handle({ type: 'find-table-id' })
+    await vi.waitFor(() => expect(controller?.state().form?.tableLookup).toBe('done'))
+
+    form = fakeForm({ id: '{B}' })
+    controller.tick()
+    expect(controller.state().form).toMatchObject({ tableId: TABLE, tableLookup: 'done' })
+    expect(getTableId).toHaveBeenCalledOnce()
+  })
+
+  it('reports a failed lookup, and skips it without an environment id', async () => {
+    const org = { url: 'https://contoso.crm.dynamics.com', environmentId: ENV }
+    let currentOrg: typeof org | { url: string; environmentId: null } = org
+    vi.spyOn(window, 'postMessage').mockImplementation(() => undefined)
+    const getTableId = vi.fn(async () => null)
+    controller = startController({ win: window, getForm: () => fakeForm({}), getOrg: () => currentOrg, getTableId, dom: fakeDom(), intervalMs: 60_000 })
+    controller.handle({ type: 'find-table-id' })
+    await vi.waitFor(() => expect(controller?.state().form?.tableLookup).toBe('failed'))
+    controller?.stop()
+
+    currentOrg = { url: 'https://crm.contoso.com', environmentId: null }
+    controller = startController({ win: window, getForm: () => fakeForm({}), getOrg: () => currentOrg, getTableId, dom: fakeDom(), intervalMs: 60_000 })
+    controller.handle({ type: 'find-table-id' })
+    expect(controller.state().form?.tableLookup).toBe('idle')
+    expect(getTableId).toHaveBeenCalledOnce()
+  })
+
+  it('ignores a table id that arrives after the form changed', async () => {
+    let resolve: (id: string) => void = () => undefined
+    let form: FormContext | null = fakeForm({})
+    vi.spyOn(window, 'postMessage').mockImplementation(() => undefined)
+    controller = startController({
+      win: window,
+      getForm: () => form,
+      getOrg: () => ({ url: 'https://contoso.crm.dynamics.com', environmentId: ENV }),
+      getTableId: () => new Promise<string>((done) => (resolve = done)),
+      dom: fakeDom(),
+      intervalMs: 60_000,
+    })
+    controller.handle({ type: 'find-table-id' })
+    form = null
+    controller.tick()
+    resolve(TABLE)
+    await Promise.resolve()
+    expect(controller.state().form).toBeNull()
   })
 
   it('turns god mode on and off', () => {

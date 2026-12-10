@@ -16,6 +16,19 @@ export function createPreloadApi(ipcRenderer: PreloadIpcRenderer, argv: readonly
   return {
     createConnectionWindow: () =>
       ipcRenderer.invoke("create-connection-window"),
+    takeAddConnectionPrefill: () =>
+      ipcRenderer.invoke("take-add-connection-prefill"),
+    onAddConnectionPrefill: (callback: (serverUrl: string) => void) => {
+      const listener = (_: unknown, serverUrl: string) => callback(serverUrl);
+      ipcRenderer.on("add-connection-prefill", listener);
+      return () => ipcRenderer.removeListener("add-connection-prefill", listener);
+    },
+    takeDeepLinkRequest: () => ipcRenderer.invoke("take-deep-link-request"),
+    onDeepLinkRequest: (callback: () => void) => {
+      const listener = () => callback();
+      ipcRenderer.on("deep-link-request", listener);
+      return () => ipcRenderer.removeListener("deep-link-request", listener);
+    },
     saveConnectionData: (data: any) =>
       ipcRenderer.invoke("save-connection-data", data),
     getPendingConnection: () =>

@@ -91,6 +91,12 @@ describe("tab state", () => {
     expect(third.activeTabId).toBe("fetchxml-builder-303-3");
   });
 
+  it("keeps what a tab was opened to show", () => {
+    const opened = openToolTab(initialState, builderTool, 121, "Primary", { table: "account" });
+    expect(opened.tabs[1]).toMatchObject({ connectionId: "Primary", launch: { table: "account" } });
+    expect(openToolTab(initialState, builderTool, 122).tabs[1]).not.toHaveProperty("launch");
+  });
+
   it("stamps the connection and numbers only tabs that share it", () => {
     const primary = openToolTab(initialState, builderTool, 111, "Primary");
     const secondary = openToolTab(primary, builderTool, 112, "Secondary");
