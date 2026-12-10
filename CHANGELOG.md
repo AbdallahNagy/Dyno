@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **MCP: sending a spec again after a failed publish publishes it.** When the publish after an apply failed or timed out, the result said to send the spec again, but the next call found nothing to change and published nothing. Dyno now remembers changes it made but could not publish, and the next apply on the same components runs a publish step first. The failed result names that publish step under remaining.
+
 ### Added
 
 - **Bulk Data Updater.** A new tool that loads records from a view or FetchXML query, lets you pick some or all of them, and sets, clears or copies column values (or fills text columns from a `{column}` template), or changes their status and status reason. Runs go out in batches with Execute Multiple or Update Multiple, can skip records that already hold the new value, pause between batches, stop at the first error, and be cancelled. A log lists every record's result. Statuses that need a close or qualify action are not offered in bulk.
