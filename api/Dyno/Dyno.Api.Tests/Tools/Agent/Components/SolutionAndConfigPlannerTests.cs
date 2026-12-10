@@ -165,6 +165,91 @@ public sealed class SolutionPlannerTests
         Assert.Equal("1.1.0.0", Solution("Core")["version"]);
     }
 
+    private Entity Patch() => world.Table("solution").Single(s => s.GetAttributeValue<EntityReference>("parentsolutionid")?.Id == world.CoreSolutionId);
+
+    [Fact]
+    public async Task Components_given_with_a_new_patch_go_into_the_patch_and_a_second_plan_is_empty()
+    {
+        var resource = world.Add(new Entity("webresource") { ["name"] = "new_/scripts/main.js", ["ismanaged"] = false });
+        var spec = new SolutionApplySpec
+        {
+            Solution = new() { UniqueName = "Core" },
+            Patch = new() { Version = "1.0.1.0" },
+            Components = [new() { Kind = ComponentKind.WebResource, Name = "new_/scripts/main.js" }],
+        };
+
+        var plan = await PlanAsync(spec);
+        var result = await world.ApplyAsync(Family, spec);
+
+        Assert.Equal(["createPatch", "addComponent"], plan.Steps.Select(s => s.Op));
+        Assert.Contains("into the new patch 1.0.1.0", plan.Steps[1].Detail);
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        var added = Assert.Single(world.Writes.OfType<AddSolutionComponentRequest>());
+        Assert.Equal(resource.Id, added.ComponentId);
+        Assert.Equal(Patch().GetAttributeValue<string>("uniquename"), added.SolutionUniqueName);
+        Assert.DoesNotContain(world.Table("solutioncomponent"), r => (Guid)r["solutionid"] == world.CoreSolutionId);
+        Assert.Empty((await PlanAsync(spec)).Steps);
+    }
+
+    [Fact]
+    public async Task A_patch_takes_a_column_whose_table_the_parent_holds_with_all_subcomponents()
+    {
+        var (tableId, budgetId) = AddProjectTable();
+        world.Add(new Entity("solutioncomponent")
+        {
+            ["solutionid"] = world.CoreSolutionId,
+            ["objectid"] = tableId,
+            ["componenttype"] = new OptionSetValue(ComponentKinds.EntityType),
+            ["rootcomponentbehavior"] = new OptionSetValue(0),
+        });
+        await world.ApplyAsync(Family, new SolutionApplySpec { Solution = new() { UniqueName = "Core" }, Patch = new() { Version = "1.0.1.0" } });
+        var patchName = Patch().GetAttributeValue<string>("uniquename");
+        var spec = new SolutionApplySpec { Solution = new() { UniqueName = patchName }, Components = [Budget] };
+
+        var plan = await PlanAsync(spec);
+        var result = await world.ApplyAsync(Family, spec);
+
+        var step = Assert.Single(plan.Steps);
+        Assert.Equal("addComponent", step.Op);
+        Assert.Contains(budgetId.ToString("D"), step.Detail);
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        Assert.Equal(patchName, Assert.Single(world.Writes.OfType<AddSolutionComponentRequest>()).SolutionUniqueName);
+        Assert.Empty((await PlanAsync(spec)).Steps);
+    }
+
+    [Fact]
+    public async Task Components_given_with_an_existing_patch_version_go_into_that_patch()
+    {
+        world.Add(new Entity("webresource") { ["name"] = "new_/scripts/main.js", ["ismanaged"] = false });
+        await world.ApplyAsync(Family, new SolutionApplySpec { Solution = new() { UniqueName = "Core" }, Patch = new() { Version = "1.0.1.0" } });
+
+        var plan = await PlanAsync(new SolutionApplySpec
+        {
+            Solution = new() { UniqueName = "Core" },
+            Patch = new() { Version = "1.0.1.0" },
+            Components = [new() { Kind = ComponentKind.WebResource, Name = "new_/scripts/main.js" }],
+        });
+
+        var step = Assert.Single(plan.Steps);
+        var request = Assert.IsType<AddSolutionComponentRequest>(step.Request);
+        Assert.Equal(Patch().GetAttributeValue<string>("uniquename"), request.SolutionUniqueName);
+    }
+
+    [Fact]
+    public async Task A_patch_given_as_the_solution_refuses_anything_but_components()
+    {
+        await world.ApplyAsync(Family, new SolutionApplySpec { Solution = new() { UniqueName = "Core" }, Patch = new() { Version = "1.0.1.0" } });
+        var patchName = Patch().GetAttributeValue<string>("uniquename");
+
+        var error = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(new SolutionApplySpec { Solution = new() { UniqueName = patchName, Version = "1.0.2.0" } }));
+        Assert.Contains("patch of Core", error.Message);
+        await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(new SolutionApplySpec
+        {
+            Solution = new() { UniqueName = patchName },
+            Patch = new() { Version = "1.0.2.0" },
+        }));
+    }
+
     [Fact]
     public async Task Microsoft_publisher_and_a_bad_version_are_refused()
     {

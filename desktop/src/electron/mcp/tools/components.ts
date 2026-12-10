@@ -67,7 +67,7 @@ export const solutionApply: AgentTool = applyTool({
   group: "solutions",
   title: "Apply a solution",
   description:
-    "Changes the environment. Creates or updates a publisher and an unmanaged solution, creates a patch, and adds components by kind and name. rollUp merges the patches into the solution under a new version and deletes them: a destructive step. A solution's publisher cannot change. Read solutions with inspect_solution.",
+    "Changes the environment. Creates or updates a publisher and an unmanaged solution, creates a patch, and adds components by kind and name. With patch, components go into that patch; a patch's own name takes components only. rollUp merges the patches into the solution under a new version and deletes them (destructive). A solution's publisher cannot change. Read solutions with inspect_solution.",
   spec: solutionSpec,
   reportsProgress: true,
   describe: (args, plan) => `apply solution ${nameOf(args.solution)} (${steps(plan.steps.length)})`,
