@@ -81,6 +81,7 @@ describe("tool registry", () => {
     expect(BUILT_IN_TOOLS.map((tool) => tool.id)).toEqual([
       "welcome",
       "attribute-explorer",
+      "bulk-data-updater",
       "bulk-workflow-execution",
       "data-migration",
       "environment-variables-manager",
@@ -95,6 +96,7 @@ describe("tool registry", () => {
     ]);
     expect(ACTIVITY_BAR_TOOLS.map((tool) => tool.id)).toEqual([
       "attribute-explorer",
+      "bulk-data-updater",
       "bulk-workflow-execution",
       "data-migration",
       "environment-variables-manager",
