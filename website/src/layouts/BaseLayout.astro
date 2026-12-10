@@ -83,6 +83,7 @@ const activePath =
 const navItems = [
   { href: "/", label: "Home" },
   { href: "/tools", label: "Tools" },
+  { href: "/lens", label: "Dyno Lens" },
   { href: "/request-tool", label: "Request a tool" },
   { href: "/contact", label: "Contact" }
 ];
@@ -190,6 +191,7 @@ const isActive = (href: string) => {
       <div class="footer-links">
         <a href={localPath("/download")}>Download</a>
         <a href={localPath("/changelog")}>Changelog</a>
+        <a href={localPath("/lens/privacy/")}>Dyno Lens privacy</a>
         <a href={githubUrl}>GitHub</a>
         <a href="mailto:abdallah@abdallahnagy.com">Email</a>
       </div>

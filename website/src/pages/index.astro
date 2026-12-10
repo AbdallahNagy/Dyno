@@ -6,6 +6,7 @@ import HeroCycle from "../components/HeroCycle.astro";
 import ToolIcon from "../components/ToolIcon.astro";
 import appDark from "../assets/images/app-welcome-dark.png";
 import appLight from "../assets/images/app-welcome-light.png";
+import lensShot from "../../../extension/store/images/3-fields.png";
 import { RELEASED_TOOLS } from "../../../desktop/src/ui/tools/publicCatalog";
 import { toolPath } from "../lib/tools";
 
@@ -271,6 +272,31 @@ const localPath = (path: string) =>
     </div>
   </section>
 
+  <section class="section" id="lens">
+    <div class="lens-teaser">
+      <div>
+        <p class="eyebrow">In the browser too</p>
+        <h2>Dyno Lens, for Dynamics 365 forms</h2>
+        <p class="lead">
+          A free Edge and Chrome extension: logical names, god mode and every field's value in one
+          small pill bar on the form, plus one click to open the table in Dyno.
+        </p>
+        <div class="action-row">
+          <a class="button secondary" href={localPath("/lens/")}>Meet Dyno Lens</a>
+        </div>
+      </div>
+      <figure class="product-panel">
+        <img
+          src={lensShot.src}
+          width={lensShot.width}
+          height={lensShot.height}
+          loading="lazy"
+          alt="Dyno Lens on a Dynamics 365 form, with its Fields popover open"
+        />
+      </figure>
+    </div>
+  </section>
+
   <section class="section">
     <div class="section-header">
       <div>
@@ -307,3 +333,17 @@ const localPath = (path: string) =>
     </div>
   </section>
 </BaseLayout>
+
+<style>
+  .lens-teaser {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 32px;
+    align-items: center;
+  }
+  @media (max-width: 860px) {
+    .lens-teaser {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
