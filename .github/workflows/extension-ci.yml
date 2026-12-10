@@ -1,0 +1,50 @@
+name: Extension CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "extension/**"
+      - "desktop/src/ui/styles/theme.css"
+      - ".github/workflows/extension-ci.yml"
+  pull_request:
+    paths:
+      - "extension/**"
+      - "desktop/src/ui/styles/theme.css"
+      - ".github/workflows/extension-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: extension
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck, lint, test and build
+        run: npm run check
+
+      - name: Upload unpacked extension
+        uses: actions/upload-artifact@v4
+        with:
+          name: dyno-lens-unpacked
+          path: extension/dist
+          retention-days: 7

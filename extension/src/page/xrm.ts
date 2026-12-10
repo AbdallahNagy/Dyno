@@ -1,0 +1,83 @@
+/**
+ * The small part of the Dynamics 365 client API (`Xrm`) the extension uses.
+ * Methods that not every control type has are optional.
+ */
+export type RequiredLevel = 'none' | 'required' | 'recommended'
+
+export interface XrmCollection<T> {
+  get(): T[]
+}
+
+export interface XrmAttribute {
+  getName(): string
+  getRequiredLevel?(): RequiredLevel
+  setRequiredLevel?(level: RequiredLevel): void
+}
+
+export interface XrmControl {
+  getName(): string
+  getControlType?(): string
+  getAttribute?(): XrmAttribute | null | undefined
+  getLabel?(): string
+  setLabel?(label: string): void
+  getVisible?(): boolean
+  setVisible?(visible: boolean): void
+  getDisabled?(): boolean
+  setDisabled?(disabled: boolean): void
+}
+
+export interface XrmSection {
+  getName(): string
+  getLabel(): string
+  setLabel(label: string): void
+  getVisible(): boolean
+  setVisible(visible: boolean): void
+}
+
+export interface XrmTab extends XrmSection {
+  sections: XrmCollection<XrmSection>
+}
+
+export interface FormContext {
+  data: {
+    entity: {
+      getEntityName(): string
+      getId(): string
+      attributes: XrmCollection<XrmAttribute>
+    }
+  }
+  ui: {
+    controls: XrmCollection<XrmControl>
+    tabs: XrmCollection<XrmTab>
+    formSelector?: { getCurrentItem(): { getId(): string } | null }
+  }
+}
+
+interface XrmGlobal {
+  Page?: Partial<FormContext> | null
+}
+
+/**
+ * The form open in the page, or null. `Xrm.Page` is deprecated but it is the
+ * only way to reach the form context from outside a form event handler.
+ */
+export function getFormContext(win: Window = window): FormContext | null {
+  try {
+    const page = (win as Window & { Xrm?: XrmGlobal }).Xrm?.Page
+    if (!page?.data?.entity || !page.ui?.controls || !page.ui.tabs) return null
+    return page as FormContext
+  } catch {
+    return null
+  }
+}
+
+/** Identifies one form on one record, so the page script notices navigation. */
+export function formKey(form: FormContext): string {
+  let formId = ''
+  try {
+    formId = form.ui.formSelector?.getCurrentItem()?.getId() ?? ''
+  } catch {
+    // Some forms (quick create) have no form selector.
+  }
+  return `${form.data.entity.getEntityName()}|${form.data.entity.getId()}|${formId}`
+}
