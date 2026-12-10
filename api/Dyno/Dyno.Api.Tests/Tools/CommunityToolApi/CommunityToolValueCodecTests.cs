@@ -66,6 +66,17 @@ public sealed class CommunityToolValueCodecTests
     }
 
     [Theory]
+    [InlineData("""{"$type":"Int64","value":1}""", 1L)]
+    [InlineData("""{"$type":"Int64","value":-5}""", -5L)]
+    [InlineData("""{"$type":"Int64","value":"9223372036854775807"}""", long.MaxValue)]
+    public void Int64_tag_decodes_small_and_large_values_to_long(string json, long expected)
+    {
+        var number = CommunityToolValueCodec.Decode(Json.Element(json), "parameters.Value");
+
+        Assert.Equal(expected, Assert.IsType<long>(number));
+    }
+
+    [Theory]
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     [InlineData(double.NegativeInfinity)]
@@ -94,6 +105,10 @@ public sealed class CommunityToolValueCodecTests
     [InlineData("""{"$type":"Decimal","value":"5"}""", "Decimal")]
     [InlineData("""{"$type":"Double"}""", "Double")]
     [InlineData("""{"$type":"Double","value":null}""", "Double")]
+    [InlineData("""{"$type":"Int64"}""", "Int64")]
+    [InlineData("""{"$type":"Int64","value":1.5}""", "Int64")]
+    [InlineData("""{"$type":"Int64","value":"abc"}""", "Int64")]
+    [InlineData("""{"$type":"Int64","value":9223372036854775808}""", "Int64")]
     public void Numeric_tags_without_a_number_name_the_tag(string json, string tag)
     {
         var error = Assert.Throws<CommunityToolValueException>(() =>

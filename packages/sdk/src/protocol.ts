@@ -55,6 +55,8 @@ export type TypedValue =
   | { $type: "Money"; value: number }
   | { $type: "Decimal"; value: number }
   | { $type: "Double"; value: number }
+  /** A 64-bit whole number. Use a string for values beyond Number.MAX_SAFE_INTEGER. */
+  | { $type: "Int64"; value: number | string }
   | { $type: "DateTime"; value: string }
   | { $type: "Guid"; value: string }
   | { $type: "OptionSetValueCollection"; values: number[] }

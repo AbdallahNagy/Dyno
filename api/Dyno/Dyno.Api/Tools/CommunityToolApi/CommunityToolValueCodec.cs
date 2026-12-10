@@ -7,8 +7,9 @@ namespace Dyno.Api.Tools.CommunityToolApi;
 /// <summary>
 /// Converts between the JSON value encoding of the community tool protocol and Dataverse SDK values.
 /// Strings, numbers, booleans and null are plain; other values carry a "$type" tag:
-/// EntityReference, OptionSetValue, Money, Decimal, Double, DateTime, Guid, OptionSetValueCollection,
+/// EntityReference, OptionSetValue, Money, Decimal, Double, Int64, DateTime, Guid, OptionSetValueCollection,
 /// EntityReferenceCollection, and for execute parameters and results also Entity and EntityCollection.
+/// A plain whole number decodes as Int32 when it fits, so a parameter typed Int64 needs the Int64 tag.
 /// </summary>
 public static class CommunityToolValueCodec
 {
@@ -17,7 +18,7 @@ public static class CommunityToolValueCodec
     /// <summary>Every "$type" tag the codec reads, for error messages.</summary>
     public static readonly string[] Tags =
     [
-        "EntityReference", "OptionSetValue", "Money", "Decimal", "Double", "DateTime", "Guid",
+        "EntityReference", "OptionSetValue", "Money", "Decimal", "Double", "Int64", "DateTime", "Guid",
         "OptionSetValueCollection", "EntityReferenceCollection", "Entity", "EntityCollection",
     ];
 
@@ -80,6 +81,7 @@ public static class CommunityToolValueCodec
             "Money" => new Money(RequiredDecimal(value, "value", path)),
             "Decimal" => RequiredDecimal(value, "value", $"{path} (Decimal)"),
             "Double" => RequiredDouble(value, "value", $"{path} (Double)"),
+            "Int64" => RequiredLong(value, "value", $"{path} (Int64)"),
             "DateTime" => ParseDateTime(RequiredString(value, "value", path), path),
             "Guid" => RequiredGuid(value, "value", path),
             "OptionSetValueCollection" => DecodeOptionSetValues(value, path),
@@ -220,6 +222,26 @@ public static class CommunityToolValueCodec
         }
 
         return number;
+    }
+
+    /// <summary>
+    /// A whole number, or a string of one: JavaScript numbers lose precision above 2^53,
+    /// so callers can send large values as strings.
+    /// </summary>
+    private static long RequiredLong(JsonElement value, string name, string path)
+    {
+        if (value.TryGetProperty(name, out var property))
+        {
+            if (property.ValueKind == JsonValueKind.Number && property.TryGetInt64(out var number))
+                return number;
+            if (property.ValueKind == JsonValueKind.String
+                && long.TryParse(property.GetString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed))
+            {
+                return parsed;
+            }
+        }
+
+        throw Invalid(path, $"\"{name}\" must be a whole number that fits in 64 bits, or a string of one.");
     }
 
     private static decimal RequiredDecimal(JsonElement value, string name, string path)
