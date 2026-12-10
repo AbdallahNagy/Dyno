@@ -8,7 +8,7 @@ import {
   useTabConnection,
 } from "../../shared/connections";
 import { useToolStatus } from "../../shared/status";
-import { EmptyState, ToastProvider, useToast } from "../../shared/ui";
+import { EmptyState, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
 import {
   cancelRun,
   fetchAttributes,
@@ -69,7 +69,9 @@ const defaultOptions: OptionsDraft = {
 export default function BulkDataUpdater() {
   return (
     <ToastProvider>
-      <BulkDataUpdaterPage />
+      <ToolSurface bleed>
+        <BulkDataUpdaterPage />
+      </ToolSurface>
     </ToastProvider>
   );
 }
@@ -506,7 +508,7 @@ function BulkDataUpdaterPage() {
 
   if (!connectionId && !runInfo) {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center bg-canvas p-6">
+      <div className="flex min-h-0 flex-1 items-center justify-center p-6">
         <EmptyState title="Connect to an environment to update records." />
       </div>
     );
@@ -527,7 +529,7 @@ function BulkDataUpdaterPage() {
 
   return (
     <>
-      <Group orientation="horizontal" className="flex min-h-0 flex-1 bg-canvas">
+      <Group orientation="horizontal" className="flex min-h-0 flex-1">
         <Panel defaultSize="60%" minSize="35%" className="flex min-h-0 min-w-0 flex-col">
           <Group orientation="vertical" className="min-h-0 flex-1">
             <Panel defaultSize="35%" minSize="20%" className="flex min-h-0 min-w-0 flex-col">
