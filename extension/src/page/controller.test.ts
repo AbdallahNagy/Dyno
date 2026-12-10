@@ -43,15 +43,36 @@ describe('startController', () => {
   it('reports the open form and answers hello', () => {
     const { controller, posted } = start(fakeForm({ entityName: 'contact' }))
     controller.handle({ type: 'hello' })
-    expect(posted.at(-1)?.form).toEqual({ entityName: 'contact', org: null })
+    expect(posted.at(-1)?.form).toEqual({ entityName: 'contact', org: null, tableId: null })
     expect(posted).toHaveLength(2)
   })
 
-  it('reports the org with the form', () => {
+  it('reports the org with the form, then the table id', async () => {
     const org = { url: 'https://contoso.crm.dynamics.com', environmentId: null }
     vi.spyOn(window, 'postMessage').mockImplementation(() => undefined)
-    controller = startController({ win: window, getForm: () => fakeForm({}), getOrg: () => org, dom: fakeDom(), intervalMs: 60_000 })
-    expect(controller.state().form).toEqual({ entityName: 'account', org })
+    const getTableId = vi.fn(async () => '5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7')
+    controller = startController({ win: window, getForm: () => fakeForm({}), getOrg: () => org, getTableId, dom: fakeDom(), intervalMs: 60_000 })
+    expect(controller.state().form).toEqual({ entityName: 'account', org, tableId: null })
+    await vi.waitFor(() => expect(controller?.state().form?.tableId).toBe('5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7'))
+    expect(getTableId).toHaveBeenCalledWith('account')
+  })
+
+  it('ignores a table id that arrives after the form changed', async () => {
+    let resolve: (id: string) => void = () => undefined
+    let form: FormContext | null = fakeForm({})
+    vi.spyOn(window, 'postMessage').mockImplementation(() => undefined)
+    controller = startController({
+      win: window,
+      getForm: () => form,
+      getTableId: () => new Promise<string>((done) => (resolve = done)),
+      dom: fakeDom(),
+      intervalMs: 60_000,
+    })
+    form = null
+    controller.tick()
+    resolve('5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7')
+    await Promise.resolve()
+    expect(controller.state().form).toBeNull()
   })
 
   it('turns god mode on and off', () => {

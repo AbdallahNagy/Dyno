@@ -11,6 +11,8 @@ export interface ControllerDeps {
   getForm: () => FormContext | null
   /** The org the page belongs to, for the Open menu's links. */
   getOrg?: () => OrgInfo | null
+  /** The table's metadata id, for the maker portal link. */
+  getTableId?: (entityName: string) => Promise<string | null>
   dom: PageDom
   /** How often to look for form changes and re-apply badges and outlines. */
   intervalMs?: number
@@ -32,7 +34,14 @@ function message(error: unknown): string {
  * Runs in the page world. Owns the god mode and names sessions for the open
  * form and reports state to the content script.
  */
-export function startController({ win, getForm, getOrg = () => null, dom, intervalMs = 1000 }: ControllerDeps): Controller {
+export function startController({
+  win,
+  getForm,
+  getOrg = () => null,
+  getTableId = async () => null,
+  dom,
+  intervalMs = 1000,
+}: ControllerDeps): Controller {
   let state: LensState = initialState
   // undefined until the first tick, so the first tick always reports state.
   let key: string | null | undefined
@@ -109,12 +118,20 @@ export function startController({ win, getForm, getOrg = () => null, dom, interv
       dom.removeBadges()
       dom.removeMarks()
       dom.removeDots()
+      const entityName = form?.data.entity.getEntityName() ?? null
       state = {
         ...initialState,
-        form: form ? { entityName: form.data.entity.getEntityName(), org: getOrg() } : null,
+        form: entityName ? { entityName, org: getOrg(), tableId: null } : null,
         dirtyCount: form ? dirtyCount(form) : 0,
       }
       post()
+      if (entityName) {
+        const forKey = key
+        void getTableId(entityName).then((tableId) => {
+          // Ignore an answer for a form that is no longer open.
+          if (tableId && key === forKey && state.form) update({ form: { ...state.form, tableId } })
+        })
+      }
       startFields(form)
       postFields(form, true)
       return

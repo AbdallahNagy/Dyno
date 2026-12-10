@@ -3,7 +3,7 @@ import type { FormInfo } from '../bridge/protocol'
 /** The Dyno download page, for when the dyno:// link doesn't open Dyno. */
 export const DOWNLOAD_URL = 'https://dyno.abdallahnagy.com/download'
 
-// Every solution holds the Default Solution's tables, so it opens any table.
+// The Default Solution holds every table.
 const DEFAULT_SOLUTION_ID = 'fd140aaf-4df4-11dd-bd17-0019b9312238'
 
 // Maker portal host for each cloud, by the org host's suffix. The first match wins.
@@ -20,14 +20,17 @@ function makerHost(orgUrl: string): string | null {
   return MAKER_HOSTS.find(([suffix]) => host.endsWith(suffix))?.[1] ?? null
 }
 
-/** The table in the maker portal, or null when the org has no environment id (on-premises). */
+/**
+ * The table in the Default Solution in the maker portal. Null without an
+ * environment id (on-premises) or before the table's metadata id is known.
+ */
 export function makerPortalUrl(form: FormInfo): string | null {
   const org = form.org
-  if (!org?.environmentId) return null
+  if (!org?.environmentId || !form.tableId) return null
   const host = makerHost(org.url)
   if (!host) return null
   const env = encodeURIComponent(org.environmentId)
-  return `https://${host}/e/${env}/s/${DEFAULT_SOLUTION_ID}/entity/${encodeURIComponent(form.entityName)}`
+  return `https://${host}/environments/${env}/solutions/${DEFAULT_SOLUTION_ID}/entities/${encodeURIComponent(form.tableId)}`
 }
 
 /** The link that opens the table in Dyno's Attribute Explorer. Mirrors parseDeepLink in desktop/src/electron/deepLink.ts. */

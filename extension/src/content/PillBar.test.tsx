@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { initialState } from '../bridge/protocol'
 import { PillBar } from './PillBar'
 
-const onForm = { ...initialState, form: { entityName: 'account', org: null } }
+const onForm = { ...initialState, form: { entityName: 'account', org: null, tableId: null } }
 
 afterEach(cleanup)
 

@@ -5,9 +5,10 @@ import { LAUNCH_TIMEOUT_MS } from './launch'
 import { PillBar } from './PillBar'
 
 const env = '6f2e1a0b-1c2d-4e5f-8a9b-0c1d2e3f4a5b'
+const tableId = '5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7'
 const onForm: LensState = {
   ...initialState,
-  form: { entityName: 'account', org: { url: 'https://contoso.crm.dynamics.com', environmentId: env } },
+  form: { entityName: 'account', org: { url: 'https://contoso.crm.dynamics.com', environmentId: env }, tableId },
 }
 
 afterEach(() => {
@@ -43,7 +44,7 @@ describe('Open menu', () => {
     expect(openButton().getAttribute('aria-controls')).toBe(menu().id)
 
     const maker = item(/Maker portal/)
-    expect(maker.getAttribute('href')).toBe(`https://make.powerapps.com/e/${env}/s/fd140aaf-4df4-11dd-bd17-0019b9312238/entity/account`)
+    expect(maker.getAttribute('href')).toBe(`https://make.powerapps.com/environments/${env}/solutions/fd140aaf-4df4-11dd-bd17-0019b9312238/entities/${tableId}`)
     expect(maker.getAttribute('target')).toBe('_blank')
     expect(maker.getAttribute('rel')).toBe('noopener noreferrer')
     expect(item(/Dyno/).getAttribute('href')).toBe('dyno://open?org=https%3A%2F%2Fcontoso.crm.dynamics.com&table=account')
@@ -114,13 +115,13 @@ describe('Open menu', () => {
   })
 
   it('disables the maker portal without an environment id, and both without an org', () => {
-    openMenu({ ...onForm, form: { entityName: 'account', org: { url: 'https://crm.contoso.com', environmentId: null } } })
+    openMenu({ ...onForm, form: { entityName: 'account', org: { url: 'https://crm.contoso.com', environmentId: null }, tableId } })
     expect(item(/Maker portal/).getAttribute('aria-disabled')).toBe('true')
     expect(item(/Maker portal/).hasAttribute('href')).toBe(false)
     expect(item(/Dyno/).hasAttribute('aria-disabled')).toBe(false)
     cleanup()
 
-    openMenu({ ...onForm, form: { entityName: 'account', org: null } })
+    openMenu({ ...onForm, form: { entityName: 'account', org: null, tableId: null } })
     expect(item(/Maker portal/).getAttribute('aria-disabled')).toBe('true')
     expect(item(/Dyno/).getAttribute('aria-disabled')).toBe('true')
     expect(item(/Dyno/).hasAttribute('href')).toBe(false)

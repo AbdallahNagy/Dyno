@@ -12,7 +12,7 @@ A Chrome and Edge extension that adds a small pill bar to Dynamics 365 forms.
   - The search box has focus when the popover opens. The down arrow moves into the list, the up and down arrows move between fields, the right and left arrows open and close a field's options, and Esc closes the popover.
 
 - **Open ↗**: a small menu for the table on the form.
-  - **Maker portal** opens the table in Power Apps (make.powerapps.com, or the maker portal of your cloud) in a new tab. It needs the environment id, so it isn't available on-premises.
+  - **Maker portal** opens the table in the Default Solution in Power Apps (make.powerapps.com, or the maker portal of your cloud) in a new tab. It needs the environment id and the table's metadata id (from `Xrm.Utility.getEntityMetadata`), so it isn't available on-premises.
   - **Dyno** opens the table in Attribute Explorer in [Dyno](https://dyno.abdallahnagy.com) desktop, through a `dyno://open?org=<org url>&table=<logical name>` link. Dyno switches to the saved connection for the org, or opens Add connection with its URL filled in. If the page keeps focus for two seconds, Dyno probably isn't installed, and the menu adds **Get Dyno**, which opens the download page. The browser may ask "Open Dyno?" the first time.
   - The up and down arrows move between items, Enter or Space opens one, and Esc closes the menu and returns focus to the button.
 
