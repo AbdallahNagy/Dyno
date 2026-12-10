@@ -42,7 +42,7 @@ flowchart LR
 | --- | --- |
 | `needs-triage` | New, not reviewed yet. Nobody, human or agent, picks it up. |
 | `bug`, `enhancement`, `tool-request`, `documentation` | Kind of work. Sets the branch prefix. |
-| `area:desktop`, `area:api`, `area:website`, `area:mcp` | Which part of the repository. |
+| `area:desktop`, `area:api`, `area:website`, `area:mcp`, `area:extension` | Which part of the repository. |
 | `good first issue` | Small and well described. A good start for a new contributor. |
 | `help wanted` | The maintainer would welcome a pull request. |
 | `ready-for-agent` | Fully specified. The nightly agent may take it. |
