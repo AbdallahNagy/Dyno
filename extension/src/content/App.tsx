@@ -6,6 +6,7 @@ import type { PlacementStore } from './placementStore'
 
 export function App({ client, store }: { client: PageClient; store: PlacementStore }) {
   const state = useSyncExternalStore(client.subscribe, client.current)
+  const fields = useSyncExternalStore(client.subscribeFields, client.fields)
 
   // Ask the page script for its state, in case it loaded first.
   useEffect(() => client.send({ type: 'hello' }), [client])
@@ -13,7 +14,7 @@ export function App({ client, store }: { client: PageClient; store: PlacementSto
   if (!state.form) return null
   return (
     <Dock store={store}>
-      <PillBar state={state} send={client.send} />
+      <PillBar state={state} send={client.send} fields={fields} />
     </Dock>
   )
 }

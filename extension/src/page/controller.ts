@@ -1,5 +1,6 @@
-import { initialState, isToPage, toContent, type LensState, type PageCommand } from '../bridge/protocol'
+import { initialState, isToPage, toContent, type FieldInfo, type LensState, type PageCommand } from '../bridge/protocol'
 import type { PageDom } from './dom'
+import { collectFields, dirtyCount, focusField, watchFields, type FieldsSession } from './fields'
 import { enableGodMode, type GodModeSession } from './godMode'
 import { showNames, type NamesSession } from './names'
 import { formKey, type FormContext } from './xrm'
@@ -14,7 +15,7 @@ export interface ControllerDeps {
 
 export interface Controller {
   handle(command: PageCommand): void
-  /** Checks for a new or closed form and refreshes the page decorations. */
+  /** Checks for a new or closed form, refreshes the page decorations and, while the popover is open, the field list. */
   tick(): void
   state(): LensState
   stop(): void
@@ -34,11 +35,61 @@ export function startController({ win, getForm, dom, intervalMs = 1000 }: Contro
   let key: string | null | undefined
   let names: NamesSession | null = null
   let godMode: GodModeSession | null = null
+  // What the Fields popover asked for. Kept across records, so the popover
+  // follows the user to the next record. Null while it is closed.
+  let fieldsRequest: { changedOnly: boolean; expanded: string | null } | null = null
+  let fieldsSession: FieldsSession | null = null
+  let lastFields = ''
+  let refreshQueued = false
 
-  const post = () => win.postMessage(toContent(state), win.location.origin)
+  const post = () => win.postMessage(toContent({ type: 'state', state }), win.location.origin)
   const update = (patch: Partial<LensState>) => {
     state = { ...state, ...patch }
     post()
+  }
+
+  /** Sends the field list if it changed since the last one, or always when forced. */
+  const postFields = (form: FormContext | null, force = false) => {
+    if (!fieldsRequest) return
+    let fields: FieldInfo[] = []
+    try {
+      fields = form ? collectFields(form, fieldsRequest.expanded) : []
+    } catch {
+      // Keep the last list. The next tick tries again.
+      return
+    }
+    const json = JSON.stringify(fields)
+    if (!force && json === lastFields) return
+    lastFields = json
+    win.postMessage(toContent({ type: 'fields', fields }), win.location.origin)
+  }
+
+  const updateDirtyCount = (form: FormContext | null) => {
+    const count = form ? dirtyCount(form) : 0
+    if (count !== state.dirtyCount) update({ dirtyCount: count })
+  }
+
+  const startFields = (form: FormContext | null) => {
+    fieldsSession?.stop()
+    fieldsSession = null
+    if (!fieldsRequest || !form) return
+    // A field changed on the form. Batch the burst of OnChange events a save or a script fires.
+    fieldsSession = watchFields(form, dom, fieldsRequest.changedOnly, () => {
+      if (refreshQueued) return
+      refreshQueued = true
+      queueMicrotask(() => {
+        refreshQueued = false
+        refreshFields()
+      })
+    })
+  }
+
+  const refreshFields = () => {
+    const form = getForm()
+    if (!form || formKey(form) !== key) return
+    fieldsSession?.refresh()
+    updateDirtyCount(form)
+    postFields(form)
   }
 
   const tick = () => {
@@ -50,14 +101,26 @@ export function startController({ win, getForm, dom, intervalMs = 1000 }: Contro
       key = nextKey
       names = null
       godMode = null
+      fieldsSession?.stop()
+      fieldsSession = null
       dom.removeBadges()
       dom.removeMarks()
-      state = { ...initialState, form: form ? { entityName: form.data.entity.getEntityName() } : null }
+      dom.removeDots()
+      state = {
+        ...initialState,
+        form: form ? { entityName: form.data.entity.getEntityName() } : null,
+        dirtyCount: form ? dirtyCount(form) : 0,
+      }
       post()
+      startFields(form)
+      postFields(form, true)
       return
     }
     names?.refresh()
     godMode?.refresh()
+    if (!form) return
+    if (fieldsSession) refreshFields()
+    else updateDirtyCount(form)
   }
 
   const withForm = (run: (form: FormContext) => Partial<LensState>) => {
@@ -92,6 +155,20 @@ export function startController({ win, getForm, dom, intervalMs = 1000 }: Contro
           return { godMode: command.on, godModeChanges: godMode?.changes ?? 0 }
         })
         return
+      case 'set-fields': {
+        fieldsRequest = command.open ? { changedOnly: command.changedOnly, expanded: command.expanded } : null
+        const form = getForm()
+        startFields(form)
+        lastFields = ''
+        postFields(form, true)
+        return
+      }
+      case 'focus-field':
+        withForm((form) => {
+          if (!focusField(form, dom, command.name)) throw new Error(`${command.name} isn't on this form.`)
+          return {}
+        })
+        return
     }
   }
 
@@ -109,6 +186,8 @@ export function startController({ win, getForm, dom, intervalMs = 1000 }: Contro
     tick,
     state: () => state,
     stop: () => {
+      fieldsSession?.stop()
+      fieldsSession = null
       win.clearInterval(timer)
       win.removeEventListener('message', onMessage)
     },

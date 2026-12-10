@@ -1,14 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fakeAttribute, fakeControl, fakeForm, fakeSection, fakeTab } from '../test/fakeXrm'
-import type { PageDom } from './dom'
+import { fakeDom } from '../test/fakeDom'
 import { enableGodMode } from './godMode'
-
-const fakeDom = (): PageDom => ({
-  addBadge: vi.fn(() => false),
-  removeBadges: vi.fn(),
-  mark: vi.fn(() => true),
-  removeMarks: vi.fn(),
-})
 
 function buildForm() {
   const name = fakeAttribute('name', 'required')

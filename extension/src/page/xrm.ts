@@ -8,10 +8,34 @@ export interface XrmCollection<T> {
   get(): T[]
 }
 
+export interface XrmOption {
+  text: string
+  value: number
+}
+
+export interface XrmLookupValue {
+  id?: string
+  name?: string | null
+  entityType?: string
+}
+
+export type XrmHandler = (context?: unknown) => void
+
 export interface XrmAttribute {
   getName(): string
   getRequiredLevel?(): RequiredLevel
   setRequiredLevel?(level: RequiredLevel): void
+  getAttributeType?(): string
+  /** `date` or `datetime` for date columns, among others. */
+  getFormat?(): string | null
+  getValue?(): unknown
+  /** The selected label (choice, yes/no) or labels (multi-select choice). */
+  getText?(): string | string[] | null
+  getOptions?(): XrmOption[]
+  getIsDirty?(): boolean
+  addOnChange?(handler: XrmHandler): void
+  removeOnChange?(handler: XrmHandler): void
+  controls?: XrmCollection<XrmControl>
 }
 
 export interface XrmControl {
@@ -24,6 +48,9 @@ export interface XrmControl {
   setVisible?(visible: boolean): void
   getDisabled?(): boolean
   setDisabled?(disabled: boolean): void
+  setFocus?(): void
+  /** The section that holds the control. */
+  getParent?(): XrmSection | null
 }
 
 export interface XrmSection {
@@ -32,10 +59,14 @@ export interface XrmSection {
   setLabel(label: string): void
   getVisible(): boolean
   setVisible(visible: boolean): void
+  /** A section's tab. */
+  getParent?(): XrmTab | null
 }
 
 export interface XrmTab extends XrmSection {
   sections: XrmCollection<XrmSection>
+  /** Switches the form to this tab. */
+  setFocus?(): void
 }
 
 export interface FormContext {
