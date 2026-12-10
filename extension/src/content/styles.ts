@@ -109,6 +109,48 @@ export const pillStyles = `
 }
 .toggle[aria-expanded="true"] { background: var(--color-raised); color: var(--color-fg-strong); }
 
+/* Open button and menu. The menu is fixed, like the Fields popover. */
+.arrow { margin-left: 4px; color: var(--color-fg-muted); }
+.toggle:hover .arrow,
+.toggle[aria-expanded="true"] .arrow { color: inherit; }
+.menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 4px;
+  gap: 2px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px color-mix(in srgb, var(--color-canvas) 55%, transparent);
+  font: 12px/1.35 var(--font-sans);
+  cursor: auto;
+  overflow-y: auto;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--color-fg);
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+}
+.menu-item:hover,
+.menu-item:focus-visible,
+.menu-item:focus { background: var(--color-hover); }
+.menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--color-accent-text); }
+.menu-item[aria-disabled="true"] { cursor: default; }
+.menu-item[aria-disabled="true"] .menu-title { color: var(--color-fg-muted); }
+.menu-text { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
+.menu-title { color: var(--color-fg-strong); font-weight: 500; }
+.menu-detail { color: var(--color-fg-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-icon { flex: none; color: var(--color-fg-muted); }
+.menu-separator { height: 1px; margin: 2px 6px; background: var(--color-line); }
+
 /* Fields popover. Fixed, so it doesn't change the dock's size. */
 .popover {
   position: fixed;

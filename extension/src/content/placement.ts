@@ -97,10 +97,17 @@ export interface PopoverBox extends Point {
  * the inside of the window: above the bar on the bottom edge, below it on the
  * top edge, and beside it on the left and right. `height` is the popover's
  * measured height, used to keep it next to the bar and inside the window.
+ * `preferredWidth` is the width when the window has room for it.
  */
-export function popoverPosition(edge: Edge, anchor: Point & Size, height: number, viewport: Size): PopoverBox {
+export function popoverPosition(
+  edge: Edge,
+  anchor: Point & Size,
+  height: number,
+  viewport: Size,
+  preferredWidth = POPOVER_WIDTH,
+): PopoverBox {
   if (!isVertical(edge)) {
-    const width = Math.max(0, Math.min(POPOVER_WIDTH, viewport.width - 2 * CORNER_GAP))
+    const width = Math.max(0, Math.min(preferredWidth, viewport.width - 2 * CORNER_GAP))
     const left = clamp(anchor.left + anchor.width / 2 - width / 2, CORNER_GAP, viewport.width - width - CORNER_GAP)
     if (edge === 'bottom') {
       const maxHeight = clamp(anchor.top - POPOVER_GAP - CORNER_GAP, 0, POPOVER_HEIGHT)
@@ -111,7 +118,7 @@ export function popoverPosition(edge: Edge, anchor: Point & Size, height: number
   }
 
   const room = edge === 'left' ? viewport.width - (anchor.left + anchor.width + POPOVER_GAP) - CORNER_GAP : anchor.left - POPOVER_GAP - CORNER_GAP
-  const width = clamp(room, 0, POPOVER_WIDTH)
+  const width = clamp(room, 0, preferredWidth)
   const left = edge === 'left' ? anchor.left + anchor.width + POPOVER_GAP : anchor.left - POPOVER_GAP - width
   const maxHeight = clamp(viewport.height - 2 * CORNER_GAP, 0, POPOVER_HEIGHT)
   const shown = Math.min(height, maxHeight)

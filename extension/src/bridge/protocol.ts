@@ -6,9 +6,26 @@
  */
 export const SOURCE = 'dyno-lens'
 
+/** The org the page belongs to, from `Xrm.Utility.getGlobalContext()`. */
+export interface OrgInfo {
+  /** `getClientUrl()`, for example `https://contoso.crm.dynamics.com`. Always https. */
+  url: string
+  /** The Power Platform environment id, or null when the page doesn't expose one (on-premises). */
+  environmentId: string | null
+}
+
 export interface FormInfo {
   entityName: string
+  /** Null when the global context isn't available. */
+  org: OrgInfo | null
+  /** The table's metadata id, for the maker portal link. Looked up when the Open menu first opens. */
+  tableId: string | null
+  /** Where that lookup is. */
+  tableLookup: TableLookup
 }
+
+export type TableLookup = 'idle' | 'loading' | 'done' | 'failed'
+const TABLE_LOOKUPS: readonly string[] = ['idle', 'loading', 'done', 'failed']
 
 export interface LensState {
   /** The open form, or null when the page has no form. */
@@ -75,6 +92,8 @@ export type PageCommand =
   | { type: 'set-fields'; open: boolean; changedOnly: boolean; expanded: string | null }
   /** Scrolls the form to a field and focuses it. */
   | { type: 'focus-field'; name: string }
+  /** Looks up the open table's metadata id for the maker portal link, once per form. */
+  | { type: 'find-table-id' }
 
 export type ToPage = { source: typeof SOURCE; dir: 'to-page' } & PageCommand
 export type ContentMessage = { type: 'state'; state: LensState } | { type: 'fields'; fields: FieldInfo[] }
@@ -88,6 +107,7 @@ export function isToPage(value: unknown): value is ToPage {
   if (!isRecord(value) || value.source !== SOURCE || value.dir !== 'to-page') return false
   switch (value.type) {
     case 'hello':
+    case 'find-table-id':
       return true
     case 'set-names':
     case 'set-god-mode':
@@ -105,8 +125,44 @@ export function isToPage(value: unknown): value is ToPage {
   }
 }
 
+const GUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+const ENVIRONMENT_ID = new RegExp(`^(Default-)?${GUID}$`, 'i')
+const METADATA_ID = new RegExp(`^${GUID}$`, 'i')
+
+/** A metadata id: a bare GUID. */
+export function isMetadataId(value: unknown): value is string {
+  return typeof value === 'string' && METADATA_ID.test(value)
+}
+
+/** An https URL without credentials, query or fragment. */
+export function isOrgUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 2048) return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
+  } catch {
+    return false
+  }
+}
+
+/** A Power Platform environment id: a GUID, or `Default-<tenant GUID>` for a tenant's default environment. */
+export function isEnvironmentId(value: unknown): value is string {
+  return typeof value === 'string' && ENVIRONMENT_ID.test(value)
+}
+
+function isOrgInfo(value: unknown): value is OrgInfo {
+  return isRecord(value) && isOrgUrl(value.url) && (value.environmentId === null || isEnvironmentId(value.environmentId))
+}
+
 function isFormInfo(value: unknown): value is FormInfo {
-  return isRecord(value) && typeof value.entityName === 'string'
+  return (
+    isRecord(value) &&
+    typeof value.entityName === 'string' &&
+    (value.org === null || isOrgInfo(value.org)) &&
+    (value.tableId === null || isMetadataId(value.tableId)) &&
+    typeof value.tableLookup === 'string' &&
+    TABLE_LOOKUPS.includes(value.tableLookup)
+  )
 }
 
 export function isLensState(value: unknown): value is LensState {
