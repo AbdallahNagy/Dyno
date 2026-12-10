@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 
+/** What a tool was opened to show, such as a table from a dyno:// link. Read with useToolLaunch. */
+export type ToolLaunch = Readonly<{ table?: string }>;
+
 export interface TabData {
   /** Unique instance id (e.g. "data-migration-1718000000000"). */
   id: string;
@@ -15,6 +18,8 @@ export interface TabData {
    * tab opens. Welcome and other static tabs leave this unset.
    */
   connectionId?: string | null;
+  /** What the tool was opened to show. Read once when the tool mounts. */
+  launch?: ToolLaunch;
   /**
    * Optional static content used for special tabs (e.g. Welcome) that are
    * not backed by a tool in the registry.

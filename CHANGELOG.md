@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **Bulk Data Updater.** A new tool that loads records from a view or FetchXML query, lets you pick some or all of them, and sets, clears or copies column values (or fills text columns from a `{column}` template), or changes their status and status reason. Runs go out in batches with Execute Multiple or Update Multiple, can skip records that already hold the new value, pause between batches, stop at the first error, and be cancelled. A log lists every record's result. Statuses that need a close or qualify action are not offered in bulk.
+- **Open a table in Dyno from a link.** Dyno handles `dyno://open?org=<org url>&table=<logical name>` links, which the Dyno Lens browser extension will use. Dyno starts, or comes to the front if it's running, switches to the saved connection for that org and opens Attribute Explorer on the table. If no saved connection matches, Add connection opens with the URL filled in. Any other `dyno://` link is ignored.
+
+### Changed
+
+- **Dyno runs once.** Starting Dyno while it's already running brings the open window to the front instead of starting a second copy.
 
 ## [2.2.0] - 2026-12-09
 

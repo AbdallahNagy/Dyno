@@ -55,13 +55,49 @@ import { createApprovalWindow } from "./mcp/approvalWindow.js";
 import { createMcpService } from "./mcp/mcpService.js";
 import { readSettings, writeSettings } from "./settings.js";
 import { installToolProtocol, registerToolScheme } from "./communityTools/toolProtocol.js";
+import {
+  createDeepLinkHandler,
+  DEEP_LINK_REQUEST_CHANNEL,
+  DEEP_LINK_SCHEME,
+  findDeepLinkArgument,
+  type DeepLinkHandler,
+} from "./deepLink.js";
 
 const { autoUpdater } = electronUpdater;
 
 // Privileged schemes must be registered before the app is ready.
 registerToolScheme();
 
+// One Dyno at a time: a second launch, or a dyno:// link while Dyno runs, goes to the running app.
+const isPrimaryInstance = app.requestSingleInstanceLock();
+if (!isPrimaryInstance) app.quit();
+
+// Links that arrive before the main window and connections are ready wait here.
+let deepLinks: DeepLinkHandler | null = null;
+const earlyDeepLinks: string[] = [];
+function receiveDeepLink(raw: string) {
+  if (deepLinks) deepLinks.handle(raw);
+  else earlyDeepLinks.push(raw);
+}
+const startupDeepLink = findDeepLinkArgument(process.argv);
+if (startupDeepLink) earlyDeepLinks.push(startupDeepLink);
+let focusRunningApp = () => {};
+app.on("second-instance", (_event, argv) => {
+  const link = findDeepLinkArgument(argv);
+  if (link) receiveDeepLink(link);
+  else focusRunningApp();
+});
+// macOS delivers links as an event instead of an argument.
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  receiveDeepLink(url);
+});
+
 app.whenReady().then(async () => {
+  if (!isPrimaryInstance) return;
+  // Packaged builds register dyno:// for the current user. A development run must not take it over.
+  if (app.isPackaged) app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
+
   const theme = initializeTheme();
   const splashWindow = createStartupSplashWindow();
   let updateStatus: UpdateStatus = { state: "idle" };
@@ -95,6 +131,9 @@ app.whenReady().then(async () => {
   ipcMain.handle("check-for-updates", () => updateController?.checkForUpdates());
   ipcMain.handle("download-update", () => updateController?.downloadUpdate());
   ipcMain.handle("install-update", () => updateController?.quitAndInstall());
+  ipcMain.handle("take-deep-link-request", (event) =>
+    event.sender === mainWindow.webContents ? deepLinks?.take() ?? null : null,
+  );
   ipcMain.handle("open-external-url", async (_event, url: unknown) => {
     await shell.openExternal(parseWebUrl(url));
   });
@@ -368,6 +407,25 @@ app.whenReady().then(async () => {
     show: false,
   }));
   configureMainWindowChrome(mainWindow);
+  focusRunningApp = () => {
+    if (mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    // Before the splash finishes, the window shows itself.
+    if (mainWindow.isVisible()) mainWindow.focus();
+  };
+  deepLinks = createDeepLinkHandler({
+    listConnections: () => store.list(),
+    activeConnectionId: () => store.activeId,
+    setActiveConnection: (id) => {
+      if (store.setActive(id)) connectionIpc.broadcastActive();
+    },
+    openAddConnection: (serverUrl) => connectionIpc.openAddConnection(serverUrl),
+    focusMainWindow: () => focusRunningApp(),
+    notifyMainWindow: () => {
+      if (!mainWindow.isDestroyed()) mainWindow.webContents.send(DEEP_LINK_REQUEST_CHANNEL);
+    },
+  });
+  for (const link of earlyDeepLinks.splice(0)) deepLinks.handle(link);
   mainWindow.on("closed", () => mcpService.failApprovals());
   // Start only now: an approval asks in this window, and on-premises connections are registered with the sidecar.
   // Started earlier, a call that needs approval met the window before it existed and held the queue for 5 minutes.

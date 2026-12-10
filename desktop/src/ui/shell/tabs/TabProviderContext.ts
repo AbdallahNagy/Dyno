@@ -1,10 +1,12 @@
 import { createContext } from "react";
 
-import type { TabData } from "./types";
+import type { TabData, ToolLaunch } from "./types";
 
 export interface OpenToolOptions {
   /** Bind the new tab to this connection instead of the active one. */
   connectionId?: string | null;
+  /** What the new tab should show. Ignored when an existing tab is reused. */
+  launch?: ToolLaunch;
 }
 
 export interface TabContextValue {
