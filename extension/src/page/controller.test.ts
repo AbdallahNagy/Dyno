@@ -158,7 +158,7 @@ describe('startController', () => {
     controller.tick()
 
     expect(controller.state()).toMatchObject({ form: { entityName: 'account' }, godMode: false, names: false })
-    expect(dom.removeMarks).toHaveBeenCalled()
+    expect(dom.removeBadges).toHaveBeenCalled()
   })
 
   it('ignores messages from other windows and malformed messages', () => {

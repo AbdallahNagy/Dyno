@@ -5,7 +5,7 @@ A Chrome and Edge extension that adds a small pill bar to Dynamics 365 forms. We
 Store listings: Edge Add-ons and Chrome Web Store, coming soon. Until then, [build it](#build) and [load it unpacked](#load-it-in-the-browser).
 
 - **Names**: shows the logical name under each field, tab and section label. Click a name to copy it.
-- **God mode**: shows hidden tabs, sections and fields, unlocks read-only fields and makes every field optional. Changed fields get a dashed outline. Switching it off restores everything without a reload.
+- **God mode**: shows hidden tabs, sections and fields, unlocks read-only fields and makes every field optional. Switching it off restores everything without a reload.
 - **Fields**: opens a popover that lists every field on the form with its display name, logical name and current value. Lookups show the record names, choices their labels and dates `YYYY-MM-DD`. The number on the button is how many fields have unsaved changes.
   - Type to search by display name or logical name.
   - Choice, multi-select choice and yes/no fields have an arrow that lists every option's label and value. The current option is highlighted.

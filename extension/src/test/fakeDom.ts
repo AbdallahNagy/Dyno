@@ -6,8 +6,6 @@ export const fakeDom = () =>
   ({
     addBadge: vi.fn<PageDom['addBadge']>(() => false),
     removeBadges: vi.fn<PageDom['removeBadges']>(),
-    mark: vi.fn<PageDom['mark']>(() => true),
-    removeMarks: vi.fn<PageDom['removeMarks']>(),
     addDot: vi.fn<PageDom['addDot']>(() => true),
     removeDots: vi.fn<PageDom['removeDots']>(),
     scrollToField: vi.fn<PageDom['scrollToField']>(() => true),

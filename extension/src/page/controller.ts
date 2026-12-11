@@ -3,7 +3,7 @@ import type { PageDom } from './dom'
 import { collectFields, dirtyCount, focusField, watchFields, type FieldsSession } from './fields'
 import { enableGodMode, type GodModeSession } from './godMode'
 import { showNames, type NamesSession } from './names'
-import { formKey, type FormContext } from './xrm'
+import { formKey, read, type FormContext } from './xrm'
 import type { OrgInfo } from '../bridge/protocol'
 
 export interface ControllerDeps {
@@ -137,9 +137,8 @@ export function startController({
       fieldsSession?.stop()
       fieldsSession = null
       dom.removeBadges()
-      dom.removeMarks()
       dom.removeDots()
-      const entityName = form?.data.entity.getEntityName() ?? null
+      const entityName = (form && read(() => form.data.entity.getEntityName())) || null
       const org = entityName ? getOrg() : null
       const known = org && entityName ? tableIds.get(`${org.url}|${entityName}`) : undefined
       state = {
@@ -154,8 +153,8 @@ export function startController({
       postFields(form, true)
       return
     }
-    names?.refresh()
-    godMode?.refresh()
+    // A refresh that throws must not stop the tick, or the bar stops following the form.
+    read(() => names?.refresh())
     if (!form) return
     if (fieldsSession) refreshFields()
     else updateDirtyCount(form)
@@ -189,7 +188,7 @@ export function startController({
       case 'set-god-mode':
         withForm((form) => {
           godMode?.restore()
-          godMode = command.on ? enableGodMode(form, dom) : null
+          godMode = command.on ? enableGodMode(form) : null
           return { godMode: command.on, godModeChanges: godMode?.changes ?? 0 }
         })
         return

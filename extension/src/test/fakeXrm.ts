@@ -85,6 +85,26 @@ export function fakeControl(
   return control
 }
 
+/**
+ * A control that throws from every method, like a quick view form in Dynamics
+ * 365 before its metadata loads (SUBFORM_METADATA_NOT_LOADED).
+ */
+export function throwingControl(error = 'SUBFORM_METADATA_NOT_LOADED'): XrmControl {
+  const fail = () => {
+    throw new Error(error)
+  }
+  return {
+    getName: fail,
+    getAttribute: fail,
+    getLabel: fail,
+    setLabel: fail,
+    getVisible: fail,
+    setVisible: fail,
+    getDisabled: fail,
+    setDisabled: fail,
+  }
+}
+
 export type FakeSection = XrmSection & { label: string; visible: boolean }
 export type FakeTab = XrmTab & { label: string; visible: boolean; focused: number }
 

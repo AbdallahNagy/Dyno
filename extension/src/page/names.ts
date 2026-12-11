@@ -1,5 +1,5 @@
 import type { PageDom, Target } from './dom'
-import type { FormContext } from './xrm'
+import { read, type FormContext } from './xrm'
 
 interface Labeled {
   target: Target
@@ -20,13 +20,19 @@ export interface NamesSession {
   restore(): void
 }
 
+/**
+ * Every control, tab and section that can show a name. Each `Xrm` call is
+ * guarded on its own, so a control that isn't ready (a quick view form still
+ * loading throws SUBFORM_METADATA_NOT_LOADED) is skipped instead of failing
+ * the whole form.
+ */
 function collect(form: FormContext): Labeled[] {
   const items: Labeled[] = []
-  for (const control of form.ui.controls.get()) {
+  for (const control of read(() => form.ui.controls.get()) ?? []) {
     const { getLabel, setLabel } = control
-    const name = control.getName()
-    if (!name || !getLabel || !setLabel) continue
-    const logicalName = control.getAttribute?.()?.getName() || name
+    const name = read(() => control.getName())
+    if (!name || typeof getLabel !== 'function' || typeof setLabel !== 'function') continue
+    const logicalName = read(() => control.getAttribute?.()?.getName()) || name
     items.push({
       target: { kind: 'field', name },
       logicalName,
@@ -34,8 +40,8 @@ function collect(form: FormContext): Labeled[] {
       setLabel: (label) => setLabel.call(control, label),
     })
   }
-  for (const tab of form.ui.tabs.get()) {
-    const tabName = tab.getName()
+  for (const tab of read(() => form.ui.tabs.get()) ?? []) {
+    const tabName = read(() => tab.getName())
     if (tabName) {
       items.push({
         target: { kind: 'tab', name: tabName },
@@ -44,8 +50,8 @@ function collect(form: FormContext): Labeled[] {
         setLabel: (label) => tab.setLabel(label),
       })
     }
-    for (const section of tab.sections.get()) {
-      const sectionName = section.getName()
+    for (const section of read(() => tab.sections.get()) ?? []) {
+      const sectionName = read(() => section.getName())
       if (!sectionName) continue
       items.push({
         target: { kind: 'section', name: sectionName },
@@ -60,12 +66,13 @@ function collect(form: FormContext): Labeled[] {
 
 export function showNames(form: FormContext, dom: PageDom): NamesSession {
   const items = collect(form)
-  const addBadges = () => items.filter((item) => dom.addBadge(item.target, item.logicalName)).length
+  const addBadges = (list: Labeled[]) => list.filter((item) => read(() => dom.addBadge(item.target, item.logicalName))).length
 
-  if (addBadges() > 0) {
+  if (addBadges(items) > 0) {
     return {
       mode: 'badges',
-      refresh: () => void addBadges(),
+      // Collect again: controls that weren't ready before (a quick view form, a lazy tab) may be now.
+      refresh: () => void addBadges(collect(form)),
       restore: () => dom.removeBadges(),
     }
   }

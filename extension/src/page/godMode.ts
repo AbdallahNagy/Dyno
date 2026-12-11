@@ -1,11 +1,8 @@
-import type { PageDom, Target } from './dom'
-import type { FormContext } from './xrm'
+import { read, type FormContext } from './xrm'
 
 export interface GodModeSession {
   /** How many things were changed. */
   changes: number
-  /** Re-applies the outlines after the page re-renders. */
-  refresh(): void
   /** Undoes every change, newest first. */
   restore(): void
 }
@@ -18,59 +15,56 @@ type Change = () => (() => void) | null
  * every required level to none. Records an undo step for each change, so
  * restore() puts back exactly what it changed and nothing else.
  */
-export function enableGodMode(form: FormContext, dom: PageDom): GodModeSession {
+export function enableGodMode(form: FormContext): GodModeSession {
   const undo: Array<() => void> = []
-  const marks = new Map<string, Target>()
 
-  const apply = (change: Change, target?: Target) => {
+  const apply = (change: Change) => {
     try {
       const revert = change()
       if (!revert) return
       undo.push(revert)
-      if (target) marks.set(`${target.kind}:${target.name}`, target)
     } catch {
       // One control that throws must not stop the rest.
     }
   }
 
-  for (const tab of form.ui.tabs.get()) {
+  for (const tab of read(() => form.ui.tabs.get()) ?? []) {
     apply(() => {
       if (tab.getVisible()) return null
       tab.setVisible(true)
       return () => tab.setVisible(false)
-    }, { kind: 'tab', name: tab.getName() })
+    })
 
-    for (const section of tab.sections.get()) {
+    for (const section of read(() => tab.sections.get()) ?? []) {
       apply(() => {
         if (section.getVisible()) return null
         section.setVisible(true)
         return () => section.setVisible(false)
-      }, { kind: 'section', name: section.getName() })
+      })
     }
   }
 
-  for (const control of form.ui.controls.get()) {
-    const target: Target = { kind: 'field', name: control.getName() }
+  for (const control of read(() => form.ui.controls.get()) ?? []) {
     const { getVisible, setVisible, getDisabled, setDisabled } = control
-    if (getVisible && setVisible) {
+    if (typeof getVisible === 'function' && typeof setVisible === 'function') {
       apply(() => {
         if (getVisible.call(control)) return null
         setVisible.call(control, true)
         return () => setVisible.call(control, false)
-      }, target)
+      })
     }
-    if (getDisabled && setDisabled) {
+    if (typeof getDisabled === 'function' && typeof setDisabled === 'function') {
       apply(() => {
         if (!getDisabled.call(control)) return null
         setDisabled.call(control, false)
         return () => setDisabled.call(control, true)
-      }, target)
+      })
     }
   }
 
-  for (const attribute of form.data.entity.attributes.get()) {
+  for (const attribute of read(() => form.data.entity.attributes.get()) ?? []) {
     const { getRequiredLevel, setRequiredLevel } = attribute
-    if (!getRequiredLevel || !setRequiredLevel) continue
+    if (typeof getRequiredLevel !== 'function' || typeof setRequiredLevel !== 'function') continue
     apply(() => {
       const level = getRequiredLevel.call(attribute)
       if (level === 'none') return null
@@ -79,14 +73,9 @@ export function enableGodMode(form: FormContext, dom: PageDom): GodModeSession {
     })
   }
 
-  const applyMarks = () => marks.forEach((target) => dom.mark(target))
-  applyMarks()
-
   return {
     changes: undo.length,
-    refresh: applyMarks,
     restore: () => {
-      dom.removeMarks()
       for (const step of undo.reverse()) {
         try {
           step()
