@@ -2,6 +2,7 @@ import { useId } from "react";
 import { Plus, X } from "lucide-react";
 import { Alert, Button, Checkbox, Field, Input, Select, cn } from "../../../../shared/ui";
 import { attr, child, el, elements, withAttr } from "../../model/node";
+import { withCommandList } from "../../model/edits";
 import { move } from "../../model/rows";
 import type { RibbonNode } from "../../model/types";
 import { IconButton, RowControls } from "./EditorParts";
@@ -41,22 +42,6 @@ const CRM_VALUES = [
   "UserLcid",
 ];
 
-const ORDER = ["EnableRules", "DisplayRules", "Actions"];
-
-/** A copy of the command with one container's children replaced, creating the container in schema order. */
-function withList(command: RibbonNode, container: string, list: RibbonNode[]): RibbonNode {
-  const index = command.children.findIndex((item) => item.name === container);
-  const children = [...command.children];
-  if (index >= 0) {
-    children[index] = { ...children[index]!, children: list };
-  } else {
-    const rank = ORDER.indexOf(container);
-    const after = children.findIndex((item) => ORDER.indexOf(item.name) > rank);
-    children.splice(after >= 0 ? after : children.length, 0, el(container, {}, list));
-  }
-  return { ...command, children };
-}
-
 interface CommandEditorProps {
   command: RibbonNode;
   readOnly: boolean;
@@ -77,7 +62,7 @@ interface CommandEditorProps {
 export function CommandEditor(props: CommandEditorProps) {
   const { command, readOnly } = props;
   const actions = elements(child(command, "Actions"));
-  const setActions = (list: RibbonNode[]) => props.onChange(withList(command, "Actions", list));
+  const setActions = (list: RibbonNode[]) => props.onChange(withCommandList(command, "Actions", list));
   const setAction = (index: number, action: RibbonNode) => setActions(actions.map((item, i) => (i === index ? action : item)));
 
   return (
@@ -167,7 +152,7 @@ export function CommandEditor(props: CommandEditorProps) {
   );
 }
 
-interface ActionEditorProps {
+export interface ActionEditorProps {
   action: RibbonNode;
   index: number;
   count: number;
@@ -177,7 +162,7 @@ interface ActionEditorProps {
   onRemove: (index: number) => void;
 }
 
-function ActionEditor({ action, index, count, readOnly, onChange, onMove, onRemove }: ActionEditorProps) {
+export function ActionEditor({ action, index, count, readOnly, onChange, onMove, onRemove }: ActionEditorProps) {
   const passId = useId();
   const known = action.name === "JavaScriptFunction" || action.name === "Url";
   const name = `action ${index + 1}`;
@@ -314,7 +299,7 @@ function RuleReferences(props: RuleReferencesProps) {
   const ids = references.map((node) => attr(node, "Id") ?? "");
   const choices = props.available.filter((id) => !ids.includes(id));
   const setIds = (list: string[]) =>
-    props.onChange(withList(props.command, props.container, list.map((id) => el(props.item, { Id: id }))));
+    props.onChange(withCommandList(props.command, props.container, list.map((id) => el(props.item, { Id: id }))));
 
   return (
     <section aria-label={props.title} className="flex flex-col gap-1">

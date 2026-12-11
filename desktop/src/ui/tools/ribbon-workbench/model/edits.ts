@@ -300,3 +300,35 @@ export function usedBy(commands: readonly RibbonNode[], kind: "enableRule" | "di
     .filter((command) => ruleReferences(command)[kind === "enableRule" ? "enable" : "display"].includes(ruleId))
     .map((command) => attr(command, "Id") ?? "");
 }
+
+const COMMAND_ORDER = ["EnableRules", "DisplayRules", "Actions"];
+
+/** A copy of the command with one container's children replaced, creating the container in schema order. */
+export function withCommandList(command: RibbonNode, container: string, list: RibbonNode[]): RibbonNode {
+  const index = command.children.findIndex((item) => item.name === container);
+  const children = [...command.children];
+  if (index >= 0) {
+    children[index] = { ...children[index]!, children: list };
+  } else {
+    const rank = COMMAND_ORDER.indexOf(container);
+    const after = children.findIndex((item) => COMMAND_ORDER.indexOf(item.name) > rank);
+    children.splice(after >= 0 ? after : children.length, 0, el(container, {}, list));
+  }
+  return { ...command, children };
+}
+
+/** Adds a reference to the rule to the command, unless it already has one. */
+export function addRuleReference(command: RibbonNode, kind: "enableRule" | "displayRule", ruleId: string): RibbonNode {
+  const refs = ruleReferences(command)[kind === "enableRule" ? "enable" : "display"];
+  if (refs.includes(ruleId)) return command;
+  const container = kind === "enableRule" ? "EnableRules" : "DisplayRules";
+  const item = kind === "enableRule" ? "EnableRule" : "DisplayRule";
+  return withCommandList(command, container, [...refs, ruleId].map((id) => el(item, { Id: id })));
+}
+
+export function removeRuleReference(command: RibbonNode, kind: "enableRule" | "displayRule", ruleId: string): RibbonNode {
+  const refs = ruleReferences(command)[kind === "enableRule" ? "enable" : "display"];
+  const container = kind === "enableRule" ? "EnableRules" : "DisplayRules";
+  const item = kind === "enableRule" ? "EnableRule" : "DisplayRule";
+  return withCommandList(command, container, refs.filter((id) => id !== ruleId).map((id) => el(item, { Id: id })));
+}

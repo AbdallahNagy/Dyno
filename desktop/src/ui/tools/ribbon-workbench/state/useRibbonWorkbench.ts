@@ -23,8 +23,13 @@ import {
   type BarNode,
 } from "../model/commandBar";
 import { countChanges, findItem, items, removeItem, type ItemKind } from "../model/diff";
+import { describeChanges, type Change } from "../model/changes";
+import { displayLabel } from "../model/describe";
 import {
   addChild as addChildToDiff,
+  addRuleReference,
+  customControl,
+  removeRuleReference,
   customiseCommand as customiseCommandInDiff,
   deleteCustom,
   hide,
@@ -39,7 +44,7 @@ import {
   type AddKind,
   type IdContext,
 } from "../model/edits";
-import { attr, sameNode } from "../model/node";
+import { attr, sameNode, withAttr } from "../model/node";
 import {
   APPLICATION_KEY,
   type LoadResponse,
@@ -131,6 +136,9 @@ export function useRibbonWorkbench() {
   const [confirm, setConfirm] = useState<ConfirmKind>(null);
   const [customised, setCustomised] = useState<ReadonlySet<string>>(() => new Set());
   const [discarded, setDiscarded] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<string | null>(null);
 
   const loadAbort = useRef<AbortController | null>(null);
   const changes = useMemo(
@@ -157,6 +165,7 @@ export function useRibbonWorkbench() {
     setPublish({ phase: "idle" });
     setConfirm(null);
     setCustomised(new Set());
+    setReviewOpen(false);
   }
 
   useEffect(() => {
@@ -426,7 +435,7 @@ export function useRibbonWorkbench() {
   );
 
   const customiseCommand = useCallback(
-    (commandId: string) => {
+    (commandId: string, options: { stay?: boolean } = {}) => {
       const command =
         base?.commands.find((item) => attr(item, "Id") === commandId) ??
         appBaseQuery.data?.commands.find((item) => attr(item, "Id") === commandId) ??
@@ -434,6 +443,7 @@ export function useRibbonWorkbench() {
       if (!command) return;
       editDiff((diff) => customiseCommandInDiff(diff, command));
       setCustomised((current) => new Set(current).add(commandId));
+      if (options.stay) return;
       setTab("commands");
       setSelection({ kind: "command", id: commandId });
     },
@@ -487,6 +497,65 @@ export function useRibbonWorkbench() {
     [editDiff],
   );
 
+  /** Points a control this solution adds at a command, or at none. */
+  const setControlCommand = useCallback(
+    (controlId: string, commandId: string | null) => {
+      editDiff((diff) => {
+        const control = customControl(diff, controlId);
+        return control ? updateControlInDiff(diff, controlId, withAttr(control, "Command", commandId)) : diff;
+      });
+    },
+    [editDiff],
+  );
+
+  /** Creates a command for a control this solution adds, with one empty JavaScript action. */
+  const createCommandForControl = useCallback(
+    (controlId: string) => {
+      if (!currentDiff || !canEdit) return;
+      const id = newId(currentDiff, idContext, "command");
+      const command = newCommand(id);
+      const withAction = {
+        ...command,
+        children: command.children.map((item) =>
+          item.name === "Actions"
+            ? { ...item, children: [{ name: "JavaScriptFunction", attributes: { Library: "", FunctionName: "" }, children: [] }] }
+            : item,
+        ),
+      };
+      editDiff((diff) => {
+        const next = replaceItem(diff, "command", id, withAction);
+        const control = customControl(next, controlId);
+        return control ? updateControlInDiff(next, controlId, withAttr(control, "Command", id)) : next;
+      });
+    },
+    [canEdit, currentDiff, editDiff, idContext],
+  );
+
+  /** Adds a rule to one of this solution's commands; with no rule id, a new empty rule is created first. */
+  const linkRule = useCallback(
+    (commandId: string, kind: "enableRule" | "displayRule", ruleId: string | null) => {
+      if (!currentDiff || !canEdit) return;
+      const id = ruleId ?? newId(currentDiff, idContext, kind);
+      editDiff((diff) => {
+        const command = findItem(diff, "command", commandId);
+        if (!command) return diff;
+        const next = ruleId ? diff : replaceItem(diff, kind, id, newRule(kind, id));
+        return replaceItem(next, "command", commandId, addRuleReference(command, kind, id));
+      });
+    },
+    [canEdit, currentDiff, editDiff, idContext],
+  );
+
+  const unlinkRule = useCallback(
+    (commandId: string, kind: "enableRule" | "displayRule", ruleId: string) => {
+      editDiff((diff) => {
+        const command = findItem(diff, "command", commandId);
+        return command ? replaceItem(diff, "command", commandId, removeRuleReference(command, kind, ruleId)) : diff;
+      });
+    },
+    [editDiff],
+  );
+
   const requestDiscard = useCallback(() => setConfirm({ kind: "discard" }), []);
 
   // ── Validation and publish ───────────────────────────────────────────────
@@ -496,17 +565,20 @@ export function useRibbonWorkbench() {
     return result;
   }, [diffs, editedKeys]);
 
-  const runValidation = useCallback(async (): Promise<Problem[] | null> => {
+  const runValidation = useCallback(async (options: { quiet?: boolean } = {}): Promise<Problem[] | null> => {
     if (!connection || !data) return null;
     const changed = changedDiffs();
     if (Object.keys(changed).length === 0) {
       addBanner({ id: "validation", tone: "info", text: "There are no changes to check." });
       return [];
     }
+    setChecking(true);
+    setCheckError(null);
     try {
       const response = await validateDiffs(connection, { solutionUniqueName: data.solution.uniqueName, diffs: changed });
       setProblems(response.problems);
       const errors = response.problems.filter((problem) => problem.severity === "error").length;
+      if (options.quiet) return response.problems;
       addBanner({
         id: "validation",
         tone: errors > 0 ? "danger" : response.problems.length > 0 ? "warn" : "ok",
@@ -515,8 +587,11 @@ export function useRibbonWorkbench() {
       if (errors > 0) setTab("problems");
       return response.problems;
     } catch (error) {
-      addBanner({ id: "validation", tone: "danger", text: toRibbonError(error) });
+      setCheckError(toRibbonError(error));
+      if (!options.quiet) addBanner({ id: "validation", tone: "danger", text: toRibbonError(error) });
       return null;
+    } finally {
+      setChecking(false);
     }
   }, [addBanner, changedDiffs, connection, data]);
 
@@ -535,6 +610,14 @@ export function useRibbonWorkbench() {
 
   const cancelPublish = useCallback(() => setPublish({ phase: "idle" }), []);
 
+  const openReview = useCallback(() => {
+    if (changes === 0 || publishing) return;
+    setReviewOpen(true);
+    setProblems(null);
+    void runValidation({ quiet: true });
+  }, [changes, publishing, runValidation]);
+  const closeReview = useCallback(() => setReviewOpen(false), []);
+
   const confirmPublish = useCallback(async () => {
     if (!connection || !data) return;
     const changed = changedDiffs();
@@ -546,6 +629,7 @@ export function useRibbonWorkbench() {
           : data.entities.find((entity) => entity.logicalName === key)?.diffHash;
       if (hash) baseHashes[key] = hash;
     }
+    setReviewOpen(false);
     setPublish({ phase: "running", jobId: null, job: null });
     for (const id of ["publish", "validation"]) dismissBanner(id);
     try {
@@ -691,6 +775,23 @@ export function useRibbonWorkbench() {
 
   const selectedNode = selection?.kind === "control" ? findBarNode(commandBar.tabs, selection.id) : null;
 
+  /** Pending changes per table, in words, for the review dialog. */
+  const changeList = useMemo(() => {
+    const result: { key: string; name: string; changes: Change[] }[] = [];
+    for (const table of tables) {
+      if (!editedKeys.has(table.key)) continue;
+      const diff = diffs[table.key];
+      const tableLabels = labelMap([...items(diffs[APPLICATION_KEY], "label"), ...items(diff, "label")]);
+      const hiddenLabel = (id: string) => {
+        if (table.key !== selectedKey) return null;
+        const node = findBarNode(buildCommandBar(base?.tabs ?? [], null, null, null).tabs, id);
+        return node ? displayLabel(node.element, tableLabels).text : null;
+      };
+      result.push({ key: table.key, name: table.displayName, changes: describeChanges(loadedDiffs[table.key], diff, tableLabels, hiddenLabel) });
+    }
+    return result;
+  }, [base, diffs, editedKeys, loadedDiffs, selectedKey, tables]);
+
   return {
     connectionId: connection,
     status,
@@ -743,6 +844,16 @@ export function useRibbonWorkbench() {
     setGroupLayout,
     updateItem,
     createItem,
+    setControlCommand,
+    createCommandForControl,
+    linkRule,
+    unlinkRule,
+    changeList,
+    reviewOpen,
+    checking,
+    checkError,
+    openReview,
+    closeReview,
     deleteItem,
     problems,
     selectProblem,

@@ -68,7 +68,7 @@ export function RuleEditor(props: RuleEditorProps) {
   );
 }
 
-interface StepsProps {
+export interface StepsProps {
   steps: RibbonNode[];
   types: readonly RuleType[];
   readOnly: boolean;
@@ -82,7 +82,7 @@ function newStep(type: RuleType | undefined): RibbonNode {
   return type.name === OR_RULE ? el(OR_RULE, {}, [el("Or")]) : el(type.name);
 }
 
-function Steps({ steps, types, readOnly, path, onChange }: StepsProps) {
+export function Steps({ steps, types, readOnly, path, onChange }: StepsProps) {
   const firstType = types.find((type) => type.name !== OR_RULE);
   return (
     <div className="flex flex-col gap-2">

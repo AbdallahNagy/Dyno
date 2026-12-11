@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { RotateCw, X } from "lucide-react";
+import { LayoutPanelTop, Library, RotateCw, Send, X } from "lucide-react";
 import { useToolStatus } from "../../shared/status";
 import {
   Alert,
@@ -14,16 +14,18 @@ import {
   Tabs,
   ToastProvider,
   Toolbar,
+  ToolSurface,
+  cn,
 } from "../../shared/ui";
-import { CommandBarView } from "./components/CommandBarView";
+import { CommandBarCanvas } from "./components/CommandBarCanvas";
 import { DetailsPane } from "./components/details/DetailsPane";
 import { CommandsTab, LabelsTab, ProblemsTab, RulesTab } from "./components/ItemTabs";
 import { DiscardModal, PublishModal } from "./components/Modals";
+import { ReviewModal } from "./components/ReviewModal";
 import { TablesPane } from "./components/TablesPane";
 import { plural } from "./model/apiError";
 import { baseCommandIds, buildCommandBar } from "./model/commandBar";
 import { items } from "./model/diff";
-import { attr } from "./model/node";
 import { APPLICATION_KEY } from "./model/types";
 import { useRibbonWorkbench, type Banner, type RibbonWorkbenchState, type WorkspaceTab } from "./state/useRibbonWorkbench";
 
@@ -50,21 +52,22 @@ function RibbonWorkbenchPage() {
   const { data, load, publish } = state;
   const busy = state.publishing || publish.phase === "checking";
 
+  const tableName = (key: string) => state.tables.find((table) => table.key === key)?.displayName ?? key;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-canvas">
+    <ToolSurface
+      bleed
+      toolbar={
       <Toolbar
         aria-label="Ribbon Editor"
         end={
           <>
             {state.changes > 0 ? <Badge tone="warn">{plural(state.changes, "unsaved change")}</Badge> : null}
-            <Button variant="secondary" size="sm" disabled={!data || busy} onClick={state.validate}>
-              Validate
-            </Button>
             <Button variant="ghost" size="sm" disabled={state.changes === 0 || busy} onClick={state.requestDiscard}>
               Discard changes
             </Button>
-            <Button size="sm" disabled={state.changes === 0 || busy || !data?.canPublish} onClick={state.requestPublish}>
-              Publish
+            <Button size="sm" disabled={state.changes === 0 || busy || !data?.canPublish} onClick={state.openReview}>
+              <Send size={14} aria-hidden="true" /> Review and publish
             </Button>
           </>
         }
@@ -105,6 +108,8 @@ function RibbonWorkbenchPage() {
           {data && data.solution.uniqueName === state.solutionName ? "Reload" : "Load"}
         </Button>
       </Toolbar>
+      }
+    >
       <Banners state={state} />
       <Body state={state} />
       <DiscardModal
@@ -120,7 +125,24 @@ function RibbonWorkbenchPage() {
         onConfirm={state.confirmPublish}
         onCancel={state.cancelPublish}
       />
-    </div>
+      <ReviewModal
+        open={state.reviewOpen}
+        friendlyName={data?.solution.friendlyName ?? ""}
+        changeList={state.changeList}
+        problems={state.problems}
+        checking={state.checking}
+        checkError={state.checkError}
+        tableName={tableName}
+        otherComponents={data?.otherComponents ?? []}
+        canPublish={!!data?.canPublish}
+        onSelectProblem={(problem) => {
+          state.closeReview();
+          state.selectProblem(problem);
+        }}
+        onPublish={state.confirmPublish}
+        onClose={state.closeReview}
+      />
+    </ToolSurface>
   );
 }
 
@@ -248,7 +270,7 @@ function Body({ state }: { state: RibbonWorkbenchState }) {
 
   return (
     <Group orientation="horizontal" className="flex min-h-0 flex-1">
-      <Panel defaultSize="240px" minSize="180px" className="flex min-h-0 min-w-0 flex-col bg-surface">
+      <Panel defaultSize="220px" minSize="160px" className="flex min-h-0 min-w-0 flex-col bg-surface">
         <TablesPane
           tables={state.tables}
           query={state.tableQuery}
@@ -263,7 +285,7 @@ function Body({ state }: { state: RibbonWorkbenchState }) {
         <Workspace state={state} />
       </Panel>
       <Separator aria-label="Resize details pane" className="w-1 cursor-col-resize bg-raised hover:bg-accent active:bg-accent" />
-      <Panel defaultSize="380px" minSize="280px" className="flex min-h-0 min-w-0 flex-col overflow-auto bg-surface p-3">
+      <Panel defaultSize="400px" minSize="300px" className="flex min-h-0 min-w-0 flex-col overflow-auto bg-surface p-4">
         <DetailsPane state={state} />
       </Panel>
     </Group>
@@ -272,11 +294,6 @@ function Body({ state }: { state: RibbonWorkbenchState }) {
 
 function Workspace({ state }: { state: RibbonWorkbenchState }) {
   const { base, currentDiff, selection } = state;
-  const notSupported = state.selectedTable?.ribbonNotSupported ?? false;
-  const solutionCommands = useMemo(
-    () => new Set(items(currentDiff, "command").map((node) => attr(node, "Id") ?? "")),
-    [currentDiff],
-  );
   const baseCommandRefs = useMemo(
     () => baseCommandIds(buildCommandBar(base?.tabs ?? [], state.loadedDiff, currentDiff, null).tabs),
     [base, currentDiff, state.loadedDiff],
@@ -288,42 +305,8 @@ function Workspace({ state }: { state: RibbonWorkbenchState }) {
   );
   const select = (kind: "command" | "enableRule" | "displayRule" | "label") => (id: string) => state.setSelection({ kind, id });
   const selectedId = (kind: string) => (selection?.kind === kind ? selection.id : null);
-  const baseLoading = state.baseLoading && !notSupported;
 
   const tabs = [
-    {
-      value: "commandBar",
-      label: "Command bar",
-      content: (
-        <div className="flex h-full min-h-0 flex-col">
-          {state.readOnlyReason && !notSupported && state.selectedKey ? (
-            <div className="px-3 pt-2">
-              <Alert tone="info">{state.readOnlyReason}</Alert>
-            </div>
-          ) : null}
-          <CommandBarView
-            commandBar={state.commandBar}
-            labels={state.labels}
-            location={state.location}
-            locationOptions={state.locationOptions}
-            onLocationChange={state.setLocation}
-            loading={baseLoading}
-            error={state.baseError}
-            onRetry={state.retryBase}
-            notSupported={notSupported}
-            selectedId={selectedId("control")}
-            onSelect={(id) => state.setSelection({ kind: "control", id })}
-            canEdit={state.canEdit}
-            solutionCommands={solutionCommands}
-            onAdd={state.addChild}
-            onHide={state.hideNode}
-            onShow={state.showNode}
-            onCustomise={state.customiseCommand}
-            onDelete={state.deleteNode}
-          />
-        </div>
-      ),
-    },
     {
       value: "commands",
       label: "Commands",
@@ -398,13 +381,50 @@ function Workspace({ state }: { state: RibbonWorkbenchState }) {
       : []),
   ];
 
+  const libraryOpen = state.tab !== "commandBar";
+  const libraryTab = state.tab === "commandBar" || (state.tab === "problems" && !state.problems) ? "commands" : state.tab;
+  const views = [
+    { value: "commandBar", label: "Command bar", icon: LayoutPanelTop },
+    { value: "library", label: "Commands and rules", icon: Library },
+  ] as const;
+
   return (
-    <Tabs
-      aria-label={state.selectedKey === APPLICATION_KEY ? "Application ribbon" : state.selectedTable?.displayName ?? "Table"}
-      className="h-full"
-      items={tabs}
-      value={state.tab === "problems" && !state.problems ? "commandBar" : state.tab}
-      onValueChange={(value) => state.setTab(value as WorkspaceTab)}
-    />
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex items-center gap-1 border-b border-line px-3 py-1.5" role="tablist" aria-label="View">
+        <h2 className="mr-3 truncate text-sm font-semibold text-fg-strong">
+          {state.selectedKey === APPLICATION_KEY ? "Application ribbon" : state.selectedTable?.displayName ?? "Table"}
+        </h2>
+        {views.map((view) => {
+          const active = view.value === "library" ? libraryOpen : !libraryOpen;
+          return (
+            <button
+              key={view.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => state.setTab(view.value === "library" ? (libraryTab as WorkspaceTab) : "commandBar")}
+              className={cn(
+                "flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs",
+                active ? "bg-accent-soft text-fg-strong" : "text-fg-muted hover:bg-hover hover:text-fg",
+              )}
+            >
+              <view.icon size={14} aria-hidden="true" />
+              {view.label}
+            </button>
+          );
+        })}
+      </div>
+      {libraryOpen ? (
+        <Tabs
+          aria-label="Commands and rules"
+          className="min-h-0 flex-1"
+          items={tabs}
+          value={libraryTab}
+          onValueChange={(value) => state.setTab(value as WorkspaceTab)}
+        />
+      ) : (
+        <CommandBarCanvas state={state} />
+      )}
+    </div>
   );
 }

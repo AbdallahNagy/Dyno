@@ -601,3 +601,20 @@ All editors use `Field` with `Input`, `Select`, `Textarea` and `Checkbox`. Ids, 
 - **Tool name.** You asked for "Ribbon Workbench", and the researcher recommends "Command Bar Editor" to avoid the plugin's product name. The UX section uses `Command Bar Editor` for the sidebar title, tab title and public listing, and keeps the id `ribbon-workbench`. Confirm the title, or name another one.
 
   - **Answer (user, 2026-10-19):** Use "Ribbon Editor" as the sidebar title, tab title and public listing name. Keep the id `ribbon-workbench`. This replaces "Command Bar Editor" wherever earlier sections use it.
+
+### UX revision: visual editor (2026-12)
+
+This replaces the tree-and-forms parts of `### UX` above. The sidecar, the model, the states and the publish flow are unchanged.
+
+**Goal.** A developer sees the command bar the way users see it, clicks a button, and reads in plain words what it does and when it shows. Editing happens on that button, not across separate lists.
+
+- **Command bar view** (default). A segmented control picks `Form`, `Home grid` or `Subgrid`. The main tab is drawn as a command bar: its groups side by side with a divider between them, each group's buttons in sequence order with an icon and label. Built-in labels that point at `$Resources` are named from the id and shown in italics. A dashed `+` at the end of each group adds a button, dropdown or split button there. Selecting a dropdown or split button opens its menu under the bar, with a `+` per menu section. Markers: an accent border for buttons the solution adds, a dashed struck-through chip for hidden ones, and a dot for a changed command. `Find a button` dims the others, and `Show hidden buttons` toggles hidden ones. Other tabs sit in a collapsed `Other tabs` section.
+- **Button inspector** (right pane), in this order:
+  - A header with the icon, the label, the kind and source badges and the id.
+  - `Hide this button` or `Show again` for a built-in button, and `Delete` for one the solution adds.
+  - `Appearance`: label, tooltip, position, and icons. These are read-only for built-in buttons.
+  - `When clicked`: each action as a sentence, such as "Runs approve from new_/js/account.js with PrimaryControl". A built-in command offers `Customise`. The solution's own command offers `Edit actions` and a command picker. A new button without a command offers `Give it a command`.
+  - `Shows when` (display rules) and `Enabled when` (enable rules): each rule as a card of plain-language conditions joined by "and". The solution's own rules edit inline. `Add` links an existing rule or creates a new one. With no rules, the section reads "Always shown." or "Always enabled."
+- **Commands and rules** view: the earlier Commands, Enable rules, Display rules, Labels and Problems tables, kept for browsing and bulk work.
+- **Review and publish** replaces `Validate` and the publish confirmation. A dialog lists the pending changes per table in words, such as "Added button “Approve”" or "Hid “Delete”". It runs the check automatically and shows problems. Clicking a problem goes to it. `Publish` stays disabled while there are errors.
+- Rule wording covers the common rule types. Unknown types fall back to "Type: attribute value". Built-in labels are a best guess from the id, because `RetrieveEntityRibbon` does not return `$Resources` strings.

@@ -6,6 +6,7 @@ import { customControl, groupLayout, usedBy } from "../../model/edits";
 import { attr, descendants } from "../../model/node";
 import { knownIds } from "../../model/rows";
 import { ITEM_TAB, type RibbonWorkbenchState } from "../../state/useRibbonWorkbench";
+import { ButtonInspector, type RuleLookup } from "./ButtonInspector";
 import { CommandEditor } from "./CommandEditor";
 import { ControlEditor } from "./ControlEditor";
 import { LabelEditor } from "./LabelEditor";
@@ -34,6 +35,30 @@ export function DetailsPane({ state }: { state: RibbonWorkbenchState }) {
     };
   }, [appBase, appDiff, base, currentDiff]);
 
+  const rules = useMemo<RuleLookup>(() => {
+    const sources = (kind: "enableRule" | "displayRule") => ({
+      own: items(currentDiff, kind),
+      other: [
+        ...items(appDiff, kind),
+        ...((kind === "enableRule" ? base?.enableRules : base?.displayRules) ?? []),
+        ...((kind === "enableRule" ? appBase?.enableRules : appBase?.displayRules) ?? []),
+      ],
+    });
+    return {
+      find: (kind, id) => {
+        const { own, other } = sources(kind);
+        const mine = own.find((node) => attr(node, "Id") === id);
+        if (mine) return { node: mine, own: true };
+        const found = other.find((node) => attr(node, "Id") === id);
+        return found ? { node: found, own: false } : null;
+      },
+      available: (kind) => {
+        const { own, other } = sources(kind);
+        return sortIds([...own, ...other].map((node) => attr(node, "Id") ?? ""));
+      },
+    };
+  }, [appBase, appDiff, base, currentDiff]);
+
   if (!selection) {
     return <EmptyState className="flex-1" title="Select a button, command, rule or label to see its details." />;
   }
@@ -53,6 +78,39 @@ export function DetailsPane({ state }: { state: RibbonWorkbenchState }) {
       const node = state.selectedNode;
       if (!node || !currentDiff && node.source === "custom") return notFound;
       const element = node.source === "custom" ? customControl(currentDiff!, node.id) ?? node.element : node.element;
+      if (node.type === "button" || node.type === "flyout" || node.type === "splitButton" || node.type === "control") {
+        const commandId = attr(element, "Command");
+        const own = commandId ? findItem(currentDiff, "command", commandId) : null;
+        const published = commandId
+          ? [...items(appDiff, "command"), ...(base?.commands ?? []), ...(appBase?.commands ?? [])].find((item) => attr(item, "Id") === commandId) ?? null
+          : null;
+        return (
+          <ButtonInspector
+            key={node.id}
+            node={node}
+            element={element}
+            labels={state.labels}
+            canEdit={canEdit}
+            readOnlyReason={state.readOnlyReason}
+            command={own ? { node: own, own: true } : published ? { node: published, own: false } : null}
+            commandIds={lists.commandIds}
+            labelIds={lists.labelIds}
+            rules={rules}
+            ruleTypes={state.data?.ruleTypes ?? []}
+            onChangeControl={(next) => state.updateControl(node.id, next)}
+            onSetCommand={(id) => state.setControlCommand(node.id, id)}
+            onCreateCommand={() => state.createCommandForControl(node.id)}
+            onCustomiseCommand={(id) => state.customiseCommand(id, { stay: true })}
+            onChangeCommand={(next) => commandId && state.updateItem("command", commandId, next)}
+            onChangeRule={(kind, id, next) => state.updateItem(kind, id, next)}
+            onLinkRule={(kind, id) => commandId && state.linkRule(commandId, kind, id)}
+            onUnlinkRule={(kind, id) => commandId && state.unlinkRule(commandId, kind, id)}
+            onHide={() => state.hideNode(node)}
+            onShow={() => state.showNode(node.id)}
+            onDelete={() => state.deleteNode(node)}
+          />
+        );
+      }
       return (
         <ControlEditor
           key={node.id}

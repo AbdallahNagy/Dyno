@@ -77,9 +77,9 @@ function handlers(load: LoadResponse = loadFixture()) {
   ];
 }
 
-/** A tree row by the id it shows. Tree item names include their children, so look up by the id text. */
-function treeItem(id: string): HTMLElement {
-  return screen.getByText(id, { selector: "span" }).closest("li") as HTMLElement;
+/** A button in the command bar preview, by the label it shows. */
+function chip(name: string | RegExp): HTMLElement {
+  return within(screen.getByRole("region", { name: "Command bar preview" })).getByRole("button", { name });
 }
 
 /** Radix tabs switch on mousedown. */
@@ -100,16 +100,29 @@ async function loadSolution(user = userEvent.setup(), render = true) {
 async function openAccount(user = userEvent.setup()) {
   await loadSolution(user);
   await user.click(screen.getByRole("button", { name: /^Account\s*account/ }));
-  await screen.findByText("new.account.Hello.Button");
+  await screen.findByRole("toolbar", { name: "Accounts buttons" });
   return user;
 }
 
 /** Radix opens the menu on pointerdown, which jsdom does not send, so open it from the keyboard. */
-async function openMenu(_user: ReturnType<typeof userEvent.setup>, label: string) {
-  const trigger = screen.getByRole("button", { name: `Actions for ${label}` });
+async function openMenu(name: string) {
+  const trigger = screen.getByRole("button", { name });
   trigger.focus();
   fireEvent.keyDown(trigger, { key: "Enter" });
   return screen.findByRole("menu");
+}
+
+/** Selects the published Delete button and hides it. */
+async function hideDelete(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(chip("Delete"));
+  await user.click(screen.getByRole("button", { name: "Hide this button" }));
+}
+
+async function reviewAndPublish(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Review and publish" }));
+  const dialog = await screen.findByRole("dialog", { name: "Review and publish" });
+  await within(dialog).findByText("No problems found.");
+  return dialog;
 }
 
 describe("Ribbon Editor", () => {
@@ -169,17 +182,33 @@ describe("Ribbon Editor", () => {
     ]);
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
     expect(screen.getByLabelText("tool statuses")).toHaveTextContent("new_RibbonEdits: 3 tables");
-    expect(await screen.findByText("Advanced find")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Advanced find" })).toBeInTheDocument();
   });
 
-  it("shows the table's command bar with the solution's button once and labels resolved", async () => {
+  it("draws the table's command bar in order, with the solution's button once", async () => {
     await openAccount();
 
-    expect(screen.getAllByText("new.account.Hello.Button")).toHaveLength(1);
-    const hello = treeItem("new.account.Hello.Button");
-    expect(within(hello).getByText("Hello")).toBeInTheDocument();
-    expect(within(hello).getByText("Custom")).toBeInTheDocument();
+    const bar = screen.getByRole("toolbar", { name: "Accounts buttons" });
+    expect(within(bar).getAllByRole("button", { pressed: false }).map((button) => button.getAttribute("aria-label"))).toEqual([
+      "New",
+      "Delete",
+      "Hello",
+    ]);
     expect(baseReads).toContain("account");
+  });
+
+  it("explains a button in plain words when it is clicked", async () => {
+    const user = await openAccount();
+    await user.click(chip("Hello"));
+
+    expect(screen.getByRole("heading", { name: "Hello" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Hello" }).parentElement).toHaveTextContent("Added by this solution");
+    const clicked = screen.getByRole("region", { name: "When clicked" });
+    expect(within(clicked).getByText("Runs hello from new_/scripts/hello.js with PrimaryControl")).toBeInTheDocument();
+    const shows = screen.getByRole("region", { name: "Shows when" });
+    expect(within(shows).getByText("The user has Write privilege (Basic) on this table")).toBeInTheDocument();
+    const enabled = screen.getByRole("region", { name: "Enabled when" });
+    expect(within(enabled).getByText("The record has been saved")).toBeInTheDocument();
   });
 
   it("does not read the command bar of a table without one", async () => {
@@ -192,45 +221,53 @@ describe("Ribbon Editor", () => {
 
   it("hides a published button, counts the change, and shows it again", async () => {
     const user = await openAccount();
-    const menu = await openMenu(user, "Delete");
-    await user.click(within(menu).getByRole("menuitem", { name: "Hide" }));
+    await hideDelete(user);
 
-    expect(within(treeItem("Mscrm.HomepageGrid.account.Delete")).getByText("Hidden")).toBeInTheDocument();
+    expect(chip("Delete (hidden)")).toBeInTheDocument();
     expect(screen.getByText("1 unsaved change")).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Tables" })).getByText("Edited")).toBeInTheDocument();
 
-    const again = await openMenu(user, "Delete");
-    await user.click(within(again).getByRole("menuitem", { name: "Show again" }));
+    await user.click(screen.getByRole("button", { name: "Show again" }));
     expect(screen.queryByText("1 unsaved change")).not.toBeInTheDocument();
   });
 
-  it("adds a button with a prefixed id and opens it in Details", async () => {
+  it("adds a button in place, names it, and gives it a command and a rule", async () => {
     const user = await openAccount();
-    const menu = await openMenu(user, "Actions");
-    await user.click(within(menu).getByRole("menuitem", { name: "Add button" }));
+    const menu = await openMenu("Add to Actions");
+    await user.click(within(menu).getByRole("menuitem", { name: "Button" }));
 
-    expect(await screen.findByDisplayValue("new.account.Button1")).toBeInTheDocument();
-    const label = screen.getByRole("textbox", { name: "Label" });
-    expect(label).toHaveValue("New button");
-    fireEvent.change(label, { target: { value: "Approve" } });
-    expect(within(treeItem("new.account.Button1")).getByText("Approve")).toBeInTheDocument();
-    expect(within(treeItem("new.account.Button1")).getByText("Custom")).toBeInTheDocument();
+    expect(chip("New button")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("new.account.Button1")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Label" }), { target: { value: "Approve" } });
+    expect(chip("Approve")).toBeInTheDocument();
+
+    expect(screen.getByText("This button does not do anything yet.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Give it a command" }));
+    expect(screen.getByText("Runs a JavaScript function that is not set yet")).toBeInTheDocument();
+    expect(screen.getByText("Always shown.")).toBeInTheDocument();
+
+    const add = await openMenu("Add display rule");
+    await user.click(within(add).getByRole("menuitem", { name: "New display rule" }));
+    const shows = screen.getByRole("region", { name: "Shows when" });
+    expect(within(shows).getByText("new.account.DisplayRule1")).toBeInTheDocument();
+    expect(within(shows).getByText("No conditions yet, so this rule always passes.")).toBeInTheDocument();
   });
 
-  it("customises a published command and opens it in the Commands tab", async () => {
+  it("customises a published command from the button", async () => {
     const user = await openAccount();
-    const menu = await openMenu(user, "New");
-    await user.click(within(menu).getByRole("menuitem", { name: "Customise command" }));
+    await user.click(chip("New"));
+    const clicked = screen.getByRole("region", { name: "When clicked" });
+    expect(within(clicked).getByText("Built-in")).toBeInTheDocument();
+    await user.click(within(clicked).getByRole("button", { name: "Customise" }));
 
-    expect(await screen.findByRole("tab", { name: "Commands", selected: true })).toBeInTheDocument();
-    const table = screen.getByRole("table");
-    expect(within(table).getByText("Mscrm.NewRecordFromGrid")).toBeInTheDocument();
-    expect(within(table).getByText("Customised")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("Mscrm.NewRecordFromGrid")).toBeInTheDocument();
+    expect(within(clicked).getByText("In this solution")).toBeInTheDocument();
+    expect(within(clicked).getByRole("button", { name: "Edit actions" })).toBeInTheDocument();
+    expect(screen.getByText("1 unsaved change")).toBeInTheDocument();
   });
 
   it("marks a reference to a rule that is not defined", async () => {
     const user = await openAccount();
+    await user.click(screen.getByRole("tab", { name: "Commands and rules" }));
     selectTab("Commands");
     await user.click(await screen.findByText("new.account.Hello.Command"));
 
@@ -241,7 +278,7 @@ describe("Ribbon Editor", () => {
     expect(within(display).getByText("Mscrm.CanDeletePrimary")).toBeInTheDocument();
   });
 
-  it("validates the changed tables and opens Problems on errors", async () => {
+  it("reviews the changes in words, blocks publishing on errors, and opens a problem", async () => {
     const sent: DiffsRequest[] = [];
     const problem: Problem = { severity: "error", table: "account", item: "new.account.Hello.Command", problem: "Display rule new_IsOwner is not defined." };
     httpServer.use(http.post(`${API}/validate`, async ({ request }) => {
@@ -249,19 +286,21 @@ describe("Ribbon Editor", () => {
       return HttpResponse.json({ problems: [problem] });
     }));
     const user = await openAccount();
-    const menu = await openMenu(user, "Delete");
-    await user.click(within(menu).getByRole("menuitem", { name: "Hide" }));
-    await user.click(screen.getByRole("button", { name: "Validate" }));
+    await hideDelete(user);
+    await user.click(screen.getByRole("button", { name: "Review and publish" }));
 
-    expect(await screen.findByText("1 problem found.")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Review and publish" });
+    expect(within(dialog).getByText("Hid “Delete”")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Display rule new_IsOwner is not defined.")).toBeInTheDocument();
     expect(Object.keys(sent[0]!.diffs)).toEqual(["account"]);
-    expect(screen.getByRole("tab", { name: "Problems (1)", selected: true })).toBeInTheDocument();
-    await user.click(screen.getByText("Display rule new_IsOwner is not defined."));
+    expect(within(dialog).getByRole("button", { name: "Publish" })).toBeDisabled();
+
+    await user.click(within(dialog).getByText("Display rule new_IsOwner is not defined."));
     expect(await screen.findByRole("tab", { name: "Commands", selected: true })).toBeInTheDocument();
     expect(screen.getByDisplayValue("new.account.Hello.Command")).toBeInTheDocument();
   });
 
-  it("publishes after validation and confirmation, shows progress, and reloads", async () => {
+  it("publishes after the review, shows progress, and reloads", async () => {
     const published: PublishRequest[] = [];
     let polls = 0;
     httpServer.use(
@@ -276,11 +315,8 @@ describe("Ribbon Editor", () => {
       }),
     );
     const user = await openAccount();
-    const menu = await openMenu(user, "Delete");
-    await user.click(within(menu).getByRole("menuitem", { name: "Hide" }));
-    await user.click(screen.getByRole("button", { name: "Publish" }));
-
-    const dialog = await screen.findByRole("dialog", { name: "Publish command bar changes" });
+    await hideDelete(user);
+    const dialog = await reviewAndPublish(user);
     expect(within(dialog).getByText(/re-imports the solution Ribbon edits/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Publish" }));
 
@@ -306,10 +342,8 @@ describe("Ribbon Editor", () => {
       }),
     );
     const user = await openAccount();
-    const menu = await openMenu(user, "Delete");
-    await user.click(within(menu).getByRole("menuitem", { name: "Hide" }));
-    await user.click(screen.getByRole("button", { name: "Publish" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
+    await hideDelete(user);
+    await user.click(within(await reviewAndPublish(user)).getByRole("button", { name: "Publish" }));
 
     expect(await screen.findByText(/imported but not published/, {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByText("Publish blew up")).toBeInTheDocument();
@@ -325,10 +359,8 @@ describe("Ribbon Editor", () => {
       http.get(`${API}/jobs/job-3`, () => HttpResponse.json(job({ status: "failed", message: "The solution could not be imported.", errors: ["Account: Bad ribbon"] }))),
     );
     const user = await openAccount();
-    const menu = await openMenu(user, "Delete");
-    await user.click(within(menu).getByRole("menuitem", { name: "Hide" }));
-    await user.click(screen.getByRole("button", { name: "Publish" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Publish" }));
+    await hideDelete(user);
+    await user.click(within(await reviewAndPublish(user)).getByRole("button", { name: "Publish" }));
 
     expect(await screen.findByText("The solution could not be imported.", {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByText("Account: Bad ribbon")).toBeInTheDocument();
@@ -337,8 +369,7 @@ describe("Ribbon Editor", () => {
 
   it("asks before discarding changes and before switching solution", async () => {
     const user = await openAccount();
-    const menu = await openMenu(user, "Delete");
-    await user.click(within(menu).getByRole("menuitem", { name: "Hide" }));
+    await hideDelete(user);
 
     await user.selectOptions(screen.getByLabelText("Solution"), "new_Other");
     const dialog = await screen.findByRole("dialog");
@@ -356,9 +387,10 @@ describe("Ribbon Editor", () => {
     const user = await openAccount();
 
     expect(screen.getAllByText("You can look at command bars but not publish changes.").length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
-    const menu = await openMenu(user, "Delete");
-    expect(within(menu).getByRole("menuitem", { name: "Hide" })).toHaveAttribute("data-disabled");
+    expect(screen.getByRole("button", { name: "Review and publish" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Add to Actions" })).not.toBeInTheDocument();
+    await user.click(chip("Delete"));
+    expect(screen.getByRole("button", { name: "Hide this button" })).toBeDisabled();
   });
 
   it("warns about other components and shows a load error with Retry", async () => {
