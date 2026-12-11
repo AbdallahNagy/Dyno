@@ -98,6 +98,20 @@ interface XrmGlobal {
 }
 
 /**
+ * Calls an `Xrm` method and returns undefined if it is missing or throws.
+ * Dynamics 365 throws from controls that aren't ready, for example a quick
+ * view form whose metadata hasn't loaded (SUBFORM_METADATA_NOT_LOADED), so
+ * every per-control call must go through this.
+ */
+export function read<T>(run: () => T): T | undefined {
+  try {
+    return run()
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * The form open in the page, or null. `Xrm.Page` is deprecated but it is the
  * only way to reach the form context from outside a form event handler.
  */
@@ -131,11 +145,7 @@ export function getOrgInfo(win: Window = window): OrgInfo | null {
 
 /** Identifies one form on one record, so the page script notices navigation. */
 export function formKey(form: FormContext): string {
-  let formId = ''
-  try {
-    formId = form.ui.formSelector?.getCurrentItem()?.getId() ?? ''
-  } catch {
-    // Some forms (quick create) have no form selector.
-  }
-  return `${form.data.entity.getEntityName()}|${form.data.entity.getId()}|${formId}`
+  // Some forms (quick create) have no form selector.
+  const formId = read(() => form.ui.formSelector?.getCurrentItem()?.getId()) ?? ''
+  return `${read(() => form.data.entity.getEntityName()) ?? ''}|${read(() => form.data.entity.getId()) ?? ''}|${formId}`
 }

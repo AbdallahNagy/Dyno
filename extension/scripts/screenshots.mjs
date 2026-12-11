@@ -112,7 +112,6 @@ try {
   // 2. God mode
   await press('Names', false)
   await press('God mode', true)
-  await page.locator('[data-dyno-lens-mark]').first().waitFor()
   await settle()
   await shoot('2-god-mode.png')
   await press('God mode', false)

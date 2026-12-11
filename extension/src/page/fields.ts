@@ -1,15 +1,6 @@
 import { CHOICE_TYPES, MAX_VALUE_LENGTH, type FieldInfo, type FieldOption } from '../bridge/protocol'
 import type { PageDom } from './dom'
-import type { FormContext, XrmAttribute, XrmControl, XrmHandler, XrmLookupValue } from './xrm'
-
-/** Calls an optional `Xrm` method and returns undefined if it is missing or throws. */
-function read<T>(run: () => T): T | undefined {
-  try {
-    return run()
-  } catch {
-    return undefined
-  }
-}
+import { read, type FormContext, type XrmAttribute, type XrmControl, type XrmHandler, type XrmLookupValue } from './xrm'
 
 /** The form's controls for each column, keyed by logical name. */
 function controlsByAttribute(form: FormContext): Map<string, XrmControl[]> {
@@ -27,7 +18,8 @@ function controlsByAttribute(form: FormContext): Map<string, XrmControl[]> {
 function controlsOf(attribute: XrmAttribute, byAttribute: Map<string, XrmControl[]>): XrmControl[] {
   const own = read(() => attribute.controls?.get())
   if (own?.length) return own
-  return byAttribute.get(attribute.getName()) ?? []
+  const name = read(() => attribute.getName())
+  return (name && byAttribute.get(name)) || []
 }
 
 /** Prefers a visible control, because a hidden one can't take focus. */
@@ -148,7 +140,8 @@ export function focusField(form: FormContext, dom: PageDom, name: string): boole
   const tab = read(() => control.getParent?.()?.getParent?.())
   read(() => tab?.setFocus?.())
   read(() => control.setFocus?.())
-  dom.scrollToField(control.getName())
+  const controlName = read(() => control.getName())
+  if (controlName) dom.scrollToField(controlName)
   return true
 }
 

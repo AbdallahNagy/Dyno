@@ -11,7 +11,6 @@ describe('createPageDom', () => {
   it('reports when a target is not in the page', () => {
     const dom = createPageDom(document)
     expect(dom.addBadge({ kind: 'field', name: 'missing' }, 'missing')).toBe(false)
-    expect(dom.mark({ kind: 'section', name: 'missing' })).toBe(false)
   })
 
   it('copies the logical name when a badge is clicked', async () => {
@@ -22,19 +21,6 @@ describe('createPageDom', () => {
     document.querySelector<HTMLElement>('[data-dyno-lens-name]')!.click()
 
     expect(writeText).toHaveBeenCalledWith('telephone1')
-  })
-
-  it('restores the original outline when marks are removed', () => {
-    const dom = createPageDom(document)
-    const field = document.querySelector<HTMLElement>('[data-id="telephone1-FieldSectionItemContainer"]')!
-
-    dom.mark({ kind: 'field', name: 'telephone1' })
-    dom.mark({ kind: 'field', name: 'telephone1' })
-    expect(field.style.outline).toContain('dashed')
-
-    dom.removeMarks()
-    expect(field.style.outline).toBe('1px solid red')
-    expect(field.hasAttribute('data-dyno-lens-mark')).toBe(false)
   })
 
   it('adds one dot per changed field and removes them all', () => {

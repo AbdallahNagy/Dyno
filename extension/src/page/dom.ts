@@ -12,7 +12,6 @@
 import { tokens } from '../theme/tokens'
 
 const BADGE_ATTR = 'data-dyno-lens-name'
-const MARK_ATTR = 'data-dyno-lens-mark'
 const DOT_ATTR = 'data-dyno-lens-dot'
 
 export type Target = { kind: 'field' | 'tab' | 'section'; name: string }
@@ -21,9 +20,6 @@ export interface PageDom {
   /** Adds a logical-name badge to the target's label. Returns false if the label isn't in the page. */
   addBadge(target: Target, logicalName: string): boolean
   removeBadges(): void
-  /** Outlines the target to show god mode changed it. Returns false if it isn't in the page. */
-  mark(target: Target): boolean
-  removeMarks(): void
   /** Puts a dot before a field's label to show it changed. Returns false if the label isn't in the page. */
   addDot(controlName: string): boolean
   removeDots(): void
@@ -112,23 +108,6 @@ export function createPageDom(doc: Document = document): PageDom {
     },
     removeBadges() {
       doc.querySelectorAll(`[${BADGE_ATTR}]`).forEach((badge) => badge.remove())
-    },
-    mark(target) {
-      const container = findContainer(doc, target)
-      if (!container) return false
-      if (!container.hasAttribute(MARK_ATTR)) {
-        container.setAttribute(MARK_ATTR, container.style.outline)
-        container.style.outline = `1px dashed ${tokens['accent-text']}`
-        container.style.outlineOffset = '2px'
-      }
-      return true
-    },
-    removeMarks() {
-      doc.querySelectorAll<HTMLElement>(`[${MARK_ATTR}]`).forEach((el) => {
-        el.style.outline = el.getAttribute(MARK_ATTR) ?? ''
-        el.style.outlineOffset = ''
-        el.removeAttribute(MARK_ATTR)
-      })
     },
     addDot(controlName) {
       const container = findContainer(doc, { kind: 'field', name: controlName })

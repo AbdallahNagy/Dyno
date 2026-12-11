@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { fakeAttribute, fakeControl, fakeForm, fakeSection, fakeTab } from '../test/fakeXrm'
+import { fakeAttribute, fakeControl, fakeForm, fakeSection, fakeTab, throwingControl } from '../test/fakeXrm'
 import { createPageDom } from './dom'
 import { showNames } from './names'
 
@@ -78,5 +78,57 @@ describe('showNames when no label matches', () => {
     session.restore()
 
     expect([phone.label, header.label, section.label, tab.label]).toEqual(['Phone', 'Owner', 'Account information', 'Summary'])
+  })
+})
+
+describe('showNames with a control that is not ready', () => {
+  beforeEach(() => {
+    document.body.innerHTML = PAGE
+  })
+
+  it('skips a control that throws and badges the rest', () => {
+    const { phone, header, tab } = buildForm()
+    const form = fakeForm({ controls: [throwingControl(), phone, header], tabs: [tab] })
+
+    const session = showNames(form, createPageDom(document))
+
+    expect(session.mode).toBe('badges')
+    expect(badgeIn('telephone1-FieldSectionItemContainer')[0]?.textContent).toBe('telephone1')
+    expect(() => session.refresh()).not.toThrow()
+  })
+
+  it('falls back to the control name when getAttribute throws', () => {
+    const phone = fakeControl('telephone1', { label: 'Phone' })
+    phone.getAttribute = () => {
+      throw new TypeError("Cannot read properties of undefined (reading 'getAttribute')")
+    }
+    showNames(fakeForm({ controls: [phone] }), createPageDom(document))
+    expect(badgeIn('telephone1-FieldSectionItemContainer')[0]?.textContent).toBe('telephone1')
+  })
+
+  it('badges a control on refresh once it becomes ready', () => {
+    const { phone, header, tab } = buildForm()
+    let ready = false
+    const controls = [header]
+    const form = fakeForm({ controls, tabs: [tab] })
+    form.ui.controls.get = () => (ready ? [phone, header] : [throwingControl(), header])
+
+    const session = showNames(form, createPageDom(document))
+    expect(badgeIn('telephone1-FieldSectionItemContainer')).toHaveLength(0)
+
+    ready = true
+    session.refresh()
+    expect(badgeIn('telephone1-FieldSectionItemContainer')[0]?.textContent).toBe('telephone1')
+  })
+})
+
+describe('showNames fallback with a control that is not ready', () => {
+  it('still labels the controls that work', () => {
+    const { phone, tab } = buildForm()
+    const session = showNames(fakeForm({ controls: [throwingControl(), phone], tabs: [tab] }), createPageDom(document))
+    expect(session.mode).toBe('labels')
+    expect(phone.label).toBe('Phone (telephone1)')
+    session.restore()
+    expect(phone.label).toBe('Phone')
   })
 })

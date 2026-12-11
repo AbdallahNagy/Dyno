@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-import { fakeAttribute, fakeControl, fakeForm, fakeSection, fakeTab } from '../test/fakeXrm'
-import { fakeDom } from '../test/fakeDom'
+import { describe, expect, it } from 'vitest'
+import { fakeAttribute, fakeControl, fakeForm, fakeSection, fakeTab, throwingControl } from '../test/fakeXrm'
 import { enableGodMode } from './godMode'
 
 function buildForm() {
@@ -31,7 +30,7 @@ function buildForm() {
 describe('enableGodMode', () => {
   it('shows hidden things, unlocks controls and makes every column optional', () => {
     const f = buildForm()
-    const session = enableGodMode(f.form, fakeDom())
+    const session = enableGodMode(f.form)
 
     expect(f.tabs.hidden.visible).toBe(true)
     expect(f.hiddenSection.visible).toBe(true)
@@ -46,7 +45,7 @@ describe('enableGodMode', () => {
 
   it('restores exactly what it changed', () => {
     const f = buildForm()
-    const session = enableGodMode(f.form, fakeDom())
+    const session = enableGodMode(f.form)
     // The user locks a control that god mode left alone. Restore must not touch it.
     f.controls.normal.disabled = true
 
@@ -65,34 +64,25 @@ describe('enableGodMode', () => {
     expect(f.controls.normal.disabled).toBe(true)
   })
 
-  it('outlines only what it changed and clears the outlines on restore', () => {
-    const f = buildForm()
-    const dom = fakeDom()
-    const session = enableGodMode(f.form, dom)
-
-    const marked = vi.mocked(dom.mark).mock.calls.map(([target]) => `${target.kind}:${target.name}`)
-    expect(marked.sort()).toEqual(
-      [
-        'field:accountnumber',
-        'field:new_erpsynckey',
-        'field:new_secret',
-        'section:INTEGRATION_SECTION',
-        'tab:INTEGRATION_TAB',
-      ].sort(),
-    )
-
-    session.restore()
-    expect(dom.removeMarks).toHaveBeenCalled()
-  })
-
   it('keeps going when one control throws', () => {
     const f = buildForm()
     f.controls.hidden.setVisible = () => {
       throw new Error('not allowed')
     }
-    const session = enableGodMode(f.form, fakeDom())
+    const session = enableGodMode(f.form)
 
     expect(f.controls.locked.disabled).toBe(false)
     expect(session.changes).toBe(7)
+  })
+})
+
+describe('enableGodMode with a control that is not ready', () => {
+  it('skips the control that throws and changes the rest', () => {
+    const hidden = fakeControl('new_erpsynckey', { visible: false })
+    const form = fakeForm({ controls: [throwingControl(), hidden] })
+    const session = enableGodMode(form)
+    expect(hidden.visible).toBe(true)
+    session.restore()
+    expect(hidden.visible).toBe(false)
   })
 })
