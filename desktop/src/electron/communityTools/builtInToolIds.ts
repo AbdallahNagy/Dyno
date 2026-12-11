@@ -12,6 +12,7 @@ export const BUILT_IN_TOOL_IDS: readonly string[] = [
   "fetchxml-tester",
   "plugin-registration",
   "polymorphic-lookup-creator",
+  "ribbon-workbench",
   "solution-components-mover",
   "solution-layers-explorer",
   "translator",
