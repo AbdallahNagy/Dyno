@@ -87,6 +87,14 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     summary: "Create and edit polymorphic lookups.",
   },
   {
+    id: "ribbon-workbench",
+    title: "Ribbon Editor",
+    description:
+      "See a table's command bar as it looks in the app, click any button to see what it runs and when it shows, then add, hide or change buttons and publish only the changed tables.",
+    summary: "Edit command bar buttons visually.",
+    unreleased: true,
+  },
+  {
     id: "solution-components-mover",
     title: "Solution Components Mover",
     description:
