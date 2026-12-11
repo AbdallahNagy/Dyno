@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-11
+
 ### Added
 
 - **Bulk Data Updater.** A new tool that loads records from a view or FetchXML query, lets you pick some or all of them, and sets, clears or copies column values (or fills text columns from a `{column}` template), or changes their status and status reason. Runs go out in batches with Execute Multiple or Update Multiple, can skip records that already hold the new value, pause between batches, stop at the first error, and be cancelled. A log lists every record's result. Statuses that need a close or qualify action are not offered in bulk.
@@ -236,7 +238,8 @@ The first public beta, built for Windows.
 - **Data Migration.** Move data between Dataverse environments with a guided workflow.
 - **FetchXML Builder.** Build, run, and refine FetchXML queries.
 
-[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.0.1...v2.1.0
