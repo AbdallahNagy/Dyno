@@ -35,7 +35,6 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     description:
       "Load records from a view or FetchXML query, pick the ones you want, and set, clear or copy column values or change their status in batches you can pace and cancel.",
     summary: "Update columns or status on many records.",
-    unreleased: true,
   },
   {
     id: "bulk-workflow-execution",
