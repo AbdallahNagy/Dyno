@@ -10,6 +10,7 @@ const pages = [
   ...RELEASED_TOOLS.map((tool) => toolPath(tool.id)),
   "/lens/",
   "/lens/privacy/",
+  "/code-signing/",
   "/request-tool/",
   "/download/",
   "/changelog/",
