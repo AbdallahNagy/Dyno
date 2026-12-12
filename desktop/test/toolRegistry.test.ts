@@ -13,6 +13,7 @@ import { bulkWorkflowExecutionTool } from "../src/ui/tools/bulk-workflow-executi
 import { fetchXmlBuilderTool } from "../src/ui/tools/fetchxml-builder/tool";
 import { fetchXmlTesterTool } from "../src/ui/tools/fetchxml-tester/tool";
 import { attributeExplorerTool } from "../src/ui/tools/attribute-explorer/tool";
+import { earlyBoundGeneratorTool } from "../src/ui/tools/early-bound-generator/tool";
 import { dataMigrationTool } from "../src/ui/tools/data-migration/tool";
 import { environmentVariablesManagerTool } from "../src/ui/tools/environment-variables-manager/tool";
 import { pluginRegistrationTool } from "../src/ui/tools/plugin-registration/tool";
@@ -84,6 +85,7 @@ describe("tool registry", () => {
       "bulk-data-updater",
       "bulk-workflow-execution",
       "data-migration",
+      "early-bound-generator",
       "environment-variables-manager",
       "fetchxml-builder",
       "fetchxml-tester",
@@ -99,6 +101,7 @@ describe("tool registry", () => {
       "bulk-data-updater",
       "bulk-workflow-execution",
       "data-migration",
+      "early-bound-generator",
       "environment-variables-manager",
       "fetchxml-builder",
       "fetchxml-tester",
@@ -125,6 +128,9 @@ describe("tool registry", () => {
     expect(TOOL_REGISTRY["attribute-explorer"].title).toBe("Attribute Explorer");
     expect(TOOL_REGISTRY["attribute-explorer"].showInActivityBar).toBe(true);
     expect(TOOL_REGISTRY["data-migration"]).toBe(dataMigrationTool);
+    expect(TOOL_REGISTRY["early-bound-generator"]).toBe(earlyBoundGeneratorTool);
+    expect(earlyBoundGeneratorTool.allowMultipleInstances).toBe(true);
+    expect(earlyBoundGeneratorTool.showInActivityBar).toBe(true);
     expect(TOOL_REGISTRY["fetchxml-builder"]).toBe(fetchXmlBuilderTool);
     expect(TOOL_REGISTRY["fetchxml-tester"]).toBe(fetchXmlTesterTool);
     expect(TOOL_REGISTRY["plugin-registration"]).toBe(pluginRegistrationTool);

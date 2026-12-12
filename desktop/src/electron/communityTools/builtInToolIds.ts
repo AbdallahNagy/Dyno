@@ -7,6 +7,7 @@ export const BUILT_IN_TOOL_IDS: readonly string[] = [
   "bulk-data-updater",
   "bulk-workflow-execution",
   "data-migration",
+  "early-bound-generator",
   "environment-variables-manager",
   "fetchxml-builder",
   "fetchxml-tester",

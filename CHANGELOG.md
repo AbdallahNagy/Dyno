@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Early Bound Generator.** A new tool that writes one C# file of Dataverse logical names for the tables you pick: a static class per table with its logical name, a `Fields` class with a constant for every column (file and image columns included), and an enum for every choice, status, and multi-select choice column. The file has no SDK types or assembly attributes, so it compiles in any plug-in, custom workflow, or console project (C# 7.3 and later), and more than one generated file can live in the same project. The file records its namespace and tables at the top: **Open file…** selects them again, so regenerating a committed file is one click. Names and choice labels come from English when the environment has it, so every developer generates the same file.
+
 ## [2.3.0] - 2026-12-11
 
 ### Added
