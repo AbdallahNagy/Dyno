@@ -20,6 +20,7 @@ Prepare Release fails if `[Unreleased]` is empty, so a release always has notes.
 
 ### One-time setup
 
+- Windows code signing through SignPath Foundation is set up separately. See [code-signing.md](code-signing.md).
 - Turn on **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**, or Prepare Release cannot open the pull request.
 - Optional: GitHub does not start other workflows for pull requests opened with the default token, so Desktop CI runs only after the merge. To run it on the release pull request too, add a fine-grained personal access token with **Contents** and **Pull requests** write access to this repository as the `RELEASE_PR_TOKEN` secret.
 
