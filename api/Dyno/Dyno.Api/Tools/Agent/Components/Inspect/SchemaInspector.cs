@@ -292,7 +292,8 @@ public sealed class SchemaInspector(IAgentClient client)
             Format = format,
             MinValue = min,
             MaxValue = max,
-            Precision = precision,
+            // A system column can carry more (exchange rates have 12); a spec cannot set it, so it is left out.
+            Precision = precision <= TableSpecRules.MaxPrecision(type) ? precision : null,
             Behavior = behavior,
             Options = options,
             GlobalChoice = globalChoice,

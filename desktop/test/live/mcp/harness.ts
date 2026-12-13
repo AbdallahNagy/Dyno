@@ -67,6 +67,12 @@ export function loadLiveConfig(env: NodeJS.ProcessEnv = process.env): { config?:
 }
 
 /** Connects to the running Dyno MCP server as a plain MCP client. */
+/**
+ * Options for every tool call. The SDK gives up after 60 seconds, but an apply can wait up to 5 minutes for the
+ * person to approve and then run a solution import, so a call may take much longer.
+ */
+export const CALL_OPTIONS = { timeout: 15 * 60_000 };
+
 export async function connect(config: LiveConfig): Promise<Client> {
   const file = config.endpointFile ?? defaultEndpointFile();
   if (!existsSync(file)) throw new Error(`Dyno is not serving MCP: ${file} is missing. Start the app and turn on the MCP server.`);

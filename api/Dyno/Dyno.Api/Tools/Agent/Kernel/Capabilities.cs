@@ -24,6 +24,7 @@ public sealed record Capabilities(string Version, IReadOnlySet<string> Tables, b
         "fileattachment",         // file storage for file and image columns
         "plugintracelog",         // plug-in trace logs (9.0 and later)
         "flowrun",                // cloud flow run history (online)
+        "dvtablesearch",          // search rows Dataverse adds for each model-driven app (online)
     ];
 
     public bool HasTable(string logicalName) => Tables.Contains(logicalName);

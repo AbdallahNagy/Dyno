@@ -39,7 +39,7 @@ export default defineConfig({
     sourcemap: uploadSourceMaps ? 'hidden' : false,
   },
   server: {
-    port: 5123,
+    port: Number(process.env.DYNO_DEV_PORT) || 5123,
     strictPort: true
   }
 })

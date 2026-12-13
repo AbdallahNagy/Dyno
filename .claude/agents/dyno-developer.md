@@ -45,6 +45,8 @@ Reuse endpoints and shared contracts the brief names before adding new ones. Pro
 
 Tests use a fake Dataverse HTTP surface. Follow plugin registration: MSW handlers and local fixtures under the tool's tests, as in `desktop/src/ui/tools/plugin-registration/tests/`. Do not require organization credentials, connection secrets, or a live environment.
 
+After the automated checks pass, verify the tool in PL400 · dev as [`docs/live-verification.md`](../../docs/live-verification.md) describes: start this worktree's Dyno with `node scripts/live/dyno-dev.mjs start`, open the tool on PL400 · dev, and run each capability in the brief, including an error case. Remove the test data you made.
+
 From `desktop/`, run `npm test`, `npm run lint`, and `npm run build`, then `npm run check` as the aggregate gate. From `api/Dyno/`, run `dotnet test Dyno.sln`. From `website/`, run `pnpm install --frozen-lockfile` once and then `pnpm build`, which fails when the tool page is missing or its frontmatter is invalid.
 
 ## Output
@@ -56,7 +58,8 @@ Append these sections after the UX and Dataverse sections. Do not rewrite earlie
 - Files and endpoints added
 - Behavior taken from the brief
 - Commands run and their results
-- Any check you could not run, with the reason
+- **Verified in PL400 · dev:** what you did in the running tool and what you saw, per capability
+- Any check you could not run, with the concrete blocker
 
 ### Open questions
 

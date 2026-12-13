@@ -169,6 +169,10 @@ public static class FormLayoutWriter
         if (oldTabs is null) root.AddFirst(newTabs);
         else oldTabs.ReplaceWith(newTabs);
 
+        // Dataverse refuses IsUserDefined in a dashboard's FormXml (0x8004E303); forms need it.
+        if (components is not null)
+            newTabs.Descendants().Where(e => e.Name == "tab" || e.Name == "section").Attributes("IsUserDefined").Remove();
+
         var after = Summary(doc, editor);
         if (before == after) return null;
         var fieldsAfter = Fields(doc);
