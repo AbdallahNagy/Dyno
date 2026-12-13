@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Custom controls on form fields.** The `form_apply` MCP tool can show a field with a custom control, such as the toggle or a code component (PCF), on the web, tablet and phone, and can put it back to its default control. Dyno reads the control's manifest to bind the field and check its properties. `inspect_ui` shows the custom control on each form field.
+
 ## [2.3.0] - 2026-12-11
 
 ### Added

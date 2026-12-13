@@ -32,6 +32,7 @@ Read the form first (`inspect_ui` kind form). A new custom table's main form is 
 - Child records go in a "Related" tab: one `addSubgrid` per child table, with its `relationship` and a public view.
 - Leave system columns (created on, modified by) off the main form unless asked.
 - A quick create form (`formType` quickCreate) has one section with only the required and key fields, at most 6.
+- To show a field with a custom control (toggle, code component), use the `setControl` operation with the control's name and any required `controlParameters`. `removeControl` puts the field back to its default control. Never import a form through a carrier solution for this.
 
 ## Views
 
