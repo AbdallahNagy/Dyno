@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { connect, loadLiveConfig, shapeDifferences, shapeOf, type Sandbox } from "./harness";
+import { CALL_OPTIONS, connect, loadLiveConfig, shapeDifferences, shapeOf, type Sandbox } from "./harness";
 
 const { config, problem } = loadLiveConfig();
 if (problem) console.warn(`[mcp live] skipped: ${problem}`);
@@ -35,7 +35,17 @@ describe.skipIf(!config)("MCP live: online and on-premises parity", () => {
   });
 
   const call = async (tool: string, args: Record<string, unknown>) =>
-    (await client.callTool({ name: tool, arguments: args })) as ToolResult;
+    (await client.callTool({ name: tool, arguments: args }, undefined, CALL_OPTIONS)) as ToolResult;
+
+  // Removals that did not run, so a failed cleanup is reported instead of failing the next run.
+  const leftovers: string[] = [];
+  const cleanUp = async (args: Record<string, unknown>) => {
+    const removed = await call("remove", args);
+    const outcome = (removed.structuredContent as { outcome?: string; message?: string } | undefined) ?? {};
+    if (removed.isError || outcome.outcome !== "applied") {
+      leftovers.push(`${args.kind} ${args.name} on ${args.connection}: ${outcome.message ?? outcome.outcome ?? "error"}`);
+    }
+  };
 
   it("lists every sandbox connection with the right kind", async () => {
     const result = await call("connections_list", {});
@@ -101,12 +111,13 @@ describe.skipIf(!config)("MCP live: online and on-premises parity", () => {
         const inspected = await call("inspect_schema", { kind: "table", name: "pte_liveproject", ...on });
         const described = (inspected.structuredContent as { result: { table: unknown; columns: unknown[] } }).result;
         const roundTrip = await call("table_apply", { solution: "PowerToolsEvals", table: described.table, columns: described.columns, dryRun: true, ...on });
-        expect(roundTrip.structuredContent, `inspected spec on ${sandbox.name}`).toMatchObject({ outcome: "unchanged" });
+        // A dry run answers "planned"; an empty plan means nothing differs.
+        expect(roundTrip.structuredContent, `inspected spec on ${sandbox.name}`).toMatchObject({ outcome: "planned", remaining: { steps: [] } });
 
         shapes.push({ sandbox: sandbox.name, shape: shapeOf(first.structuredContent) });
       } finally {
         // Destructive, so a person approves it until sandbox connections can approve unattended.
-        await call("remove", { kind: "table", name: "pte_liveproject", ...on });
+        await cleanUp({ kind: "table", name: "pte_liveproject", ...on });
       }
     }
     for (const other of shapes.slice(1)) {
@@ -171,7 +182,7 @@ describe.skipIf(!config)("MCP live: online and on-premises parity", () => {
         expect(again.structuredContent, `${tool} again on ${sandbox.name}`).toMatchObject({ outcome: "unchanged" });
         shapes.push({ sandbox: sandbox.name, shape: shapeOf(first.structuredContent) });
       } finally {
-        await call("remove", { ...removal, ...on });
+        await cleanUp({ ...removal, ...on });
       }
     }
     for (const other of shapes.slice(1)) {
@@ -216,8 +227,8 @@ describe.skipIf(!config)("MCP live: online and on-premises parity", () => {
         const roundTrip = await call("flow_apply", { ...(read.structuredContent as { result: Record<string, unknown> }).result, solution: "PowerToolsEvals", ...on });
         expect(roundTrip.structuredContent, `inspected flow sent back on ${sandbox.name}`).toMatchObject({ outcome: "unchanged" });
       } finally {
-        await call("remove", { kind: "flow", name: "PTE Live Flow", ...on });
-        await call("remove", { kind: "connectionreference", name: "pte_livedataverse", ...on });
+        await cleanUp({ kind: "flow", name: "PTE Live Flow", ...on });
+        await cleanUp({ kind: "connectionreference", name: "pte_livedataverse", ...on });
       }
     }
   });
@@ -258,7 +269,7 @@ describe.skipIf(!config)("MCP live: online and on-premises parity", () => {
         expect(changed.structuredContent, `activated workflow changed on ${sandbox.name}`).toMatchObject({ outcome: "applied" });
         shapes.push({ sandbox: sandbox.name, shape: shapeOf(first.structuredContent) });
       } finally {
-        await call("remove", { kind: "process", name: "PTE Live Workflow", ...on });
+        await cleanUp({ kind: "process", name: "PTE Live Workflow", ...on });
       }
     }
     for (const other of shapes.slice(1)) {
@@ -292,5 +303,10 @@ describe.skipIf(!config)("MCP live: online and on-premises parity", () => {
       const forced = await call("solution_import", { path, force: true, ...on });
       expect(forced.structuredContent, `forced import on ${sandbox.name}`).toMatchObject({ outcome: "applied" });
     }
+  });
+
+  // Runs last: every lifecycle above removed what it created.
+  it("leaves nothing behind", () => {
+    expect(leftovers).toEqual([]);
   });
 });

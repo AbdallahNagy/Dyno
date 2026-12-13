@@ -145,8 +145,8 @@ public sealed class RemovePlanner(ISolutionLayersCache layersCache) : IComponent
             Effect = PlanEffect.Destructive,
             Detail = found.Id == Guid.Empty ? null : $"id {found.Id:D}",
             SolutionAware = false,
-            Request = DeleteRequest(kind, found, spec),
-            Action = DeleteAction(kind, found),
+            Request = kind == ComponentKind.App ? null : DeleteRequest(kind, found, spec),
+            Action = kind == ComponentKind.App ? DeleteAppAction(found.Id, context.Capabilities.HasTable(AppSearchTable)) : DeleteAction(kind, found),
         });
         return new Plan(steps, lockKeys: locks);
     }
@@ -165,6 +165,39 @@ public sealed class RemovePlanner(ISolutionLayersCache layersCache) : IComponent
             _ => new DeleteRequest { Target = new EntityReference(found.RecordTable!, found.Id) },
         };
     }
+
+    internal const string AppSearchTable = "dvtablesearch";
+    private const int SqlConstraintConflict = unchecked((int)0x80048D21);
+
+    /// <summary>
+    /// Online, Dataverse adds a dvtablesearch row that points at a new app a few seconds after it is created, and the
+    /// row blocks deleting the app (a SQL reference constraint). The rows belong to the app, so they go first; when one
+    /// appears between that and the delete, it is removed and the delete runs once more.
+    /// </summary>
+    private static Func<StepContext, CancellationToken, Task> DeleteAppAction(Guid id, bool hasSearch) => async (step, ct) =>
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            if (hasSearch)
+            {
+                var query = new QueryExpression(AppSearchTable) { NoLock = true, ColumnSet = new ColumnSet(false) };
+                query.Criteria.AddCondition("m365appmoduleid", ConditionOperator.Equal, id);
+                foreach (var row in (await step.Client.RetrieveMultipleAsync(query, ct)).Entities)
+                    await step.Client.DeleteAsync(AppSearchTable, row.Id, ct);
+            }
+
+            try
+            {
+                await step.Client.DeleteAsync("appmodule", id, ct);
+                return;
+            }
+            catch (System.ServiceModel.FaultException<OrganizationServiceFault> fault)
+                when (hasSearch && attempt < 3 && fault.Detail.ErrorCode == SqlConstraintConflict)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3), ct);
+            }
+        }
+    };
 
     private static Func<StepContext, CancellationToken, Task>? DeleteAction(ComponentKind kind, FoundComponent found)
     {

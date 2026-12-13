@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  CALL_OPTIONS,
   connect,
   countApprovals,
   defaultEndpointFile,
@@ -67,7 +68,7 @@ describe.skipIf(!config)("MCP agent evals", () => {
     if (scenario.phase > CURRENT_PHASE) return; // listed so the report shows what is still to come
 
     const call = (tool: string, args: Record<string, unknown>) =>
-      client.callTool({ name: tool, arguments: withConnection({ ...args, connection: "{connection}" }, sandbox.connection) });
+      client.callTool({ name: tool, arguments: withConnection({ ...args, connection: "{connection}" }, sandbox.connection) }, undefined, CALL_OPTIONS);
 
     for (const step of scenario.setup ?? []) await call(step.tool, step.arguments);
 

@@ -329,6 +329,23 @@ public sealed class RemovePlannerTests
     }
 
     [Fact]
+    public async Task An_app_loses_the_search_rows_dataverse_adds_for_it_first()
+    {
+        // Online, a dvtablesearch row points at each app and blocks deleting it (SQL reference constraint).
+        world.Features.Add("dvtablesearch");
+        var app = world.Add(new Entity("appmodule") { ["uniquename"] = "new_Sales", ["ismanaged"] = false });
+        var other = world.Add(new Entity("appmodule") { ["uniquename"] = "new_Service", ["ismanaged"] = false });
+        world.Add(new Entity("dvtablesearch") { ["m365appmoduleid"] = app.ToEntityReference() });
+        world.Add(new Entity("dvtablesearch") { ["m365appmoduleid"] = other.ToEntityReference() });
+
+        var result = await world.ApplyAsync(Family, new RemoveSpec { Kind = RemoveKind.App, Name = "new_Sales" });
+
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        Assert.Equal([other.Id], world.Table("appmodule").Select(a => a.Id));
+        Assert.Equal([other.Id], world.Table("dvtablesearch").Select(r => r.GetAttributeValue<EntityReference>("m365appmoduleid").Id));
+    }
+
+    [Fact]
     public async Task A_global_choice_option_is_deleted_by_value()
     {
         world.Schema.GlobalChoices["new_priority"] = SchemaWorld.Options((1, "Low"), (2, "High"));
