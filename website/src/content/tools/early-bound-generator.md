@@ -1,19 +1,19 @@
 ---
 seoTitle: "Early Bound Generator: Dataverse Logical Names in C# | Dyno"
-seoDescription: "Generate one C# file of Dataverse table, column, and choice logical names for plug-ins and custom workflows. No settings files, no SDK types. Free and open source."
+seoDescription: "Generate one C# file per Dataverse table with its column and choice logical names, straight into your source folder. No settings files, no SDK types. Free and open source."
 xrmToolBoxEquivalent: "Early Bound Generator"
 features:
-  - One C# file with a static class per table
+  - One C# file per table, written straight into a folder in your source code
   - A constant for every column logical name, file and image columns included
   - An enum for every choice, status, and multi-select choice column
   - No SDK types or assembly attributes, so it compiles in any project, C# 7.3 and later
-  - Open a file you generated before to pick the same tables again
-  - The same file for every developer, whatever their Dataverse language
+  - Pick the folder again and the tables it holds are already ticked
+  - The same files for every developer, whatever their Dataverse language
 ---
 
 ## Logical names you can commit
 
-Early Bound Generator turns the tables you pick into one C# file of constants. Each table gets a static class with its logical name, a `Fields` class with one constant per column, and an enum per choice column:
+Early Bound Generator writes one C# file per table into a folder you choose, such as `Model` in your plug-in project. Each table gets a static class with its logical name, a `Fields` class with one constant per column, and an enum per choice column:
 
 ```csharp
 var query = new QueryExpression(Account.EntityLogicalName)
@@ -23,11 +23,13 @@ var query = new QueryExpression(Account.EntityLogicalName)
 target[Account.Fields.IndustryCode] = new OptionSetValue((int)Account.IndustryCode.Accounting);
 ```
 
-A typo in a logical name becomes a compile error instead of a run-time fault, and renaming or removing a column shows up as a diff in source control.
+A typo in a logical name becomes a compile error instead of a run-time fault, and a new or removed column shows up as a diff in source control.
 
-## Regenerate in one click
+## The folder is the project
 
-The top of the file records its namespace and tables. Choose **Open file…**, pick the file in your repository, and choose **Generate**. The same tables are selected and the new file replaces the old one. Tables that no longer exist in the environment are named, so nothing drops out unnoticed.
+There is no settings file. Each generated file names its table at the top, so when you choose the folder again, or pick it from the recent list, the tables it already holds are ticked. Tick more tables if you need them and choose **Generate**: existing files are regenerated with the environment's current columns and choices, and new tables get new files. Files that did not change are left untouched.
+
+Early Bound Generator never deletes a file, and never overwrites a file it did not write.
 
 ## When to use it
 

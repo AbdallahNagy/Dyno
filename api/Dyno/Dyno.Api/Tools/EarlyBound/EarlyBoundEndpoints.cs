@@ -7,10 +7,24 @@ namespace Dyno.Api.Tools.EarlyBound;
 public static class EarlyBoundEndpoints
 {
     public const int MaxTables = 500;
-    public const string FileName = "DataverseNames.cs";
 
     public static IEndpointRouteBuilder MapEarlyBoundEndpoints(this IEndpointRouteBuilder app)
     {
+        // Reads the local folder only, so it needs no environment.
+        app.MapPost("/api/early-bound/folder", (EarlyBoundFolderRequest body) =>
+        {
+            var folder = body.Folder?.Trim();
+            if (EarlyBoundFolder.Validate(folder) is { } invalid) return Problem(invalid);
+            try
+            {
+                return Results.Ok(EarlyBoundFolder.Scan(folder!));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return Problem($"Could not read the folder: {ex.Message}");
+            }
+        });
+
         var group = app.MapGroup("/api/early-bound")
             .AddEndpointFilter<DataverseContextFilter>();
 
@@ -33,6 +47,9 @@ public static class EarlyBoundEndpoints
             DataverseClientFactory factory,
             CancellationToken ct) =>
         {
+            var folder = body.Folder?.Trim();
+            if (EarlyBoundFolder.Validate(folder) is { } invalid) return Problem(invalid);
+
             var ns = string.IsNullOrWhiteSpace(body.Namespace)
                 ? EarlyBoundCodeWriter.DefaultNamespace
                 : body.Namespace.Trim();
@@ -54,8 +71,16 @@ public static class EarlyBoundEndpoints
 
                 var found = tables.Select(table => table.LogicalName).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var missing = names.Where(name => !found.Contains(name)).ToList();
-                var code = EarlyBoundCodeWriter.Write(ns, tables);
-                return Results.Ok(new EarlyBoundGenerateResponse(FileName, code, tables.Count, missing));
+                var files = EarlyBoundFolder.Write(folder!, ns, tables);
+                return Results.Ok(new EarlyBoundGenerateResponse(folder!, files, missing));
+            }
+            catch (EarlyBoundFolderException ex)
+            {
+                return Problem(ex.Message);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return Problem($"Could not write the files: {ex.Message}");
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

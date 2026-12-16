@@ -23,7 +23,7 @@ public sealed class EarlyBoundCodeWriterTests
     [Fact]
     public void Writes_a_static_class_of_logical_names_per_table()
     {
-        var code = EarlyBoundCodeWriter.Write("Contoso.Model", [Account()]);
+        var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", Account());
 
         Assert.Contains("namespace Contoso.Model", code);
         Assert.Contains("/// <summary>Account</summary>\n    public static partial class Account\n", code);
@@ -36,7 +36,7 @@ public sealed class EarlyBoundCodeWriterTests
     [Fact]
     public void Has_no_sdk_types_or_assembly_attributes()
     {
-        var code = EarlyBoundCodeWriter.Write("Contoso.Model", [Account()]);
+        var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", Account());
 
         Assert.DoesNotContain("using ", code);
         Assert.DoesNotContain("[assembly:", code);
@@ -47,7 +47,7 @@ public sealed class EarlyBoundCodeWriterTests
     [Fact]
     public void Writes_choices_as_nested_enums_sorted_by_value()
     {
-        var code = EarlyBoundCodeWriter.Write("Contoso.Model", [Account()]);
+        var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", Account());
 
         Assert.Contains("/// <summary>Industry</summary>\n        public enum IndustryCode\n", code);
         var accounting = code.IndexOf("Accounting = 1,", StringComparison.Ordinal);
@@ -56,26 +56,24 @@ public sealed class EarlyBoundCodeWriterTests
     }
 
     [Fact]
-    public void Header_records_namespace_and_sorted_tables_for_regeneration()
+    public void Header_marks_the_file_and_names_its_table_and_namespace()
     {
-        var contact = new EarlyBoundTable("contact", "Contact", "Contact", []);
-        var code = EarlyBoundCodeWriter.Write("Contoso.Model", [contact, Account()]);
+        var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", Account());
 
-        Assert.Contains("\n// Namespace: Contoso.Model\n", code);
-        Assert.Contains("\n// Tables: account, contact\n", code);
+        Assert.Contains(EarlyBoundCodeWriter.Marker, code);
+        Assert.Contains("\n// Table: account\n// Namespace: Contoso.Model\n", code);
     }
 
     [Fact]
-    public void Output_is_the_same_whatever_order_the_metadata_arrives_in()
+    public void Output_is_the_same_whatever_order_the_columns_arrive_in()
     {
-        var contact = new EarlyBoundTable("contact", "Contact", "Contact", []);
         var account = Account();
         var reversed = account with { Columns = account.Columns.Reverse().ToList() };
 
         Assert.Equal(
-            EarlyBoundCodeWriter.Write("Contoso.Model", [account, contact]),
-            EarlyBoundCodeWriter.Write("Contoso.Model", [contact, reversed]));
-        Assert.DoesNotContain("\r", EarlyBoundCodeWriter.Write("Contoso.Model", [account]));
+            EarlyBoundCodeWriter.WriteFile("Contoso.Model", account),
+            EarlyBoundCodeWriter.WriteFile("Contoso.Model", reversed));
+        Assert.DoesNotContain('\r', EarlyBoundCodeWriter.WriteFile("Contoso.Model", account));
     }
 
     [Fact]
@@ -93,7 +91,7 @@ public sealed class EarlyBoundCodeWriterTests
                 new EarlyBoundColumn("new_state", "EntityLogicalName", "Clashes", [new EarlyBoundOption(1, "On")]),
             ]);
 
-        var code = EarlyBoundCodeWriter.Write("Contoso.Model", [table]);
+        var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", table);
 
         Assert.Contains("public const string Fields2 = \"new_fields\";", code);
         Assert.Contains("public const string class_ = \"new_class\";", code);
@@ -103,19 +101,17 @@ public sealed class EarlyBoundCodeWriterTests
         Assert.Contains("public enum EntityLogicalName2", code);
     }
 
-    [Fact]
-    public void Renames_table_classes_that_clash()
+    [Theory]
+    [InlineData("Account", "Account")]
+    [InlineData("new_Project", "new_Project")]
+    [InlineData("new-A", "new_A")]
+    [InlineData("class", "class_")]
+    [InlineData("Fields", "FieldsTable")]
+    [InlineData("EntityLogicalName", "EntityLogicalNameTable")]
+    public void Class_names_come_from_the_schema_name_alone(string schemaName, string expected)
     {
-        var code = EarlyBoundCodeWriter.Write("Contoso.Model",
-        [
-            new EarlyBoundTable("new_fields", "Fields", "Fields", []),
-            new EarlyBoundTable("new_a", "new_A", "A", []),
-            new EarlyBoundTable("new_a2", "new-A", "A2", []),
-        ]);
-
-        Assert.Contains("public static partial class Fields2", code);
-        Assert.Contains("public static partial class new_A\n", code);
-        Assert.Contains("public static partial class new_A2\n", code);
+        Assert.Equal(expected, EarlyBoundCodeWriter.ClassName(schemaName));
+        Assert.Equal(expected + ".cs", EarlyBoundCodeWriter.FileName(new EarlyBoundTable("x", schemaName, "X", [])));
     }
 
     [Fact]
@@ -134,7 +130,7 @@ public sealed class EarlyBoundCodeWriterTests
             ]),
         ]);
 
-        var code = EarlyBoundCodeWriter.Write("Contoso.Model", [table]);
+        var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", table);
 
         Assert.Contains("ValueMinus1 = -1,", code);
         Assert.Contains("Same = 1,", code);
@@ -149,7 +145,7 @@ public sealed class EarlyBoundCodeWriterTests
     {
         var table = new EarlyBoundTable("new_item", "new_Item", "R&D <items>", []);
 
-        var code = EarlyBoundCodeWriter.Write("Contoso.Model", [table]);
+        var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", table);
 
         Assert.Contains("/// <summary>R&amp;D &lt;items&gt;</summary>", code);
     }

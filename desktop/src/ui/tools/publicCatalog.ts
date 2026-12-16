@@ -54,7 +54,7 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     id: "early-bound-generator",
     title: "Early Bound Generator",
     description:
-      "Pick tables and get one C# file of their logical names: the table name, a constant for every column, and an enum for every choice, ready to commit with your plug-ins.",
+      "Pick a folder in your source code and the tables you need. Each table gets its own C# file of logical names: the table name, a constant for every column, and an enum for every choice, ready to commit with your plug-ins.",
     summary: "Generate C# constants for logical names.",
     unreleased: true,
   },

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiGet, apiPost } from "../../../shared/api/client";
-import type { GenerateRequest, GenerateResponse, TablesResponse } from "../model/types";
+import type { FolderResponse, GenerateRequest, GenerateResponse, TablesResponse } from "../model/types";
 import { earlyBoundKeys } from "./queryKeys";
 
 function connection(connectionId: string) {
@@ -18,6 +18,11 @@ export function useTables(connectionId: string | null) {
   });
 }
 
-export function generateCode(connectionId: string, request: GenerateRequest) {
+/** Lists the tables that already have a generated file in the folder. */
+export function scanFolder(connectionId: string, folder: string) {
+  return apiPost<FolderResponse>("/api/early-bound/folder", { folder }, connection(connectionId));
+}
+
+export function generateFiles(connectionId: string, request: GenerateRequest) {
   return apiPost<GenerateResponse>("/api/early-bound/generate", request, connection(connectionId));
 }

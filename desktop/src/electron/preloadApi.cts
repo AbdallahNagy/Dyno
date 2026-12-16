@@ -165,6 +165,7 @@ export function createPreloadApi(ipcRenderer: PreloadIpcRenderer, argv: readonly
     setUsageStatsEnabled: (enabled: boolean) => ipcRenderer.invoke("app-settings-set-usage-stats", enabled),
     setCrashReportsEnabled: (enabled: boolean) => ipcRenderer.invoke("app-settings-set-crash-reports", enabled),
     openSettingsFolder: (folder: string) => ipcRenderer.invoke("app-settings-open-folder", folder),
+    chooseFolder: (title: string) => ipcRenderer.invoke("dialog-choose-folder", title),
     onOpenAgents: (callback: () => void) => {
       const listener = () => callback();
       ipcRenderer.on("open-agents", listener);

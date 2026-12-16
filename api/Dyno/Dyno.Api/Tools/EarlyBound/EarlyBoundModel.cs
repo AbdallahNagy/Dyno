@@ -8,14 +8,34 @@ public sealed record EarlyBoundTableSummary(
 
 public sealed record EarlyBoundTablesResponse(IReadOnlyList<EarlyBoundTableSummary> Tables);
 
-public sealed record EarlyBoundGenerateRequest(string? Namespace, IReadOnlyList<string>? Tables);
+public sealed record EarlyBoundFolderRequest(string? Folder);
 
-/// <param name="MissingTables">Requested tables that this environment does not have.</param>
+/// <param name="Namespace">The namespace most generated files in the folder use, or null when there are none.</param>
+/// <param name="Files">One entry per table that already has a generated file in the folder.</param>
+public sealed record EarlyBoundFolderResponse(
+    string Folder,
+    string? Namespace,
+    IReadOnlyList<EarlyBoundFolderFile> Files);
+
+public sealed record EarlyBoundFolderFile(string Table, string FileName);
+
+public sealed record EarlyBoundGenerateRequest(string? Folder, string? Namespace, IReadOnlyList<string>? Tables);
+
+/// <param name="MissingTables">Requested tables that this environment does not have. Their files are left alone.</param>
 public sealed record EarlyBoundGenerateResponse(
-    string FileName,
-    string Code,
-    int TableCount,
+    string Folder,
+    IReadOnlyList<EarlyBoundWrittenFile> Files,
     IReadOnlyList<string> MissingTables);
+
+/// <param name="Status">One of <see cref="EarlyBoundFileStatus"/>.</param>
+public sealed record EarlyBoundWrittenFile(string Table, string FileName, string Status);
+
+public static class EarlyBoundFileStatus
+{
+    public const string Created = "created";
+    public const string Updated = "updated";
+    public const string Unchanged = "unchanged";
+}
 
 public sealed record EarlyBoundTable(
     string LogicalName,

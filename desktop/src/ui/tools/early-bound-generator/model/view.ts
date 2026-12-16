@@ -1,7 +1,8 @@
-import type { GeneratedFileHeader, TableSummary } from "./types";
+import type { FolderFile, Project, TableSummary } from "./types";
 
 export const DEFAULT_NAMESPACE = "Dataverse.Model";
-export const DEFAULT_FILE_NAME = "DataverseNames.cs";
+export const MAX_RECENT_PROJECTS = 8;
+const PROJECTS_KEY = "dyno.early-bound-generator.projects";
 
 const identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -38,33 +39,7 @@ export function setSelection(
   return next;
 }
 
-/**
- * Reads the `// Namespace:` and `// Tables:` lines the sidecar writes at the top of
- * a generated file. Returns null for a file this tool did not generate.
- */
-export function parseGeneratedFile(text: string): GeneratedFileHeader | null {
-  const lines = text.split(/\r?\n/, 40);
-  const value = (prefix: string) => {
-    const line = lines.find((item) => item.startsWith(prefix));
-    return line === undefined ? null : line.slice(prefix.length).trim();
-  };
-  const namespace = value("// Namespace: ");
-  const tables = value("// Tables: ");
-  if (namespace === null || tables === null) return null;
-
-  const names = [
-    ...new Set(
-      tables
-        .split(",")
-        .map((name) => name.trim().toLowerCase())
-        .filter(Boolean),
-    ),
-  ];
-  if (names.length === 0) return null;
-  return { namespace, tables: names };
-}
-
-/** Splits loaded tables into those this environment has and those it does not. */
+/** Splits the tables a folder holds into those this environment has and those it does not. */
 export function matchTables(
   tables: readonly TableSummary[],
   logicalNames: readonly string[],
@@ -74,4 +49,61 @@ export function matchTables(
     found: logicalNames.filter((name) => known.has(name)),
     missing: logicalNames.filter((name) => !known.has(name)),
   };
+}
+
+/** What Generate will do: new files for tables without one, regenerated files for the rest. */
+export function planFiles(selected: ReadonlySet<string>, inFolder: ReadonlyMap<string, string>) {
+  let created = 0;
+  let regenerated = 0;
+  for (const name of selected) {
+    if (inFolder.has(name)) regenerated += 1;
+    else created += 1;
+  }
+  return { created, regenerated };
+}
+
+export function filesByTable(files: readonly FolderFile[]): Map<string, string> {
+  return new Map(files.map((file) => [file.table, file.fileName]));
+}
+
+/** The last part of a folder path, for short labels. */
+export function folderName(folder: string): string {
+  const parts = folder.split(/[\\/]+/).filter(Boolean);
+  return parts[parts.length - 1] ?? folder;
+}
+
+/** Windows paths ignore case and a trailing separator. */
+const sameFolder = (a: string, b: string) =>
+  a.replace(/[\\/]+$/, "").toLowerCase() === b.replace(/[\\/]+$/, "").toLowerCase();
+
+/** Puts the project first, replacing an older entry for the same folder. */
+export function rememberProject(projects: readonly Project[], project: Project): Project[] {
+  return [project, ...projects.filter((item) => !sameFolder(item.folder, project.folder))].slice(0, MAX_RECENT_PROJECTS);
+}
+
+export function findProject(projects: readonly Project[], folder: string): Project | undefined {
+  return projects.find((item) => sameFolder(item.folder, folder));
+}
+
+export function loadProjects(storage: Pick<Storage, "getItem">): Project[] {
+  try {
+    const value: unknown = JSON.parse(storage.getItem(PROJECTS_KEY) ?? "[]");
+    if (!Array.isArray(value)) return [];
+    return value
+      .filter(
+        (item): item is Project =>
+          !!item && typeof item.folder === "string" && item.folder !== "" && typeof item.namespace === "string",
+      )
+      .slice(0, MAX_RECENT_PROJECTS);
+  } catch {
+    return [];
+  }
+}
+
+export function saveProjects(storage: Pick<Storage, "setItem">, projects: readonly Project[]): void {
+  try {
+    storage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+  } catch {
+    // Remembering projects is a convenience; the folder itself holds the selection.
+  }
 }

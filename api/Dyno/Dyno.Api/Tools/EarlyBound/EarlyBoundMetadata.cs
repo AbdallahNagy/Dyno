@@ -11,10 +11,10 @@ namespace Dyno.Api.Tools.EarlyBound;
 public static class EarlyBoundMetadata
 {
     /// <summary>
-    /// Labels in generated code come from this language when the environment has it,
-    /// so the file does not change with the user language of whoever generates it.
+    /// Labels in generated code come only from English, so the file does not change with
+    /// the user language of whoever generates it.
     /// </summary>
-    public const int PreferredLanguage = 1033;
+    public const int CodeLanguage = 1033;
 
     public static async Task<IReadOnlyList<EarlyBoundTableSummary>> TablesAsync(
         IOrganizationServiceAsync2 service,
@@ -63,7 +63,7 @@ public static class EarlyBoundMetadata
     public static EarlyBoundTable ToTable(EntityMetadata entity) => new(
         entity.LogicalName,
         entity.SchemaName ?? entity.LogicalName,
-        CodeLabel(entity.DisplayName) ?? entity.LogicalName,
+        CodeLabel(entity.DisplayName) ?? entity.SchemaName ?? entity.LogicalName,
         (entity.Attributes ?? [])
             .Select(ToColumn)
             .OfType<EarlyBoundColumn>()
@@ -81,7 +81,7 @@ public static class EarlyBoundMetadata
         return new EarlyBoundColumn(
             attribute.LogicalName,
             attribute.SchemaName ?? attribute.LogicalName,
-            CodeLabel(attribute.DisplayName) ?? attribute.LogicalName,
+            CodeLabel(attribute.DisplayName) ?? attribute.SchemaName ?? attribute.LogicalName,
             Options(attribute));
     }
 
@@ -98,18 +98,15 @@ public static class EarlyBoundMetadata
     }
 
     /// <summary>
-    /// English when the environment has it, otherwise the language with the lowest code.
-    /// Never the caller's user language, so every developer generates the same file.
+    /// The English (1033) label, or null when there is none. Never another language, so every
+    /// developer generates the same file.
     /// </summary>
     public static string? CodeLabel(Label? label)
     {
-        var labels = (label?.LocalizedLabels ?? [])
-            .Where(item => !string.IsNullOrWhiteSpace(item.Label))
-            .ToList();
-        var text = labels.FirstOrDefault(item => item.LanguageCode == PreferredLanguage)?.Label
-            ?? labels.OrderBy(item => item.LanguageCode).FirstOrDefault()?.Label
-            ?? label?.UserLocalizedLabel?.Label;
-        return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        var text = (label?.LocalizedLabels ?? [])
+            .FirstOrDefault(item => item.LanguageCode == CodeLanguage && !string.IsNullOrWhiteSpace(item.Label))
+            ?.Label;
+        return text?.Trim();
     }
 
     private static string? UserLabel(Label? label)

@@ -13,6 +13,7 @@ import { httpServer } from "../../../../../../test/support/httpServer";
 import { renderWithProviders } from "../../../../../../test/support/render";
 
 const connection = legacyConnection("Dev Org", "https://dev.example.test", "online");
+const projectFolder = "C:\\src\\Contoso\\Model";
 
 const toolBridge = {
   getActiveConnectionId: async () => connection.id,
@@ -29,6 +30,7 @@ const toolBridge = {
     token: "dev-token",
     expiresOn: "2099-01-01T00:00:00.000Z",
   }),
+  chooseFolder: async () => projectFolder,
 };
 
 function StatusItemsProbe() {
@@ -75,26 +77,23 @@ beforeAll(() => vi.stubGlobal("ResizeObserver", TestResizeObserver));
 afterAll(() => vi.unstubAllGlobals());
 
 const tablesUrl = "http://localhost/api/early-bound/tables";
+const folderUrl = "http://localhost/api/early-bound/folder";
 const generateUrl = "http://localhost/api/early-bound/generate";
 const statusText = () => screen.getByLabelText("tool statuses");
 
-function generatedResponse(tables: string[], missingTables: string[] = []) {
-  return {
-    fileName: "DataverseNames.cs",
-    code: `// Namespace: Contoso.Model\n// Tables: ${tables.join(", ")}\n\nnamespace Contoso.Model\n{\n    public static partial class Account\n    {\n    }\n}\n`,
-    tableCount: tables.length,
-    missingTables,
-  };
+function folderResponse(files: Array<[string, string]>, namespace: string | null = "Contoso.Model") {
+  return { folder: projectFolder, namespace, files: files.map(([table, fileName]) => ({ table, fileName })) };
 }
 
-function openFile(text: string, name = "Names.cs") {
-  const input = screen.getByLabelText("Generated file");
-  const file = new File([text], name, { type: "text/plain" });
-  fireEvent.change(input, { target: { files: [file] } });
+async function chooseProjectFolder() {
+  const button = screen.getByRole("button", { name: "Choose folder…" });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
 }
 
 describe("Early Bound Generator", () => {
   beforeEach(() => {
+    localStorage.clear();
     httpServer.use(http.get(tablesUrl, () => HttpResponse.json(tablesFixture)));
   });
 
@@ -110,95 +109,118 @@ describe("Early Bound Generator", () => {
 
     expect(await screen.findByText("Right-click this tab and choose Change connection.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Open file…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Choose folder…" })).toBeDisabled();
     expect(statusText()).toHaveTextContent("No environment selected");
     expect(calls).toBe(0);
   });
 
-  it("generates code for the ticked tables with the chosen namespace", async () => {
-    let body: unknown = null;
-    httpServer.use(
-      http.post(generateUrl, async ({ request }) => {
-        body = await request.json();
-        return HttpResponse.json(generatedResponse(["account"]));
-      }),
-    );
+  it("needs a project folder before it can generate", async () => {
     renderTool();
-
     const list = await screen.findByRole("list", { name: "Tables" });
-    expect(statusText()).toHaveTextContent("0 of 3 tables selected");
-    expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
 
     fireEvent.click(within(list).getByRole("checkbox", { name: "Account" }));
-    fireEvent.change(screen.getByLabelText("Namespace"), { target: { value: "Contoso.Model" } });
-    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
 
-    expect(await screen.findByLabelText("Generated code")).toHaveTextContent("public static partial class Account");
-    expect(body).toEqual({ namespace: "Contoso.Model", tables: ["account"] });
-    expect(statusText()).toHaveTextContent("Generated 1 table");
-    expect(screen.getByRole("button", { name: "Copy" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Save as .cs" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
+    expect(statusText()).toHaveTextContent("Choose a project folder");
   });
 
-  it("opens a generated file and regenerates the same tables and namespace", async () => {
+  it("opens a folder, ticks the tables it holds, and regenerates them with new ones", async () => {
     let body: unknown = null;
     httpServer.use(
+      http.post(folderUrl, () => HttpResponse.json(folderResponse([["account", "Account.cs"]], "Contoso.Plugins.Model"))),
       http.post(generateUrl, async ({ request }) => {
         body = await request.json();
-        return HttpResponse.json(generatedResponse(["account", "new_project"]));
+        return HttpResponse.json({
+          folder: projectFolder,
+          files: [
+            { table: "account", fileName: "Account.cs", status: "updated" },
+            { table: "new_project", fileName: "new_Project.cs", status: "created" },
+          ],
+          missingTables: [],
+        });
       }),
+    );
+    renderTool();
+    const list = await screen.findByRole("list", { name: "Tables" });
+
+    await chooseProjectFolder();
+
+    await waitFor(() => expect(screen.getByText("1 of 3 selected")).toBeInTheDocument());
+    expect(within(list).getByRole("checkbox", { name: "Account" })).toBeChecked();
+    expect(within(list).getByText("In folder")).toBeInTheDocument();
+    expect(screen.getByLabelText("Namespace")).toHaveValue("Contoso.Plugins.Model");
+
+    fireEvent.click(within(list).getByRole("checkbox", { name: "Project" }));
+    expect(screen.getByLabelText("Generate plan")).toHaveTextContent("1 new file, 1 regenerated");
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+
+    const files = await screen.findByRole("list", { name: "Generated files" });
+    expect(body).toEqual({ folder: projectFolder, namespace: "Contoso.Plugins.Model", tables: ["account", "new_project"] });
+    expect(within(files).getByText("new_Project.cs")).toBeInTheDocument();
+    expect(within(files).getByText("New")).toBeInTheDocument();
+    expect(within(files).getByText("Updated")).toBeInTheDocument();
+    expect(statusText()).toHaveTextContent("Generated 2 files");
+    expect(within(list).getAllByText("In folder")).toHaveLength(2);
+  });
+
+  it("remembers the project so it can be picked again", async () => {
+    httpServer.use(http.post(folderUrl, () => HttpResponse.json(folderResponse([["contact", "Contact.cs"]]))));
+    const first = renderTool();
+    await screen.findByRole("list", { name: "Tables" });
+    await chooseProjectFolder();
+    await waitFor(() => expect(screen.getByText("1 of 3 selected")).toBeInTheDocument());
+    first.unmount();
+
+    renderTool();
+    await screen.findByRole("list", { name: "Tables" });
+    const picker = screen.getByLabelText("Project folder");
+    await waitFor(() => expect(picker).toBeEnabled());
+    expect(within(picker).getByRole("option", { name: `Model (${projectFolder})` })).toBeInTheDocument();
+
+    fireEvent.change(picker, { target: { value: projectFolder } });
+
+    await waitFor(() => expect(screen.getByText("1 of 3 selected")).toBeInTheDocument());
+    expect(screen.getByRole("checkbox", { name: "Contact" })).toBeChecked();
+  });
+
+  it("warns about tables in the folder that this environment does not have", async () => {
+    httpServer.use(
+      http.post(folderUrl, () => HttpResponse.json(folderResponse([["account", "Account.cs"], ["new_gone", "new_Gone.cs"]]))),
     );
     renderTool();
     await screen.findByRole("list", { name: "Tables" });
 
-    openFile("// Namespace: Contoso.Plugins.Model\n// Tables: new_project, account\n");
-
-    await waitFor(() => expect(screen.getByText("2 of 3 selected")).toBeInTheDocument());
-    expect(screen.getByLabelText("Namespace")).toHaveValue("Contoso.Plugins.Model");
-    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
-
-    await screen.findByLabelText("Generated code");
-    expect(body).toEqual({ namespace: "Contoso.Plugins.Model", tables: ["account", "new_project"] });
-  });
-
-  it("warns about tables in the file that this environment does not have", async () => {
-    renderTool();
-    await screen.findByRole("list", { name: "Tables" });
-
-    openFile("// Namespace: Contoso.Model\n// Tables: account, new_gone\n");
-
-    expect(await screen.findByText("Not in this environment: new_gone")).toBeInTheDocument();
-    expect(screen.getByText("1 of 3 selected")).toBeInTheDocument();
-  });
-
-  it("rejects a file this tool did not generate", async () => {
-    renderTool();
-    await screen.findByRole("list", { name: "Tables" });
-
-    openFile("namespace Contoso.Model { }");
+    await chooseProjectFolder();
 
     expect(
-      await screen.findByText("This file was not generated by Early Bound Generator."),
+      await screen.findByText("In the folder but not in this environment, left alone: new_gone"),
     ).toBeInTheDocument();
-    expect(screen.getByText("0 of 3 selected")).toBeInTheDocument();
+    expect(screen.getByText("1 of 3 selected")).toBeInTheDocument();
   });
 
-  it("selects only the tables the filter shows, and clears", async () => {
-    renderTool();
-    const list = await screen.findByRole("list", { name: "Tables" });
+  it("does nothing when the folder picker is cancelled", async () => {
+    let scans = 0;
+    httpServer.use(
+      http.post(folderUrl, () => {
+        scans += 1;
+        return HttpResponse.json(folderResponse([]));
+      }),
+    );
+    renderTool({ ...toolBridge, chooseFolder: async () => null });
+    await screen.findByRole("list", { name: "Tables" });
 
-    fireEvent.change(screen.getByPlaceholderText("Filter tables"), { target: { value: "proj" } });
-    await waitFor(() => expect(within(list).getAllByRole("checkbox")).toHaveLength(1));
-    fireEvent.click(screen.getByRole("button", { name: "Select shown" }));
-    expect(screen.getByText("1 of 3 selected")).toBeInTheDocument();
+    await chooseProjectFolder();
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.getByText("0 of 3 selected")).toBeInTheDocument();
+    await waitFor(() => expect(statusText()).toHaveTextContent("Choose a project folder"));
+    expect(scans).toBe(0);
   });
 
   it("blocks an invalid namespace", async () => {
+    httpServer.use(http.post(folderUrl, () => HttpResponse.json(folderResponse([]))));
     renderTool();
     const list = await screen.findByRole("list", { name: "Tables" });
+    await chooseProjectFolder();
+    await waitFor(() => expect(statusText()).toHaveTextContent("0 of 3 tables selected"));
     fireEvent.click(within(list).getByRole("checkbox", { name: "Account" }));
 
     fireEvent.change(screen.getByLabelText("Namespace"), { target: { value: "1 bad" } });
@@ -209,19 +231,23 @@ describe("Early Bound Generator", () => {
 
   it("shows the sidecar message when generation fails", async () => {
     httpServer.use(
+      http.post(folderUrl, () => HttpResponse.json(folderResponse([]))),
       http.post(generateUrl, () =>
-        HttpResponse.json({ message: "None of the selected tables were found in this environment." }, { status: 400 }),
+        HttpResponse.json(
+          { message: "Contact.cs is already in the folder and was not generated for contact. Move or rename it, then generate again." },
+          { status: 400 },
+        ),
       ),
     );
     renderTool();
     const list = await screen.findByRole("list", { name: "Tables" });
+    await chooseProjectFolder();
+    await waitFor(() => expect(statusText()).toHaveTextContent("0 of 3 tables selected"));
     fireEvent.click(within(list).getByRole("checkbox", { name: "Contact" }));
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
 
-    expect(
-      await screen.findByText("None of the selected tables were found in this environment."),
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Generated code")).not.toBeInTheDocument();
+    expect(await screen.findByText(/Contact.cs is already in the folder/)).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Generated files" })).not.toBeInTheDocument();
   });
 
   it("shows a retry when the table list fails", async () => {

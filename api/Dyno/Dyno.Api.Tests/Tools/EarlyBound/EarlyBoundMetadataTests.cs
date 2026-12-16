@@ -56,14 +56,25 @@ public sealed class EarlyBoundMetadataTests
     }
 
     [Fact]
-    public void Code_labels_fall_back_to_the_lowest_language_code()
+    public void Code_labels_are_english_only()
     {
         var label = new Label(
             new LocalizedLabel("Konto", 1031),
             new[] { new LocalizedLabel("Konto", 1031), new LocalizedLabel("الحساب", 1025) });
 
-        Assert.Equal("الحساب", EarlyBoundMetadata.CodeLabel(label));
+        Assert.Null(EarlyBoundMetadata.CodeLabel(label));
         Assert.Null(EarlyBoundMetadata.CodeLabel(null));
+    }
+
+    [Fact]
+    public void Display_names_without_english_fall_back_to_the_schema_name()
+    {
+        var column = Column<StringAttributeMetadata>("new_code", "new_Code");
+        column.DisplayName = new Label(new LocalizedLabel("Kode", 1031), new[] { new LocalizedLabel("Kode", 1031) });
+
+        var table = EarlyBoundMetadata.ToTable(Entity("account", "Account", column));
+
+        Assert.Equal("new_Code", table.Columns[0].DisplayName);
     }
 
     private static Label English(string text) => new(text, 1033);
