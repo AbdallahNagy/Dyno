@@ -26,7 +26,7 @@ public sealed class EarlyBoundCodeWriterTests
         var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", Account());
 
         Assert.Contains("namespace Contoso.Model", code);
-        Assert.Contains("/// <summary>Account</summary>\n    public static partial class Account\n", code);
+        Assert.Contains("    public static partial class Account\n", code);
         Assert.Contains("public const string EntityLogicalName = \"account\";", code);
         Assert.Contains("public static class Fields", code);
         Assert.Contains("/// <summary>Account Name</summary>\n            public const string Name = \"name\";", code);
@@ -56,12 +56,16 @@ public sealed class EarlyBoundCodeWriterTests
     }
 
     [Fact]
-    public void Header_marks_the_file_and_names_its_table_and_namespace()
+    public void Marks_the_file_with_the_header_comment_and_the_generated_code_attribute()
     {
         var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", Account());
 
         Assert.Contains(EarlyBoundCodeWriter.Marker, code);
-        Assert.Contains("\n// Table: account\n// Namespace: Contoso.Model\n", code);
+        Assert.Contains(
+            "/// <summary>Account</summary>\n    [System.CodeDom.Compiler.GeneratedCode(\"Dyno Early Bound Generator\", \"1.0\")]\n    public static partial class Account\n",
+            code);
+        Assert.DoesNotContain("// Table:", code);
+        Assert.DoesNotContain("// Namespace:", code);
     }
 
     [Fact]

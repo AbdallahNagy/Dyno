@@ -48,6 +48,60 @@ public sealed class EarlyBoundFolderTests : IDisposable
     }
 
     [Fact]
+    public void Reads_the_table_and_namespace_from_the_code()
+    {
+        var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", Table("new_project", "new_Project"));
+
+        Assert.Equal(("new_project", "Contoso.Model"), EarlyBoundFolder.ReadGenerated(code));
+    }
+
+    [Fact]
+    public void Follows_a_namespace_renamed_by_hand()
+    {
+        var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", Table("account", "Account"))
+            .Replace("namespace Contoso.Model", "namespace Contoso.Plugins.Model", StringComparison.Ordinal);
+
+        Assert.Equal(("account", "Contoso.Plugins.Model"), EarlyBoundFolder.ReadGenerated(code));
+    }
+
+    [Fact]
+    public void Still_recognises_the_file_when_the_header_comment_or_the_attribute_is_removed()
+    {
+        var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", Table("account", "Account"));
+        var withoutComment = string.Join("\n", code.Split('\n').Where(line => !line.StartsWith("//", StringComparison.Ordinal)));
+        var withoutAttribute = string.Join("\n", code.Split('\n').Where(line => !line.Contains("GeneratedCode", StringComparison.Ordinal)));
+
+        Assert.DoesNotContain(EarlyBoundCodeWriter.Marker, withoutComment);
+        Assert.Equal(("account", "Contoso.Model"), EarlyBoundFolder.ReadGenerated(withoutComment));
+        Assert.Equal(("account", "Contoso.Model"), EarlyBoundFolder.ReadGenerated(withoutAttribute));
+    }
+
+    [Fact]
+    public void Treats_a_file_without_either_mark_as_the_developers_own()
+    {
+        const string code = """
+            namespace Contoso.Model
+            {
+                public static class Account
+                {
+                    public const string EntityLogicalName = "account";
+                }
+            }
+            """;
+
+        Assert.Null(EarlyBoundFolder.ReadGenerated(code));
+    }
+
+    [Fact]
+    public void Ignores_a_commented_out_logical_name()
+    {
+        var code = EarlyBoundCodeWriter.WriteFile("Contoso.Model", Table("account", "Account"))
+            .Replace("public const string EntityLogicalName", "// public const string EntityLogicalName", StringComparison.Ordinal);
+
+        Assert.Null(EarlyBoundFolder.ReadGenerated(code));
+    }
+
+    [Fact]
     public void Scan_of_a_folder_without_generated_files_is_empty()
     {
         var scan = EarlyBoundFolder.Scan(folder);

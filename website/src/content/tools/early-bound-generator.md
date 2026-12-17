@@ -27,7 +27,7 @@ A typo in a logical name becomes a compile error instead of a run-time fault, an
 
 ## The folder is the project
 
-There is no settings file. Each generated file names its table at the top, so when you choose the folder again, or pick it from the recent list, the tables it already holds are ticked. Tick more tables if you need them and choose **Generate**: existing files are regenerated with the environment's current columns and choices, and new tables get new files. Files that did not change are left untouched.
+There is no settings file. Each generated file is marked with a `GeneratedCode` attribute and an auto-generated comment, and its `EntityLogicalName` constant says which table it holds, so when you choose the folder again, or pick it from the recent list, the tables it already holds are ticked. Tick more tables if you need them and choose **Generate**: existing files are regenerated with the environment's current columns and choices, and new tables get new files. Files that did not change are left untouched.
 
 Early Bound Generator never deletes a file, and never overwrites a file it did not write.
 

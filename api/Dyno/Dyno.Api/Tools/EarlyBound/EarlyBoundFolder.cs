@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Dyno.Api.Tools.EarlyBound;
 
@@ -7,14 +8,15 @@ public sealed class EarlyBoundFolderException(string message) : Exception(messag
 
 /// <summary>
 /// Reads and writes the generated files in a project folder. The folder is the project: each
-/// generated file's header names its table, so scanning the folder tells which tables it holds.
+/// generated file's <c>EntityLogicalName</c> constant names its table, so scanning the folder
+/// tells which tables it holds.
 /// Only the folder itself is used, not subfolders. Files are never deleted, and a file this
 /// tool did not generate is never overwritten.
 /// </summary>
 public static class EarlyBoundFolder
 {
-    /// <summary>The header sits in the first lines; reading further is wasted work.</summary>
-    private const int HeaderLines = 20;
+    /// <summary>Larger files are skipped when scanning; a generated file for the largest tables is far smaller.</summary>
+    private const long MaxFileBytes = 4 * 1024 * 1024;
 
     private static readonly Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
@@ -106,12 +108,34 @@ public static class EarlyBoundFolder
         return written;
     }
 
+    /// <summary>
+    /// Reads a generated file. It counts as generated when the class has the <c>GeneratedCode</c>
+    /// attribute naming this tool or the header comment has the marker, so removing one still
+    /// leaves it recognised. The table comes from the <c>EntityLogicalName</c> constant and the
+    /// namespace from the <c>namespace</c> declaration: code the project compiles against, not
+    /// comments someone might tidy away.
+    /// </summary>
+    public static (string Table, string? Namespace)? ReadGenerated(string code)
+    {
+        if (!GeneratedAttribute.IsMatch(code) && !code.Contains(EarlyBoundCodeWriter.Marker, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var table = LogicalName.Match(code);
+        if (!table.Success) return null;
+        var ns = Namespace.Match(code);
+        var name = ns.Success ? Regex.Replace(ns.Groups[1].Value, @"\s+", "") : null;
+        return (table.Groups[1].Value.ToLowerInvariant(), name);
+    }
+
     private static (string Table, string? Namespace)? ReadHeader(string path)
     {
-        string[] lines;
         try
         {
-            lines = File.ReadLines(path).Take(HeaderLines).ToArray();
+            // Generated files are small; a large file is not one of them and is not read.
+            if (new FileInfo(path).Length > MaxFileBytes) return null;
+            return ReadGenerated(File.ReadAllText(path));
         }
         catch (IOException)
         {
@@ -121,17 +145,19 @@ public static class EarlyBoundFolder
         {
             return null;
         }
-
-        if (!lines.Any(line => line.Contains(EarlyBoundCodeWriter.Marker, StringComparison.Ordinal))) return null;
-        var table = Value(lines, EarlyBoundCodeWriter.TableHeader)?.ToLowerInvariant();
-        if (string.IsNullOrEmpty(table)) return null;
-        return (table, Value(lines, EarlyBoundCodeWriter.NamespaceHeader));
     }
 
-    private static string? Value(IEnumerable<string> lines, string prefix)
-    {
-        var line = lines.FirstOrDefault(item => item.StartsWith(prefix, StringComparison.Ordinal));
-        var value = line?[prefix.Length..].Trim();
-        return string.IsNullOrEmpty(value) ? null : value;
-    }
+    private static readonly Regex GeneratedAttribute = new(
+        @"^\s*\[\s*(?:global::)?(?:System\.CodeDom\.Compiler\.)?GeneratedCode(?:Attribute)?\s*\(\s*""" +
+        Regex.Escape(EarlyBoundCodeWriter.ToolName) + @"""",
+        RegexOptions.Multiline | RegexOptions.CultureInvariant);
+
+    private static readonly Regex LogicalName = new(
+        @"^\s*(?:public\s+|internal\s+)*const\s+string\s+" + EarlyBoundCodeWriter.LogicalNameConstant +
+        @"\s*=\s*""([A-Za-z0-9_]+)""\s*;",
+        RegexOptions.Multiline | RegexOptions.CultureInvariant);
+
+    private static readonly Regex Namespace = new(
+        @"^\s*namespace\s+([A-Za-z_][A-Za-z0-9_]*(?:\s*\.\s*[A-Za-z_][A-Za-z0-9_]*)*)",
+        RegexOptions.Multiline | RegexOptions.CultureInvariant);
 }
