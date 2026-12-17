@@ -13,7 +13,8 @@ public sealed record FormTabItem(string Name, string? Label, bool Visible, IRead
 
 public sealed record FormSectionItem(string Name, string? Label, bool Visible, IReadOnlyList<FormFieldItem> Fields, IReadOnlyList<string> Subgrids);
 
-public sealed record FormFieldItem(string Column, string? Label, bool Visible);
+/// <param name="Control">The custom control the field shows on the web, when it has one.</param>
+public sealed record FormFieldItem(string Column, string? Label, bool Visible, string? Control = null);
 
 /// <summary>
 /// inspect_ui: forms, views, apps, site maps, modern commands and web resources. A view comes back in the shape
@@ -103,7 +104,7 @@ public sealed class UiInspector(IAgentClient client, Capabilities capabilities)
             var cell = control.Ancestors("cell").FirstOrDefault();
             // Logical names are lower case everywhere else; a form written by another tool may keep the schema name's case.
             var label = cell is null ? null : editor.LabelOf(cell);
-            return new FormFieldItem(((string?)control.Attribute("datafieldname") ?? "").ToLowerInvariant(), string.IsNullOrEmpty(label) ? null : label, cell is null || FormEditor.IsVisible(cell));
+            return new FormFieldItem(((string?)control.Attribute("datafieldname") ?? "").ToLowerInvariant(), string.IsNullOrEmpty(label) ? null : label, cell is null || FormEditor.IsVisible(cell), FormControls.WebControl(doc, control));
         }
 
         var tabs = (doc.Root?.Element("tabs")?.Elements("tab") ?? []).Select(tab => new FormTabItem(
