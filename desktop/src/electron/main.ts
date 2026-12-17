@@ -45,6 +45,7 @@ import {
 import { loadUsageStatsEnabled, saveUsageStatsEnabled, startUsageStats } from "./usageStats.js";
 import { loadCrashReportsEnabled, saveCrashReportsEnabled } from "./crashReports.js";
 import { registerAppSettingsIpc } from "./appSettingsIpc.js";
+import { registerDialogIpc } from "./dialogIpc.js";
 import { BUILT_IN_TOOL_IDS } from "./communityTools/builtInToolIds.js";
 import { registerCommunityToolIpc } from "./communityTools/toolIpc.js";
 import { createToolStore } from "./communityTools/toolStore.js";
@@ -392,6 +393,12 @@ app.whenReady().then(async () => {
       await mkdir(path, { recursive: true });
       return shell.openPath(path);
     },
+  });
+
+  registerDialogIpc({
+    ipcMain,
+    getMainWindow: () => mainWindow,
+    showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
   });
 
   await connectionIpc.registerRestoredOnPremises();

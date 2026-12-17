@@ -9,6 +9,7 @@ using Dyno.Api.Tools.BulkWorkflowExecution;
 using Dyno.Api.Tools.CommunityToolApi;
 using Dyno.Api.Tools.Connection;
 using Dyno.Api.Tools.DataMigration;
+using Dyno.Api.Tools.EarlyBound;
 using Dyno.Api.Tools.EnvironmentVariables;
 using Dyno.Api.Tools.Fetch;
 using Dyno.Api.Tools.Metadata;
@@ -136,6 +137,7 @@ app.MapBulkWorkflowExecutionEndpoints();
 app.MapTranslatorEndpoints();
 app.MapSolutionLayersEndpoints();
 app.MapEnvironmentVariablesEndpoints();
+app.MapEarlyBoundEndpoints();
 app.MapCommunityToolEndpoints();
 app.MapAgentEndpoints();
 

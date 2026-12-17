@@ -305,6 +305,8 @@ export interface DesktopBridge {
   setCrashReportsEnabled(enabled: boolean): Promise<AppSettings>;
   /** Opens a fixed app folder in the file manager. */
   openSettingsFolder(folder: SettingsFolder): Promise<void>;
+  /** Asks for a folder. `null` when the user cancels. */
+  chooseFolder(title: string): Promise<string | null>;
   /** An agent call needs the user's answer. */
   onMcpApprovalPresent(callback: (request: McpApprovalRequest) => void): () => void;
   /** An approval request was answered elsewhere or gave up; take its dialog down. */
@@ -397,6 +399,7 @@ export const desktopBridge: DesktopBridge = {
   setUsageStatsEnabled: (enabled) => bridge().setUsageStatsEnabled(enabled),
   setCrashReportsEnabled: (enabled) => bridge().setCrashReportsEnabled(enabled),
   openSettingsFolder: (folder) => bridge().openSettingsFolder(folder),
+  chooseFolder: (title) => bridge().chooseFolder(title),
   onMcpApprovalPresent: (callback) => bridge().onMcpApprovalPresent(callback),
   onMcpApprovalDismiss: (callback) => bridge().onMcpApprovalDismiss(callback),
   respondMcpApproval: (id, allow) => bridge().respondMcpApproval(id, allow),

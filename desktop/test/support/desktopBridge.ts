@@ -196,6 +196,7 @@ export function createFakeDesktopBridge(overrides: DesktopBridgeOverrides = {}):
     setUsageStatsEnabled: async (usageStats) => (appSettings = { ...appSettings, usageStats }),
     setCrashReportsEnabled: async (crashReports) => (appSettings = { ...appSettings, crashReports }),
     openSettingsFolder: async () => undefined,
+    chooseFolder: async () => null,
     onMcpApprovalPresent: () => () => undefined,
     onMcpApprovalDismiss: () => () => undefined,
     respondMcpApproval: async () => undefined,
