@@ -1,12 +1,12 @@
 ---
 seoTitle: "Early Bound Generator: Dataverse Logical Names in C# | Dyno"
-seoDescription: "Generate one C# file per Dataverse table with its column and choice logical names, straight into your source folder. No settings files, no SDK types. Free and open source."
+seoDescription: "Generate one C# file per Dataverse table with its column and choice logical names, straight into your source folder. No settings, no SDK types. Free and open source."
 xrmToolBoxEquivalent: "Early Bound Generator"
 features:
   - One C# file per table, written straight into a folder in your source code
   - A constant for every column logical name, file and image columns included
   - An enum for every choice, status, and multi-select choice column
-  - No SDK types or assembly attributes, so it compiles in any project, C# 7.3 and later
+  - No SDK types or using lines, so it compiles in any project, C# 7.3 and later
   - Pick the folder again and the tables it holds are already ticked
   - The same files for every developer, whatever their Dataverse language
 ---
