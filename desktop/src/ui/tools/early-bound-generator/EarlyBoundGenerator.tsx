@@ -18,6 +18,7 @@ import {
   Spinner,
   ToastProvider,
   ToolSurface,
+  Tooltip,
   useToast,
 } from "../../shared/ui";
 import { generateFiles, scanFolder, useTables } from "./api/earlyBoundApi";
@@ -152,6 +153,15 @@ function EarlyBoundGeneratorPage() {
   const tablesReady = !!connection && tablesQuery.isSuccess && !tablesQuery.isFetching;
   const busy = open.isPending || generate.isPending;
   const canGenerate = tablesReady && !!folder && selected.size > 0 && namespaceValid && !busy;
+  const generateHint = !connection
+    ? noEnvironmentMessage
+    : !folder
+      ? "Choose an output folder first."
+      : selected.size === 0
+        ? "Tick at least one table."
+        : !namespaceValid
+          ? "Fix the namespace first."
+          : "Write one C# file per ticked table into the output folder.";
   const plan = planFiles(selected, inFolder);
   const planText = [
     plan.created > 0 ? `${count(plan.created, "new file")}` : "",
@@ -166,7 +176,7 @@ function EarlyBoundGeneratorPage() {
     if (tablesQuery.isError) return "Could not load tables";
     if (open.isPending) return "Reading the folder…";
     if (generate.isPending) return `Generating ${count(selected.size, "table")}…`;
-    if (!folder) return "Choose a project folder";
+    if (!folder) return "Choose an output folder";
     if (result) return `Generated ${count(result.files.length, "file")}`;
     return `${selected.size} of ${tables.length} tables selected`;
   }, [
@@ -189,32 +199,46 @@ function EarlyBoundGeneratorPage() {
         <div
           role="toolbar"
           aria-label="Early Bound Generator actions"
-          className="flex flex-wrap items-end gap-2 border-b border-line bg-surface px-3 py-2"
+          className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-line bg-surface px-3 py-2"
         >
-          <Field label="Project folder" className="w-72">
-            <Select
-              value={folder ?? ""}
-              disabled={!tablesReady || busy}
-              title={folder ?? undefined}
-              onChange={(event) => {
-                if (event.target.value) open.mutate(event.target.value);
-              }}
-            >
-              {!folder && <option value="">Choose a project folder</option>}
-              {folder && !findProject(projects, folder) && <option value={folder}>{folderName(folder)}</option>}
-              {projects.map((project) => (
-                <option key={project.folder} value={project.folder} title={project.folder}>
-                  {folderName(project.folder)} ({project.folder})
-                </option>
-              ))}
-            </Select>
+          <Field
+            label="Output folder"
+            help="The folder in your source code where the generated C# files go, one file per table. Dyno ticks the tables that already have a file there, so next time you only pick the folder and choose Generate. Files are never deleted, and files Dyno did not write are never overwritten."
+            className="w-[30rem] max-w-full"
+          >
+            <div className="flex gap-2">
+              <Select
+                className="min-w-0 flex-1"
+                value={folder ?? ""}
+                disabled={!tablesReady || busy}
+                title={folder ?? undefined}
+                onChange={(event) => {
+                  if (event.target.value) open.mutate(event.target.value);
+                }}
+              >
+                {!folder && <option value="">Choose where the generated files go</option>}
+                {folder && !findProject(projects, folder) && <option value={folder}>{folderName(folder)}</option>}
+                {projects.map((project) => (
+                  <option key={project.folder} value={project.folder} title={project.folder}>
+                    {folderName(project.folder)} ({project.folder})
+                  </option>
+                ))}
+              </Select>
+              <Button
+                type="button"
+                variant="secondary"
+                aria-label="Browse for an output folder"
+                disabled={!tablesReady || busy}
+                onClick={() => void chooseFolder()}
+              >
+                Browse…
+              </Button>
+            </div>
           </Field>
-          <Button type="button" variant="secondary" disabled={!tablesReady || busy} onClick={() => void chooseFolder()}>
-            Choose folder…
-          </Button>
           <Field
             label="Namespace"
-            className="w-64"
+            help="The C# namespace of the generated classes, for example Contoso.Model. When the folder already has generated files, Dyno fills in the namespace most of them use."
+            className="w-72 max-w-full"
             error={namespaceValid ? undefined : "Use a C# namespace, for example Contoso.Model."}
           >
             <Input
@@ -224,20 +248,32 @@ function EarlyBoundGeneratorPage() {
               spellCheck={false}
             />
           </Field>
-          <Button
-            type="button"
-            disabled={!canGenerate}
-            onClick={() =>
-              folder && generate.mutate({ folder, namespace: namespace.trim(), tables: [...selected].sort() })
-            }
-          >
-            {generate.isPending ? "Generating…" : "Generate"}
-          </Button>
-          {folder && planText && (
-            <span className="self-center text-xs text-fg-muted" aria-label="Generate plan">
-              {planText}
+          {/* Spacer label keeps the action level with the inputs, not their labels. */}
+          <div className="ml-auto flex flex-col gap-1">
+            <span aria-hidden="true" className="text-xs">
+              &nbsp;
             </span>
-          )}
+            <div className="flex items-center gap-3">
+              {folder && planText && (
+                <span className="text-xs text-fg-muted" aria-label="Generate plan">
+                  {planText}
+                </span>
+              )}
+              <Tooltip content={generateHint} side="bottom">
+                <span tabIndex={canGenerate ? undefined : 0} className="inline-flex">
+                  <Button
+                    type="button"
+                    disabled={!canGenerate}
+                    onClick={() =>
+                      folder && generate.mutate({ folder, namespace: namespace.trim(), tables: [...selected].sort() })
+                    }
+                  >
+                    {generate.isPending ? "Generating…" : "Generate"}
+                  </Button>
+                </span>
+              </Tooltip>
+            </div>
+          </div>
         </div>
       }
     >
@@ -254,9 +290,6 @@ function EarlyBoundGeneratorPage() {
             selected={selected}
             inFolder={inFolder}
             onToggle={(name, checked) => setSelected((current) => setSelection(current, [name], checked))}
-            onSelectShown={() =>
-              setSelected((current) => setSelection(current, visible.map((table) => table.logicalName), true))
-            }
             onClear={() => setSelected(new Set())}
             onRefresh={() => void tablesQuery.refetch()}
           />
@@ -271,11 +304,11 @@ function EarlyBoundGeneratorPage() {
           ) : (
             <EmptyState
               icon={FolderCode}
-              title={folder ? `Project folder: ${folderName(folder)}` : "No project folder"}
+              title={folder ? `Output folder: ${folderName(folder)}` : "No output folder"}
               description={
                 folder
                   ? "Tables that already have a file in this folder are ticked. Tick more tables if you need them, then choose Generate. Each table gets its own C# file of logical names and choice values. Existing files are regenerated; files are never deleted."
-                  : "Choose the folder in your source code that holds the generated files. Dyno reads which tables it already has, so next time you only pick the folder and choose Generate."
+                  : "Choose Browse… and pick the folder in your source code where the generated files go. Dyno reads which tables it already has, so next time you only pick the folder and choose Generate."
               }
               className="flex-1"
             />
@@ -322,7 +355,6 @@ function TablesPane({
   selected,
   inFolder,
   onToggle,
-  onSelectShown,
   onClear,
   onRefresh,
 }: {
@@ -336,7 +368,6 @@ function TablesPane({
   selected: ReadonlySet<string>;
   inFolder: ReadonlyMap<string, string>;
   onToggle: (logicalName: string, checked: boolean) => void;
-  onSelectShown: () => void;
   onClear: () => void;
   onRefresh: () => void;
 }) {
@@ -352,9 +383,6 @@ function TablesPane({
           <span className="flex-1 text-xs text-fg-muted">
             {selected.size} of {tables.length} selected
           </span>
-          <Button type="button" variant="ghost" size="sm" disabled={visible.length === 0} onClick={onSelectShown}>
-            Select shown
-          </Button>
           <Button type="button" variant="ghost" size="sm" disabled={selected.size === 0} onClick={onClear}>
             Clear
           </Button>

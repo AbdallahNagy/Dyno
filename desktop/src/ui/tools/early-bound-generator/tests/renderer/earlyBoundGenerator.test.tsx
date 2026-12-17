@@ -86,7 +86,7 @@ function folderResponse(files: Array<[string, string]>, namespace: string | null
 }
 
 async function chooseProjectFolder() {
-  const button = screen.getByRole("button", { name: "Choose folder…" });
+  const button = screen.getByRole("button", { name: "Browse for an output folder" });
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
 }
@@ -109,19 +109,29 @@ describe("Early Bound Generator", () => {
 
     expect(await screen.findByText("Right-click this tab and choose Change connection.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Choose folder…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Browse for an output folder" })).toBeDisabled();
     expect(statusText()).toHaveTextContent("No environment selected");
     expect(calls).toBe(0);
   });
 
-  it("needs a project folder before it can generate", async () => {
+  it("needs an output folder before it can generate", async () => {
     renderTool();
     const list = await screen.findByRole("list", { name: "Tables" });
 
     fireEvent.click(within(list).getByRole("checkbox", { name: "Account" }));
 
     expect(screen.getByRole("button", { name: "Generate" })).toBeDisabled();
-    expect(statusText()).toHaveTextContent("Choose a project folder");
+    expect(statusText()).toHaveTextContent("Choose an output folder");
+    expect(screen.queryByRole("button", { name: "Select shown" })).not.toBeInTheDocument();
+  });
+
+  it("explains the output folder and namespace behind help icons", async () => {
+    renderTool();
+    await screen.findByRole("list", { name: "Tables" });
+
+    expect(screen.getByRole("button", { name: "About Output folder" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "About Namespace" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Output folder")).toHaveAccessibleName("Output folder");
   });
 
   it("opens a folder, ticks the tables it holds, and regenerates them with new ones", async () => {
@@ -173,7 +183,7 @@ describe("Early Bound Generator", () => {
 
     renderTool();
     await screen.findByRole("list", { name: "Tables" });
-    const picker = screen.getByLabelText("Project folder");
+    const picker = screen.getByLabelText("Output folder");
     await waitFor(() => expect(picker).toBeEnabled());
     expect(within(picker).getByRole("option", { name: `Model (${projectFolder})` })).toBeInTheDocument();
 
@@ -211,7 +221,7 @@ describe("Early Bound Generator", () => {
 
     await chooseProjectFolder();
 
-    await waitFor(() => expect(statusText()).toHaveTextContent("Choose a project folder"));
+    await waitFor(() => expect(statusText()).toHaveTextContent("Choose an output folder"));
     expect(scans).toBe(0);
   });
 
