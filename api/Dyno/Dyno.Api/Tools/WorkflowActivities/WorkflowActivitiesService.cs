@@ -70,13 +70,14 @@ public sealed class WorkflowActivitiesService
 
             var activityName = activity.Contains("name") && activity["name"] is string name ? name : "";
             var typeName = activity.Contains("typename") && activity["typename"] is string type ? type : "";
+            var assemblyName = activity.Contains("assemblyname") && activity["assemblyname"] is string assembly ? assembly : "";
             if (WorkflowActivityMatching.ClrTypeIdentity(typeName).Length == 0)
             {
                 return WorkflowActivitiesResult<ActivityProcessesResponse>.Ok(
                     new ActivityProcessesResponse(activityName, false, []));
             }
 
-            var processes = await ReadMatchingProcessesAsync(typeName, cancellationToken);
+            var processes = await ReadMatchingProcessesAsync(typeName, assemblyName, cancellationToken);
             return WorkflowActivitiesResult<ActivityProcessesResponse>.Ok(
                 new ActivityProcessesResponse(activityName, processes.Truncated, processes.Processes));
         }
@@ -88,6 +89,7 @@ public sealed class WorkflowActivitiesService
 
     private async Task<(bool Truncated, IReadOnlyList<ProcessDto> Processes)> ReadMatchingProcessesAsync(
         string typeName,
+        string assemblyName,
         CancellationToken cancellationToken)
     {
         var query = WorkflowActivitiesQueries.Processes(1, null);
@@ -99,7 +101,7 @@ public sealed class WorkflowActivitiesService
             foreach (var entity in page.Entities)
             {
                 var xaml = entity.Contains("xaml") && entity["xaml"] is string text ? text : null;
-                if (!WorkflowActivityMatching.XamlContainsType(xaml, typeName))
+                if (!WorkflowActivityMatching.XamlCallsActivity(xaml, typeName, assemblyName))
                     continue;
 
                 matches.Add(WorkflowActivitiesMapper.Process(entity));
