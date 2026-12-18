@@ -32,7 +32,7 @@ Dyno is a free, open-source Windows desktop app. It runs on your machine, connec
 
 ## Two ways to work. One place.
 
-1. **Dataverse tools that finally feel modern.** The jobs you do every day, from FetchXML to plug-in steps to solution layers, in clear screens that are quick to learn and pleasant to come back to. A free, modern alternative to XrmToolBox, with 12 built-in tools.
+1. **Dataverse tools that finally feel modern.** The jobs you do every day, from FetchXML to plug-in steps to solution layers, in clear screens that are quick to learn and pleasant to come back to. A free, modern alternative to XrmToolBox.
 2. **An MCP server your agent can rely on.** Let Claude Code, Claude Desktop or VS Code read and change your environments through Dyno, with your sign-in and the connections you already saved. The same tools on Dataverse online and on-premises.
 
 ## Tools
@@ -60,8 +60,6 @@ Dyno is a free, open-source Windows desktop app. It runs on your machine, connec
 Each tool opens in its own tab. The activity-bar tools can stay open in more than one tab at a time, and each tab keeps its own state.
 
 ## MCP server for AI agents
-
-> The MCP server is new and not in a release yet. It is listed under Unreleased in the [changelog](CHANGELOG.md).
 
 Describe the outcome, approve the plan, done. Your agent says what it wants your environment to look like. Dyno reads the environment, works out exactly what has to change, and shows you that plan before anything runs.
 
