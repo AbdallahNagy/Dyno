@@ -177,7 +177,7 @@ function FetchXmlTesterPage() {
             </Panel>
             <Separator className="my-1 h-1 cursor-row-resize bg-raised transition-colors hover:bg-accent" />
             <Panel minSize="25%" className="flex min-h-0 flex-col">
-              <ResultsPanel result={result} />
+              <ResultsPanel result={result} envUrl={connection?.envUrl ?? null} />
             </Panel>
           </Group>
         </Panel>

@@ -34,6 +34,8 @@ public static class FetchEndpoints
                     records = projected.Records,
                     columns = projected.Columns,
                     columnTypes = projected.ColumnTypes,
+                    entityLogicalName = projected.EntityLogicalName,
+                    recordIds = projected.RecordIds,
                     moreRecords = result.MoreRecords,
                     pagingCookie = result.PagingCookie,
                     totalEstimate = result.TotalRecordCount >= 0 ? result.TotalRecordCount : (int?)null

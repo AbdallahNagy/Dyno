@@ -22,6 +22,8 @@ interface DataTableProps<T> {
   rows: T[];
   onRowClick?: (row: T) => void;
   onRowDoubleClick?: (row: T) => void;
+  /** Tooltip for a row, for example to say what clicking it does. */
+  getRowTitle?: (row: T) => string | undefined;
   getRowKey: (row: T, index: number) => string;
   selectedKey?: string | null;
   /** Highlights several rows, for tables where the user picks more than one. */
@@ -45,6 +47,7 @@ export function DataTable<T>({
   rows,
   onRowClick,
   onRowDoubleClick,
+  getRowTitle,
   getRowKey,
   selectedKey,
   selectedKeys,
@@ -154,6 +157,7 @@ export function DataTable<T>({
                     ref={virtualize ? virtualizer.measureElement : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     onDoubleClick={onRowDoubleClick ? () => onRowDoubleClick(row) : undefined}
+                    title={getRowTitle?.(row)}
                     aria-selected={selectedKey != null || selectedKeys != null ? selected : undefined}
                     aria-rowindex={virtualize ? index + 2 : undefined}
                     className={`border-b border-line last:border-0 transition-colors ${
