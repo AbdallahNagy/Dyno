@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Early Bound Generator.** A new tool that writes Dataverse logical names into a folder in your source code, one C# file per table: a static class with the table's logical name, a `Fields` class with a constant for every column (file and image columns included), and an enum for every choice, status, and multi-select choice column. The files have no SDK types or `using` lines, so they compile in any plug-in, custom workflow, or console project (C# 7.3 and later). The folder is the project: choose it again, or pick it from the recent list, and the tables that already have a file are ticked. **Generate** regenerates them with any new columns and choices, adds files for newly ticked tables, and never deletes or overwrites a file it did not write. Names and choice labels come only from English, so every developer generates the same files.
 - **Custom controls on form fields.** The `form_apply` MCP tool can show a field with a custom control, such as the toggle or a code component (PCF), on the web, tablet and phone, and can put it back to its default control. Dyno reads the control's manifest to bind the field and check its properties. `inspect_ui` shows the custom control on each form field.
 
+### Fixed
+
+- **Data Migration: the Preview dialog shows full record names.** Long names were cut off with "…". They now show at full length, and the records table scrolls sideways (Shift + mouse wheel, trackpad, or the scrollbar) when a name is wider than the dialog. Hovering a name shows it in full if a resized column clips it.
+
 ## [2.3.0] - 2026-12-11
 
 ### Added
