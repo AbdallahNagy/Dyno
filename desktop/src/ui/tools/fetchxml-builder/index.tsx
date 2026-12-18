@@ -18,6 +18,7 @@ import { useEntityRelationships } from "./hooks/useEntityRelationships";
 import { useRunFetch } from "./hooks/useRunFetch";
 import { useEntityViews } from "./hooks/useEntityViews";
 import { knownColumns } from "./model/columns";
+import { planConnectionSwitch } from "./model/connectionSwitch";
 import { parseViewFilters } from "./model/viewFilters";
 import { buildFetchXml } from "./model/fetchxml";
 import { validateTree } from "./model/validation";
@@ -47,11 +48,13 @@ function FetchXmlBuilderPage() {
   const [selectedViewId, setSelectedViewId] = useState("");
   const [runColumns, setRunColumns] = useState<string[]>([]);
   const [columnPickerOpen, setColumnPickerOpen] = useState(false);
+  // The table's logical name while a connection change waits for the new environment.
+  const [pendingSwitch, setPendingSwitch] = useState<string | null>(null);
   const { showToast } = useToast();
   const { connections } = useConnections();
   const tree = useFilterTree();
   const { data: tables, isLoading: tablesLoading, error: tablesError } = useTables(connectionId || null);
-  const { data: fields, isLoading: fieldsLoading } = useTableMetadata(
+  const { data: fields, isLoading: fieldsLoading, error: fieldsError } = useTableMetadata(
     selectedEntity?.logicalName ?? null,
     connectionId || null,
   );
@@ -90,27 +93,74 @@ function FetchXmlBuilderPage() {
     [connections, connectionId],
   );
 
-  const handleSelectEntity = (entity: EntityInfo | null) => {
-    setSelectedEntity(entity);
-    tree.reset();
+  // Results, paging, and the selected view belong to one environment.
+  const clearRunState = () => {
     resetResult();
     setPage(1);
     setPagingCookies({});
     setValidationErrors([]);
     setLastFetchXml("");
-    setChosenColumns(null);
     setSelectedViewId("");
     setRunColumns([]);
   };
-  const resetForConnection = useRef(handleSelectEntity);
-  resetForConnection.current = handleSelectEntity;
+
+  const handleSelectEntity = (entity: EntityInfo | null) => {
+    setPendingSwitch(null);
+    setSelectedEntity(entity);
+    tree.reset();
+    clearRunState();
+    setChosenColumns(null);
+  };
+
+  // A connection change keeps the query: the table and columns are checked
+  // against the new environment once its tables and fields load.
+  const handleConnectionChange = () => {
+    if (!connectionId || !selectedEntity) {
+      handleSelectEntity(null);
+      return;
+    }
+    clearRunState();
+    setPendingSwitch(selectedEntity.logicalName);
+  };
+  const switchConnection = useRef(handleConnectionChange);
+  switchConnection.current = handleConnectionChange;
   const appliedConnection = useRef(connectionId);
 
   useEffect(() => {
     if (appliedConnection.current === connectionId) return;
     appliedConnection.current = connectionId;
-    resetForConnection.current(null);
+    switchConnection.current();
   }, [connectionId]);
+
+  const resolveConnectionSwitch = () => {
+    if (!pendingSwitch || !tables) return;
+    const plan = planConnectionSwitch({ tableName: pendingSwitch, chosenColumns, tables, fields });
+    if (plan.kind === "reset") {
+      handleSelectEntity(null);
+      showToast(`Table ${plan.tableName} isn't in this environment. The query was cleared.`, "info");
+      return;
+    }
+    if (selectedEntity !== plan.entity) setSelectedEntity(plan.entity);
+    // If the fields can't load, keep the columns and let the run report the problem.
+    if (!plan.columnsReady && !fieldsError) return;
+    if (plan.droppedColumns.length > 0) {
+      setChosenColumns(plan.columns);
+      const names = plan.droppedColumns.join(", ");
+      showToast(
+        plan.droppedColumns.length === 1
+          ? `Column ${names} isn't in this environment and was removed.`
+          : `Columns ${names} aren't in this environment and were removed.`,
+        "info",
+      );
+    }
+    setPendingSwitch(null);
+  };
+  const resolveSwitch = useRef(resolveConnectionSwitch);
+  resolveSwitch.current = resolveConnectionSwitch;
+
+  useEffect(() => {
+    resolveSwitch.current();
+  }, [pendingSwitch, tables, fields, fieldsError]);
 
   const handleEntityChange = (logicalName: string) => {
     const entity = sortedTables.find((e) => e.logicalName === logicalName) ?? null;
@@ -194,7 +244,7 @@ function FetchXmlBuilderPage() {
     setRunColumns([]);
   };
 
-  const canRun = !!selectedEntity && !!connectionId && !fieldsLoading && !isPending;
+  const canRun = !!selectedEntity && !!connectionId && !pendingSwitch && !fieldsLoading && !isPending;
   usePrimaryAction({
     label: "Run",
     enabled: canRun,
