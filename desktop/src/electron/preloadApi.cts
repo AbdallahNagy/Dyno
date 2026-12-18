@@ -110,6 +110,14 @@ export function createPreloadApi(ipcRenderer: PreloadIpcRenderer, argv: readonly
       ipcRenderer.on("window-maximized-changed", listener);
       return () => ipcRenderer.removeListener("window-maximized-changed", listener);
     },
+    findInPage: (text: string, options: { forward: boolean; findNext: boolean }) =>
+      ipcRenderer.invoke("find-in-page", text, options),
+    stopFindInPage: (action: string) => ipcRenderer.invoke("stop-find-in-page", action),
+    onFoundInPage: (callback: (result: any) => void) => {
+      const listener = (_: unknown, result: any) => callback(result);
+      ipcRenderer.on("found-in-page-result", listener);
+      return () => ipcRenderer.removeListener("found-in-page-result", listener);
+    },
     listCommunityTools: () => ipcRenderer.invoke("list-community-tools"),
     addCommunityToolFromFolder: () => ipcRenderer.invoke("add-community-tool-from-folder"),
     removeCommunityTool: (id: string) => ipcRenderer.invoke("remove-community-tool", id),

@@ -16,7 +16,7 @@ vi.mock("electron", () => {
       return [];
     }
 
-    webContents = { send: vi.fn() };
+    webContents = { send: vi.fn(), on: vi.fn() };
 
     close() {}
     focus() {}
