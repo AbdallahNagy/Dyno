@@ -78,6 +78,8 @@ describe("createPreloadApi", () => {
     ["toggleMaximizeWindow", [], "window-toggle-maximize", []],
     ["closeWindow", [], "window-close", []],
     ["isWindowMaximized", [], "window-is-maximized", []],
+    ["findInPage", ["account", { forward: true, findNext: true }], "find-in-page", ["account", { forward: true, findNext: true }]],
+    ["stopFindInPage", ["clearSelection"], "stop-find-in-page", ["clearSelection"]],
     ["listCommunityTools", [], "list-community-tools", []],
     ["addCommunityToolFromFolder", [], "add-community-tool-from-folder", []],
     ["removeCommunityTool", ["contoso.counter"], "remove-community-tool", ["contoso.counter"]],
@@ -207,6 +209,21 @@ describe("createPreloadApi", () => {
     expect(removals).toEqual([{ channel: "window-maximized-changed", listener }]);
   });
 
+  it("forwards find results and unsubscribes the same listener", () => {
+    const { ipcRenderer, listeners, removals } = createIpcRendererFake();
+    const api = createPreloadApi(ipcRenderer as Pick<IpcRenderer, "invoke" | "on" | "removeListener">);
+    const received: unknown[] = [];
+    const result = { requestId: 3, activeMatchOrdinal: 1, matches: 4, finalUpdate: true };
+
+    const unsubscribe = api.onFoundInPage((found) => received.push(found));
+    const listener = listeners.get("found-in-page-result");
+    listener?.({ ignored: true }, result);
+    unsubscribe();
+
+    expect(received).toEqual([result]);
+    expect(removals).toEqual([{ channel: "found-in-page-result", listener }]);
+  });
+
   it("forwards the Community tools menu event and unsubscribes the same listener", () => {
     const { ipcRenderer, listeners, removals } = createIpcRendererFake();
     const api = createPreloadApi(ipcRenderer as Pick<IpcRenderer, "invoke" | "on" | "removeListener">);
@@ -308,6 +325,9 @@ describe("createPreloadApi", () => {
       "closeWindow",
       "isWindowMaximized",
       "onWindowMaximizedChanged",
+      "findInPage",
+      "stopFindInPage",
+      "onFoundInPage",
       "listCommunityTools",
       "addCommunityToolFromFolder",
       "removeCommunityTool",

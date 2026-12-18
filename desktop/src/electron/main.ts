@@ -46,6 +46,7 @@ import { loadUsageStatsEnabled, saveUsageStatsEnabled, startUsageStats } from ".
 import { loadCrashReportsEnabled, saveCrashReportsEnabled } from "./crashReports.js";
 import { registerAppSettingsIpc } from "./appSettingsIpc.js";
 import { registerDialogIpc } from "./dialogIpc.js";
+import { registerFindInPageIpc } from "./findInPage.js";
 import { BUILT_IN_TOOL_IDS } from "./communityTools/builtInToolIds.js";
 import { registerCommunityToolIpc } from "./communityTools/toolIpc.js";
 import { createToolStore } from "./communityTools/toolStore.js";
@@ -401,6 +402,8 @@ app.whenReady().then(async () => {
     showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
   });
 
+  const findInPage = registerFindInPageIpc({ ipcMain, getMainWindow: () => mainWindow });
+
   await connectionIpc.registerRestoredOnPremises();
 
   const mainWindow = new BrowserWindow(getMainWindowOptions({
@@ -414,6 +417,7 @@ app.whenReady().then(async () => {
     show: false,
   }));
   configureMainWindowChrome(mainWindow);
+  findInPage.attach(mainWindow.webContents);
   focusRunningApp = () => {
     if (mainWindow.isDestroyed()) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
