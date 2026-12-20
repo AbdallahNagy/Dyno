@@ -20,6 +20,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **FetchXML Builder keeps your query when you change the tab's connection.** The table, columns, and filters stay, so you can run the same query against another environment. Results, the FetchXML view, and the selected view are cleared, and nothing runs until you press Run. If the table isn't in the new environment, the query is cleared and a message says why. Columns the new environment doesn't have are removed, and a message names them.
 
+### Fixed
+
+- **Data Migration: the Preview dialog shows full record names.** Long names were cut off with "…". They now show at full length, and the records table scrolls sideways (Shift + mouse wheel, trackpad, or the scrollbar) when a name is wider than the dialog. Hovering a name shows it in full if a resized column clips it.
+
 ## [2.3.0] - 2026-12-11
 
 ### Added
