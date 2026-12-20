@@ -337,6 +337,22 @@ describe("renderer shell", () => {
     expect(screen.getByRole("button", { name: "Not connected" })).toBeInTheDocument();
   });
 
+  it("opens the command palette from the title-bar Dyno label", async () => {
+    renderWithProviders(
+      <TabProvider>
+        <Layout />
+      </TabProvider>,
+    );
+
+    expect(await screen.findByRole("button", { name: "File" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Open tool" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open command palette" }));
+
+    expect(await screen.findByRole("dialog", { name: "Open tool" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Open tool" })).toBeInTheDocument();
+  });
+
   it("toggles the resizable sidebar from the title bar", async () => {
     renderWithProviders(
       <TabProvider>

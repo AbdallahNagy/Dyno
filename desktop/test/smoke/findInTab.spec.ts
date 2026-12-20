@@ -6,7 +6,7 @@ import { createIsolatedUserDataDir } from "./isolatedUserData";
 const desktopDir = fileURLToPath(new URL("../..", import.meta.url));
 const mainWindowUrl = "http://localhost:5123/";
 
-test("finds text in the active tab only, with the real Chromium find", async () => {
+test("finds text in the active tab only, while typing keeps focus in the input", async () => {
   const isolatedUserData = await createIsolatedUserDataDir();
   let electronApp: Awaited<ReturnType<typeof electron.launch>> | undefined;
 
@@ -36,19 +36,30 @@ test("finds text in the active tab only, with the real Chromium find", async () 
     await input.pressSequentially(word, { delay: 30 });
     const status = page.getByRole("search", { name: "Find in tab" }).getByRole("status");
     await expect(status).toHaveText(`1 of ${inPane}`, { timeout: 10_000 });
-    // Chromium's find moves focus to the page; the bar takes it back, and no typed letter is lost.
+    // Searching never takes focus from the input, and no typed letter is lost.
     await expect(input).toBeFocused();
     await expect(input).toHaveValue(word);
+    expect(await page.evaluate(() => [CSS.highlights.get("dyno-find")?.size, CSS.highlights.get("dyno-find-active")?.size])).toEqual([inPane, 1]);
 
     await page.keyboard.press("Enter");
     await expect(status).toHaveText(`2 of ${inPane}`);
     await expect(input).toBeFocused();
     await page.keyboard.press("Shift+Enter");
     await expect(status).toHaveText(`1 of ${inPane}`);
+    await expect(input).toBeFocused();
     expect(await page.evaluate(() => document.querySelectorAll("[inert]").length)).toBe(0);
+
+    // Clearing with the mouse leaves the caret in the input, ready for the next word.
+    await page.getByRole("button", { name: "Clear search" }).click();
+    await expect(input).toHaveValue("");
+    await expect(input).toBeFocused();
+    await page.keyboard.type("GitHub", { delay: 30 });
+    await expect(input).toHaveValue("GitHub");
+    await expect(input).toBeFocused();
 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("search", { name: "Find in tab" })).toHaveCount(0);
+    expect(await page.evaluate(() => CSS.highlights.size)).toBe(0);
   } finally {
     try {
       await electronApp?.close();

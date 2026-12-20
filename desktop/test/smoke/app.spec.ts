@@ -47,6 +47,11 @@ test("launches the desktop app with an isolated profile and opens FetchXML Build
     await expect(mainWindow.getByRole("button", { name: "Close", exact: true })).toBeVisible();
     await expect(mainWindow.getByRole("searchbox", { name: "Search tools" })).toBeVisible();
 
+    await mainWindow.getByRole("button", { name: "Open command palette" }).click();
+    await expect(mainWindow.getByRole("dialog", { name: "Open tool" })).toBeVisible();
+    await mainWindow.keyboard.press("Escape");
+    await expect(mainWindow.getByRole("dialog", { name: "Open tool" })).toHaveCount(0);
+
     await mainWindow
       .getByRole("button", { name: "Build, run, and refine FetchXML queries" })
       .click();

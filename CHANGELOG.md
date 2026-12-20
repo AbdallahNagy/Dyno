@@ -9,13 +9,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **Many-to-Many Migration.** A new tool that copies N:N associations, such as user role assignments or custom intersect links, from one environment to several others. Pick a relationship, optionally filter either side with FetchXML, preview the pairs, then associate missing links. Disassociate is off by default; turning it on explains that extra target links in scope will be removed, and each target's count is confirmed before the run. Records must already exist in the target with the same IDs.
+- **Click the title to open the command palette.** The "Dyno" label sits in the center of the title bar and opens a wider command palette attached below it, the same as Ctrl+P.
 - **Early Bound Generator.** A new tool that writes Dataverse logical names into a folder in your source code, one C# file per table: a static class with the table's logical name, a `Fields` class with a constant for every column (file and image columns included), and an enum for every choice, status, and multi-select choice column. The files have no SDK types or `using` lines, so they compile in any plug-in, custom workflow, or console project (C# 7.3 and later). The folder is the project: choose it again, or pick it from the recent list, and the tables that already have a file are ticked. **Generate** regenerates them with any new columns and choices, adds files for newly ticked tables, and never deletes or overwrites a file it did not write. Names and choice labels come only from English, so every developer generates the same files.
-- **Find in tab (Ctrl+F).** Ctrl+F opens a find bar under the tabs. As you type, Dyno highlights every match in the active tab, ignoring case, and shows how many it found ("2 of 7"). Enter or F3 goes to the next match and Shift+Enter or Shift+F3 to the previous one. Escape closes the bar and clears the highlights. Switching or closing the tab clears them too. Ctrl+F also works inside community tools. Rows that a long table has not drawn yet are not searched; use the tool's own filter for those.
+- **Find in tab (Ctrl+F).** Ctrl+F opens a find bar under the tabs. As you type, Dyno highlights every match in the active tab, ignoring case, and shows how many it found ("2 of 7"). Enter or F3 goes to the next match and Shift+Enter or Shift+F3 to the previous one. Typing never takes focus away from the find box. Escape closes the bar and clears the highlights. Switching tabs searches the new tab, and the count follows content that changes while the bar is open. Ctrl+F also opens the bar from inside a community tool, but text inside community tools and inside input boxes is not searched. Rows that a long table has not drawn yet are not searched either; use the tool's own filter for those.
 - **Custom controls on form fields.** The `form_apply` MCP tool can show a field with a custom control, such as the toggle or a code component (PCF), on the web, tablet and phone, and can put it back to its default control. Dyno reads the control's manifest to bind the field and check its properties. `inspect_ui` shows the custom control on each form field.
 - FetchXML Tester: click a result row to open the record in the browser, like FetchXML Builder.
 
 ### Fixed
 
+- **Clearing a search box keeps the cursor in it.** Clicking the **×** in any search box used to leave the cursor nowhere, so you had to click the box again before typing. Now you can type the next search right away.
 - **Workflow Activities Viewer lists only the processes that call the selected activity.** It no longer lists processes that use a different activity with the same class name from another assembly, or one whose class name only starts with the same text. Processes still match after the activity's assembly version changes.
 
 ### Changed
@@ -28,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Translator: search for a solution when you apply.** In the Apply dialog, the "Unmanaged solution" picker is now a searchable list. Type part of a solution's display name or unique name to narrow it, use the arrow keys and Enter to choose one, and Escape to close the list.
 - **Notifications wait while you read them.** A notification no longer disappears while the mouse is over it or keyboard focus is inside it. When you move away, it stays for the rest of its time, and at least 2 more seconds.
 
 ## [2.3.0] - 2026-12-11
