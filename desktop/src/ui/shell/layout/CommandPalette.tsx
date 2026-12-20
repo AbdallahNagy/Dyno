@@ -212,13 +212,13 @@ export default function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 p-6"
+      className="fixed inset-0 z-50"
       onMouseDown={onClose}
     >
       <div
         role="dialog"
         aria-label="Open tool"
-        className="mx-auto mt-12 flex w-full max-w-lg flex-col overflow-hidden rounded-sm border border-line bg-surface shadow-xl"
+        className="absolute left-1/2 top-8 flex w-[calc(100%-2rem)] max-w-5xl -translate-x-1/2 flex-col overflow-hidden rounded-sm border border-line bg-surface shadow-xl"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <input
