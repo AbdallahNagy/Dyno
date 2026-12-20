@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Find in tab (Ctrl+F).** Ctrl+F opens a find bar under the tabs. As you type, Dyno highlights every match in the active tab, ignoring case, and shows how many it found ("2 of 7"). Enter or F3 goes to the next match and Shift+Enter or Shift+F3 to the previous one. Escape closes the bar and clears the highlights. Switching or closing the tab clears them too. Ctrl+F also works inside community tools. Rows that a long table has not drawn yet are not searched; use the tool's own filter for those.
 - **Custom controls on form fields.** The `form_apply` MCP tool can show a field with a custom control, such as the toggle or a code component (PCF), on the web, tablet and phone, and can put it back to its default control. Dyno reads the control's manifest to bind the field and check its properties. `inspect_ui` shows the custom control on each form field.
 - FetchXML Tester: click a result row to open the record in the browser, like FetchXML Builder.
+- **Open a view in FetchXML Builder or FetchXML Tester from a link.** Dyno handles `dyno://open` links that name a table, a FetchXML tool, and a view. FetchXML Builder selects the table and loads the view's columns and filters. FetchXML Tester puts the view's FetchXML in the editor. Neither tool runs the query until you ask. Today's `dyno://open?org=…&table=…` link still opens Attribute Explorer.
 
 ### Fixed
 
