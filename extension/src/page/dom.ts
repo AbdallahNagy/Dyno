@@ -10,6 +10,7 @@
  *   section: section[data-id="<section>"], its first heading
  */
 import { normalizeViewId, type ViewType } from '../bridge/protocol'
+import type { DetectedView } from './xrm'
 import { tokens } from '../theme/tokens'
 
 const BADGE_ATTR = 'data-dyno-lens-name'
@@ -95,12 +96,6 @@ function createDot(doc: Document): HTMLElement {
     verticalAlign: 'middle',
   } satisfies Partial<CSSStyleDeclaration>)
   return dot
-}
-
-export interface DetectedView {
-  entityName: string
-  viewId: string
-  viewType: ViewType
 }
 
 const VIEW_TYPES_BY_CODE: Record<string, ViewType> = { '1039': 'savedquery', '4230': 'userquery' }

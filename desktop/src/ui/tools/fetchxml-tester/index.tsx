@@ -49,7 +49,8 @@ function FetchXmlTesterPage() {
 
   useEffect(() => {
     if (appliedLaunchView.current || !launchView || !launchTable) return;
-    if (viewsQuery.isLoading) return;
+    // Wait for an answer: the query stays idle until the tab's connection is known.
+    if (!viewsQuery.data && !viewsQuery.isError) return;
     appliedLaunchView.current = true;
     const match = (viewsQuery.data ?? []).find(
       (view) => view.id.toLowerCase() === launchView.id.toLowerCase() && view.kind === launchView.kind,
@@ -63,7 +64,7 @@ function FetchXmlTesterPage() {
     } catch {
       setFetchXml(match.fetchXml);
     }
-  }, [launchTable, launchView, showToast, viewsQuery.data, viewsQuery.isLoading]);
+  }, [launchTable, launchView, showToast, viewsQuery.data, viewsQuery.isError]);
 
   const hasQuery = fetchXml.trim().length > 0;
   const visibleQueries = useMemo(
