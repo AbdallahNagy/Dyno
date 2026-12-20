@@ -1,19 +1,35 @@
-import { useEffect, useState } from "react";
-import { Button, CodeEditor, Field, Modal } from "../../../shared/ui";
+import { useEffect, useState, type ReactNode } from "react";
+import { Button } from "./Button";
+import { CodeEditor } from "./CodeEditor";
+import { Field } from "./Field";
+import { Modal } from "./Modal";
 
-interface FilterModalProps {
+const DEFAULT_HINT = (
+  <>
+    Enter the{" "}
+    <code className="text-fg">&lt;filter&gt;</code> and{" "}
+    <code className="text-fg">&lt;link-entity&gt;</code> elements, or
+    paste full FetchXML. Leave blank to migrate all records.
+  </>
+);
+
+interface FetchXmlFilterModalProps {
   open: boolean;
   onClose: () => void;
   value: string;
   onApply: (filter: string) => void;
+  title?: string;
+  hint?: ReactNode;
 }
 
-export function FilterModal({
+export function FetchXmlFilterModal({
   open,
   onClose,
   value,
   onApply,
-}: FilterModalProps) {
+  title = "FetchXML Filter",
+  hint = DEFAULT_HINT,
+}: FetchXmlFilterModalProps) {
   const [draft, setDraft] = useState(value);
   const [xmlError, setXmlError] = useState<string | null>(null);
 
@@ -53,7 +69,7 @@ export function FilterModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="FetchXML Filter">
+    <Modal open={open} onClose={onClose} title={title}>
       <div>
         <Field
           label={
@@ -71,12 +87,7 @@ export function FilterModal({
             className="h-80"
           />
         </Field>
-        <p className="text-xs text-fg-muted mt-1">
-          Enter the{" "}
-          <code className="text-fg">&lt;filter&gt;</code> and{" "}
-          <code className="text-fg">&lt;link-entity&gt;</code> elements, or
-          paste full FetchXML. Leave blank to migrate all records.
-        </p>
+        <p className="text-xs text-fg-muted mt-1">{hint}</p>
       </div>
 
       <div className="flex justify-between pt-1">

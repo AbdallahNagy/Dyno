@@ -11,6 +11,7 @@ export const BUILT_IN_TOOL_IDS: readonly string[] = [
   "environment-variables-manager",
   "fetchxml-builder",
   "fetchxml-tester",
+  "many-to-many-migration",
   "plugin-registration",
   "polymorphic-lookup-creator",
   "solution-components-mover",
