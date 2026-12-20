@@ -18,7 +18,7 @@ vi.mock("electron", () => {
       return contents.window ?? null;
     }
 
-    webContents = { send: vi.fn() };
+    webContents = { send: vi.fn(), on: vi.fn() };
     isDestroyed() {
       return false;
     }

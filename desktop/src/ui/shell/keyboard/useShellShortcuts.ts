@@ -29,6 +29,7 @@ const FORWARDABLE: ReadonlySet<string> = new Set([
   "toggle-quick-open",
   "toggle-sidebar",
   "open-settings",
+  "find-in-tab",
 ]);
 
 interface ShellShortcutBindings {
@@ -36,6 +37,7 @@ interface ShellShortcutBindings {
   onQuickOpenChange: (open: boolean) => void;
   onToggleSidebar: () => void;
   onOpenSettings?: () => void;
+  onFindInTab?: () => void;
 }
 
 export function useShellShortcuts({
@@ -43,6 +45,7 @@ export function useShellShortcuts({
   onQuickOpenChange,
   onToggleSidebar,
   onOpenSettings,
+  onFindInTab,
 }: ShellShortcutBindings) {
   const { tabs, activeTabId, closeTab, setActiveTab, moveTab } = useTabs();
   const registry = usePrimaryActionRegistry();
@@ -78,9 +81,12 @@ export function useShellShortcuts({
         case "open-settings":
           onOpenSettings?.();
           break;
+        case "find-in-tab":
+          onFindInTab?.();
+          break;
       }
     },
-    [activeTabId, closeTab, moveTab, onOpenSettings, onQuickOpenChange, onToggleSidebar, setActiveTab, tabs],
+    [activeTabId, closeTab, moveTab, onFindInTab, onOpenSettings, onQuickOpenChange, onToggleSidebar, setActiveTab, tabs],
   );
 
   const dispatchShortcut = useCallback(

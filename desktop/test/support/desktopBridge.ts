@@ -47,6 +47,7 @@ type ConnectionStatusListener = Parameters<DesktopBridge["onConnectionStatusUpda
 type ConnectionsUpdatedListener = Parameters<DesktopBridge["onConnectionsUpdated"]>[0];
 type UpdateStatusChangedListener = Parameters<DesktopBridge["onUpdateStatusChanged"]>[0];
 type WindowMaximizedChangedListener = Parameters<DesktopBridge["onWindowMaximizedChanged"]>[0];
+type FoundInPageListener = Parameters<DesktopBridge["onFoundInPage"]>[0];
 type ConnectionList = Awaited<ReturnType<DesktopBridge["listConnections"]>>;
 type UpdateStatus = Awaited<ReturnType<DesktopBridge["getUpdateStatus"]>>;
 
@@ -84,6 +85,7 @@ export interface FakeDesktopBridge extends DesktopBridge {
   emitOpenAgents(): void;
   emitOpenSettings(): void;
   emitAppSettingsChanged(): void;
+  emitFoundInPage(result: Parameters<FoundInPageListener>[0]): void;
 }
 
 export function createFakeDesktopBridge(overrides: DesktopBridgeOverrides = {}): FakeDesktopBridge {
@@ -95,6 +97,7 @@ export function createFakeDesktopBridge(overrides: DesktopBridgeOverrides = {}):
   const openAgentsListeners = new Set<() => void>();
   const openSettingsListeners = new Set<() => void>();
   const appSettingsChangedListeners = new Set<() => void>();
+  const foundInPageListeners = new Set<FoundInPageListener>();
   let appSettings: Awaited<ReturnType<DesktopBridge["getAppSettings"]>> = {
     theme: "system",
     usageStats: true,
@@ -156,6 +159,12 @@ export function createFakeDesktopBridge(overrides: DesktopBridgeOverrides = {}):
     onWindowMaximizedChanged: (callback) => {
       windowMaximizedChangedListeners.add(callback);
       return () => windowMaximizedChangedListeners.delete(callback);
+    },
+    findInPage: async () => 1,
+    stopFindInPage: async () => undefined,
+    onFoundInPage: (callback) => {
+      foundInPageListeners.add(callback);
+      return () => foundInPageListeners.delete(callback);
     },
     listCommunityTools: async () => [],
     addCommunityToolFromFolder: async () => null,
@@ -233,6 +242,9 @@ export function createFakeDesktopBridge(overrides: DesktopBridgeOverrides = {}):
     },
     emitAppSettingsChanged: () => {
       appSettingsChangedListeners.forEach((listener) => listener());
+    },
+    emitFoundInPage: (result) => {
+      foundInPageListeners.forEach((listener) => listener(result));
     },
   };
 }

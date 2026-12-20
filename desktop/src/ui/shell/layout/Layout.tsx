@@ -111,6 +111,7 @@ function ShellCommandPalette({
 const ShellBody = () => {
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [find, setFind] = useState({ open: false, focusRequest: 0 });
   const { openTool } = useTabs();
   const { openSettings } = useSettings();
   useDeepLinks(openTool);
@@ -120,6 +121,7 @@ const ShellBody = () => {
     onQuickOpenChange: setQuickOpen,
     onToggleSidebar: () => setSidebarVisible((visible) => !visible),
     onOpenSettings: () => openSettings(),
+    onFindInTab: () => setFind((current) => ({ open: true, focusRequest: current.focusRequest + 1 })),
   });
 
   return (
@@ -161,7 +163,12 @@ const ShellBody = () => {
               // class. Clip here so only the tab strip scrolls sideways.
               style={{ overflow: "hidden" }}
             >
-              <TabBar />
+              <TabBar
+                find={{
+                  ...find,
+                  onClose: () => setFind((current) => ({ ...current, open: false })),
+                }}
+              />
             </Panel>
           </Group>
         </div>
