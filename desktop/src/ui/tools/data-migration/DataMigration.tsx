@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { Alert, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
+import { Alert, ConnectionsBar, FetchXmlFilterModal, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { ConnectionsBar } from "./components/ConnectionsBar";
 import { MigrationOptions } from "./components/MigrationOptions";
 import { EntityListPanel } from "./components/EntityListPanel";
 import { FieldsPanel } from "./components/FieldsPanel";
-import { FilterModal } from "./components/FilterModal";
 import { PreviewModal } from "./components/PreviewModal";
 import { ConfirmDeleteDialog, EnableDeleteDialog } from "./components/DeleteDialogs";
 import { DELETE_EXPLANATION } from "./model/recordAction";
 import { MigrationStatusItem } from "./components/MigrationStatusItem";
 import { MigrationRunBanner } from "./components/MigrationRunBanner";
-import type { TargetItem } from "./components/TargetChip";
+import { TargetChip, type TargetItem } from "./components/TargetChip";
 import {
   useStartMigration,
   useMigrationJob,
@@ -226,12 +224,26 @@ function DataMigrationPage() {
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <ConnectionsBar
           connections={connections}
-          sourceName={sourceName ?? ""}
+          sourceId={sourceName ?? ""}
           onSourceChange={changeSource}
-          targets={targetItems}
+          targetIds={targets}
+          targetsLabel={
+            targets.length > 1
+              ? `Targets · ${targetItems.filter((t) => t.state === "succeeded" || t.state === "partial").length} of ${targets.length} migrated`
+              : "Target"
+          }
+          renderTarget={(id) => {
+            const item = targetItems.find((t) => t.id === id);
+            if (!item) return null;
+            return (
+              <TargetChip
+                item={item}
+                onMigrate={migrateTo}
+                onRemove={(targetId) => setTargetIds((ids) => ids.filter((t) => t !== targetId))}
+              />
+            );
+          }}
           onAddTarget={(id) => setTargetIds((ids) => [...ids.filter((t) => t !== id), id])}
-          onRemoveTarget={(id) => setTargetIds((ids) => ids.filter((t) => t !== id))}
-          onMigrateTarget={migrateTo}
         />
         <MigrationOptions
           doCreate={doCreate}
@@ -287,7 +299,7 @@ function DataMigrationPage() {
       </Group>
 
       {entity && (
-        <FilterModal
+        <FetchXmlFilterModal
           open={filterOpen}
           onClose={() => setFilterOpen(false)}
           value={fetchFilter}
