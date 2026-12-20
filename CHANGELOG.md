@@ -16,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Workflow Activities Viewer lists only the processes that call the selected activity.** It no longer lists processes that use a different activity with the same class name from another assembly, or one whose class name only starts with the same text. Processes still match after the activity's assembly version changes.
 
+### Changed
+
+- **FetchXML Builder keeps your query when you change the tab's connection.** The table, columns, and filters stay, so you can run the same query against another environment. Results, the FetchXML view, and the selected view are cleared, and nothing runs until you press Run. If the table isn't in the new environment, the query is cleared and a message says why. Columns the new environment doesn't have are removed, and a message names them.
+
 ## [2.3.0] - 2026-12-11
 
 ### Added
