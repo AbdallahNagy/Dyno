@@ -4,6 +4,21 @@ import { describe, expect, it, vi } from "vitest";
 import CommandPalette from "../../src/ui/shell/layout/CommandPalette";
 
 describe("command palette results", () => {
+  it("opens attached under the title bar, centered, and twice as wide", () => {
+    render(
+      <CommandPalette
+        open
+        tools={[{ id: "connect", title: "Connect", icon: "icon.svg" }]}
+        onClose={vi.fn()}
+        onOpen={vi.fn()}
+      />,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Open tool" });
+    expect(dialog).toHaveClass("absolute", "left-1/2", "top-8", "max-w-5xl", "-translate-x-1/2");
+    expect(dialog.parentElement).not.toHaveClass("bg-black/50");
+  });
+
   it("keeps the tool title intact and truncates the description in the leftover space", () => {
     render(
       <CommandPalette

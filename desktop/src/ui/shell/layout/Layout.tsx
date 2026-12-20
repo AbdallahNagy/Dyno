@@ -130,6 +130,7 @@ const ShellBody = () => {
         <TitleBar
           sidebarVisible={sidebarVisible}
           onToggleSidebar={() => setSidebarVisible((visible) => !visible)}
+          onOpenCommandPalette={() => setQuickOpen(true)}
         />
         <div className="flex-1 flex overflow-hidden">
           {/* Hidden means collapsed to icons, so tools, the connection, and Settings stay one click away. */}

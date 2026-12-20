@@ -3,13 +3,18 @@ import { Copy, Minus, PanelLeft, Square, X } from "lucide-react";
 
 import AppIcon from "../../assets/icons/dyno-icon.svg";
 import { desktopBridge } from "../../platform/desktopBridge";
+import { SHELL_SHORTCUT_LIST } from "../keyboard/shellShortcuts";
 import { UpdateButton } from "./UpdateButton";
 import { TITLE_BAR_MENU_LABELS, TITLE_BAR_MENUS, type TitleBarMenuId } from "./titleBarMenus";
 
 interface TitleBarProps {
   sidebarVisible: boolean;
   onToggleSidebar: () => void;
+  onOpenCommandPalette: () => void;
 }
+
+const COMMAND_PALETTE_SHORTCUT =
+  SHELL_SHORTCUT_LIST.find((entry) => entry.id === "toggle-quick-open")?.keys[0] ?? "";
 
 // Window controls keep the arrow cursor, as in every Windows title bar.
 const WINDOW_CONTROL = "flex w-11 cursor-default items-center justify-center hover:bg-hover hover:text-fg-strong";
@@ -19,7 +24,7 @@ function popupMenu(menuId: TitleBarMenuId, target: HTMLElement) {
   void desktopBridge.popupAppMenu(menuId, rect.left, rect.bottom);
 }
 
-const TitleBar = ({ sidebarVisible, onToggleSidebar }: TitleBarProps) => {
+const TitleBar = ({ sidebarVisible, onToggleSidebar, onOpenCommandPalette }: TitleBarProps) => {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -39,7 +44,7 @@ const TitleBar = ({ sidebarVisible, onToggleSidebar }: TitleBarProps) => {
   return (
     <header
       data-testid="title-bar"
-      className="app-drag flex h-8 shrink-0 items-stretch bg-surface text-fg text-xs select-none border-b border-line"
+      className="app-drag relative flex h-8 shrink-0 items-stretch bg-surface text-fg text-xs select-none border-b border-line"
     >
       <div className="app-no-drag flex items-stretch">
         <span className="flex items-center pl-2 pr-1">
@@ -72,13 +77,24 @@ const TitleBar = ({ sidebarVisible, onToggleSidebar }: TitleBarProps) => {
       </div>
 
       <div
-        className="flex flex-1 items-center justify-center text-fg-muted"
+        className="flex-1"
         onDoubleClick={() => {
           void desktopBridge.toggleMaximizeWindow();
         }}
+      />
+
+      <button
+        type="button"
+        aria-label="Open command palette"
+        title={`Open command palette (${COMMAND_PALETTE_SHORTCUT})`}
+        className="app-no-drag absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-sm px-2 py-0.5 text-fg-muted hover:bg-hover hover:text-fg-strong"
+        onClick={onOpenCommandPalette}
+        onDoubleClick={(event) => {
+          event.stopPropagation();
+        }}
       >
         Dyno
-      </div>
+      </button>
 
       <div className="app-no-drag ml-auto flex items-stretch">
         <UpdateButton />
