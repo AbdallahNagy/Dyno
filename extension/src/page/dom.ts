@@ -9,6 +9,7 @@
  *   tab:     li[data-id="tablist-<tab>"]
  *   section: section[data-id="<section>"], its first heading
  */
+import { normalizeViewId, type ViewType } from '../bridge/protocol'
 import { tokens } from '../theme/tokens'
 
 const BADGE_ATTR = 'data-dyno-lens-name'
@@ -94,6 +95,32 @@ function createDot(doc: Document): HTMLElement {
     verticalAlign: 'middle',
   } satisfies Partial<CSSStyleDeclaration>)
   return dot
+}
+
+export interface DetectedView {
+  entityName: string
+  viewId: string
+  viewType: ViewType
+}
+
+const VIEW_TYPES_BY_CODE: Record<string, ViewType> = { '1039': 'savedquery', '4230': 'userquery' }
+
+/**
+ * The view named by the page URL (`pagetype=entitylist`). The URL updates when
+ * the user switches views. Null when this isn't a grid view, or the id isn't a GUID.
+ */
+export function readViewFromLocation(win: Window = window): DetectedView | null {
+  try {
+    const params = new URLSearchParams(win.location.search)
+    if (params.get('pagetype') !== 'entitylist') return null
+    const entityName = params.get('etn')
+    const viewId = normalizeViewId(params.get('viewid'))
+    const viewType = VIEW_TYPES_BY_CODE[params.get('viewtype') ?? '']
+    if (!entityName || !viewId || !viewType) return null
+    return { entityName, viewId, viewType }
+  } catch {
+    return null
+  }
 }
 
 export function createPageDom(doc: Document = document): PageDom {

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
-import type { FormInfo, PageCommand } from '../bridge/protocol'
+import type { FormInfo, PageCommand, ViewInfo } from '../bridge/protocol'
 import { useDockFrame } from './Dock'
 import { openInFrame, watchLaunch } from './launch'
-import { DOWNLOAD_URL, dynoUrl, makerPortalUrl } from './links'
+import { DOWNLOAD_URL, dynoUrl, dynoViewUrl, makerPortalUrl, makerPortalViewsUrl } from './links'
 import { popoverPosition, type Point, type Size } from './placement'
 
 const MENU_WIDTH = 248
@@ -11,7 +11,8 @@ type Launch = 'idle' | 'opening' | 'failed'
 
 export interface OpenMenuProps {
   id: string
-  form: FormInfo
+  form: FormInfo | null
+  view: ViewInfo | null
   send: (command: PageCommand) => void
   /** The Open button. The menu opens next to it and gives it focus back on Esc. */
   button: RefObject<HTMLButtonElement | null>
@@ -35,20 +36,25 @@ function readRect(element: HTMLElement | null): Point & Size {
 }
 
 /**
- * The Open menu: the table in the maker portal, or in Dyno's Attribute
- * Explorer. Opens next to the Open button, toward the middle of the window.
+ * The Open menu: the table in the maker portal, or in Dyno. On a view it also
+ * offers FetchXML Builder and FetchXML Tester. Opens next to the Open button,
+ * toward the middle of the window.
  */
-export function OpenMenu({ id, form, send, button, initialFocus, onClose }: OpenMenuProps) {
+export function OpenMenu({ id, form, view, send, button, initialFocus, onClose }: OpenMenuProps) {
   const dock = useDockFrame()
   const ref = useRef<HTMLDivElement>(null)
   const stopWatching = useRef<(() => void) | null>(null)
   const [height, setHeight] = useState(0)
   const [anchor, setAnchor] = useState<Point & Size>(() => readRect(button.current))
   const [launch, setLaunch] = useState<Launch>('idle')
+  const [openingHref, setOpeningHref] = useState<string | null>(null)
 
-  const maker = makerPortalUrl(form)
-  const dyno = dynoUrl(form)
-  const table = form.entityName
+  const table = form ?? view
+  const maker = view ? makerPortalViewsUrl(view) : form ? makerPortalUrl(form) : null
+  const builder = view ? dynoViewUrl(view, 'fetchxml-builder') : null
+  const tester = view ? dynoViewUrl(view, 'fetchxml-tester') : null
+  const dyno = table ? dynoUrl(table) : null
+  const tableName = table?.entityName ?? ''
 
   const items = () => Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
 
@@ -90,7 +96,7 @@ export function OpenMenu({ id, form, send, button, initialFocus, onClose }: Open
   useEffect(() => () => stopWatching.current?.(), [])
 
   // The maker portal link needs the table's metadata id. Look it up the first time the menu opens.
-  const needsTableId = !!form.org?.environmentId && form.tableLookup === 'idle'
+  const needsTableId = !!table?.org?.environmentId && table.tableLookup === 'idle'
   useEffect(() => {
     if (needsTableId) send({ type: 'find-table-id' })
   }, [needsTableId, send])
@@ -134,14 +140,15 @@ export function OpenMenu({ id, form, send, button, initialFocus, onClose }: Open
 
   const onDisabledClick = (event: MouseEvent) => event.preventDefault()
 
-  const onDynoClick = (event: MouseEvent) => {
+  const onDynoClick = (href: string | null) => (event: MouseEvent) => {
     event.preventDefault()
-    if (!dyno || !ref.current) return
+    if (!href || !ref.current) return
     stopWatching.current?.()
     setLaunch('opening')
+    setOpeningHref(href)
     // In the shadow root, outside the part React renders.
     const root = ref.current.getRootNode()
-    openInFrame(root instanceof ShadowRoot ? root : document.body, dyno)
+    openInFrame(root instanceof ShadowRoot ? root : document.body, href)
     stopWatching.current = watchLaunch(window, (opened) => {
       stopWatching.current = null
       if (opened) onClose(false)
@@ -152,16 +159,35 @@ export function OpenMenu({ id, form, send, button, initialFocus, onClose }: Open
   const box = popoverPosition(dock.edge, anchor, height, dock.viewport, MENU_WIDTH)
 
   const makerDetail = maker
-    ? `${table} in Power Apps`
-    : !form.org
+    ? view
+      ? `${tableName} views in Power Apps`
+      : `${tableName} in Power Apps`
+    : !table?.org
       ? 'Not available for this org'
-      : !form.org.environmentId
+      : !table.org.environmentId
         ? 'Not available on-premises'
-        : form.tableLookup === 'failed'
+        : table.tableLookup === 'failed'
           ? 'Couldn\u2019t find this table'
           : 'Finding the table\u2026'
 
-  const dynoDetail = !dyno ? 'This org has no URL to open' : launch === 'opening' ? 'Opening Dyno…' : `Attribute Explorer on ${table}`
+  const dynoDetail = (href: string | null, idle: string) =>
+    !href ? 'This org has no URL to open' : launch === 'opening' && openingHref === href ? 'Opening Dyno…' : idle
+
+  const dynoItem = (title: string, href: string | null, idle: string) => (
+    <a
+      role="menuitem"
+      className="menu-item"
+      tabIndex={-1}
+      href={href ?? undefined}
+      aria-disabled={href ? undefined : true}
+      onClick={href ? onDynoClick(href) : onDisabledClick}
+    >
+      <span className="menu-text">
+        <span className="menu-title">{title}</span>
+        <span className="menu-detail">{dynoDetail(href, idle)}</span>
+      </span>
+    </a>
+  )
 
   return (
     <>
@@ -175,6 +201,8 @@ export function OpenMenu({ id, form, send, button, initialFocus, onClose }: Open
         style={{ left: box.left, top: box.top, width: box.width, maxHeight: box.maxHeight }}
         onKeyDown={onKeyDown}
       >
+        {view && dynoItem('FetchXML Builder', builder, `FetchXML Builder on ${tableName}`)}
+        {view && dynoItem('FetchXML Tester', tester, `FetchXML Tester on ${tableName}`)}
         <a
           role="menuitem"
           className="menu-item"
@@ -191,19 +219,9 @@ export function OpenMenu({ id, form, send, button, initialFocus, onClose }: Open
           </span>
           {maker && <ExternalIcon />}
         </a>
-        <a
-          role="menuitem"
-          className="menu-item"
-          tabIndex={-1}
-          href={dyno ?? undefined}
-          aria-disabled={dyno ? undefined : true}
-          onClick={dyno ? onDynoClick : onDisabledClick}
-        >
-          <span className="menu-text">
-            <span className="menu-title">Dyno</span>
-            <span className="menu-detail">{dynoDetail}</span>
-          </span>
-        </a>
+        {view
+          ? dynoItem('Attribute Explorer', dyno, `Attribute Explorer on ${tableName}`)
+          : dynoItem('Dyno', dyno, `Attribute Explorer on ${tableName}`)}
         {launch === 'failed' && (
           <>
             <div className="menu-separator" role="separator" />

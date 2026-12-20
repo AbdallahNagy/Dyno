@@ -14,7 +14,8 @@ export interface OrgInfo {
   environmentId: string | null
 }
 
-export interface FormInfo {
+/** The table fields shared by a form page and a view page. */
+export interface TableInfo {
   entityName: string
   /** Null when the global context isn't available. */
   org: OrgInfo | null
@@ -24,12 +25,25 @@ export interface FormInfo {
   tableLookup: TableLookup
 }
 
+export type FormInfo = TableInfo
+
+export type ViewType = 'savedquery' | 'userquery'
+const VIEW_TYPES: readonly string[] = ['savedquery', 'userquery']
+
+export interface ViewInfo extends TableInfo {
+  /** Lowercase GUID without braces. */
+  viewId: string
+  viewType: ViewType
+}
+
 export type TableLookup = 'idle' | 'loading' | 'done' | 'failed'
 const TABLE_LOOKUPS: readonly string[] = ['idle', 'loading', 'done', 'failed']
 
 export interface LensState {
   /** The open form, or null when the page has no form. */
   form: FormInfo | null
+  /** The open view, or null when the page has no view. */
+  view: ViewInfo | null
   names: boolean
   godMode: boolean
   /** How many things god mode changed (controls, tabs, sections, required levels). */
@@ -73,6 +87,7 @@ export const CHOICE_TYPES: readonly string[] = ['optionset', 'multiselectoptions
 
 export const initialState: LensState = {
   form: null,
+  view: null,
   names: false,
   godMode: false,
   godModeChanges: 0,
@@ -92,7 +107,7 @@ export type PageCommand =
   | { type: 'set-fields'; open: boolean; changedOnly: boolean; expanded: string | null }
   /** Scrolls the form to a field and focuses it. */
   | { type: 'focus-field'; name: string }
-  /** Looks up the open table's metadata id for the maker portal link, once per form. */
+  /** Looks up the open table's metadata id for the maker portal link, once per form or view. */
   | { type: 'find-table-id' }
 
 export type ToPage = { source: typeof SOURCE; dir: 'to-page' } & PageCommand
@@ -128,10 +143,27 @@ export function isToPage(value: unknown): value is ToPage {
 const GUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const ENVIRONMENT_ID = new RegExp(`^(Default-)?${GUID}$`, 'i')
 const METADATA_ID = new RegExp(`^${GUID}$`, 'i')
+const VIEW_ID = new RegExp(`^${GUID}$`)
 
 /** A metadata id: a bare GUID. */
 export function isMetadataId(value: unknown): value is string {
   return typeof value === 'string' && METADATA_ID.test(value)
+}
+
+/** A view id: a lowercase GUID without braces. */
+export function isViewId(value: unknown): value is string {
+  return typeof value === 'string' && VIEW_ID.test(value)
+}
+
+export function isViewType(value: unknown): value is ViewType {
+  return typeof value === 'string' && VIEW_TYPES.includes(value)
+}
+
+/** Lowercase GUID without braces, or null when the value isn't a GUID. */
+export function normalizeViewId(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim().replace(/^\{|\}$/g, '').toLowerCase()
+  return isViewId(trimmed) ? trimmed : null
 }
 
 /** An https URL without credentials, query or fragment. */
@@ -154,7 +186,7 @@ function isOrgInfo(value: unknown): value is OrgInfo {
   return isRecord(value) && isOrgUrl(value.url) && (value.environmentId === null || isEnvironmentId(value.environmentId))
 }
 
-function isFormInfo(value: unknown): value is FormInfo {
+function isTableInfo(value: unknown): value is TableInfo {
   return (
     isRecord(value) &&
     typeof value.entityName === 'string' &&
@@ -165,10 +197,19 @@ function isFormInfo(value: unknown): value is FormInfo {
   )
 }
 
+function isFormInfo(value: unknown): value is FormInfo {
+  return isTableInfo(value)
+}
+
+function isViewInfo(value: unknown): value is ViewInfo {
+  return isRecord(value) && isTableInfo(value) && isViewId(value.viewId) && isViewType(value.viewType)
+}
+
 export function isLensState(value: unknown): value is LensState {
   return (
     isRecord(value) &&
     (value.form === null || isFormInfo(value.form)) &&
+    (value.view === null || isViewInfo(value.view)) &&
     typeof value.names === 'boolean' &&
     typeof value.godMode === 'boolean' &&
     typeof value.godModeChanges === 'number' &&

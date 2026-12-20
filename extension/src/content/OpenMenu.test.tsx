@@ -192,3 +192,55 @@ describe('Open menu', () => {
     expect(onClick).toHaveBeenCalledOnce()
   })
 })
+
+describe('Open menu on a view', () => {
+  const viewId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+  const onView: LensState = {
+    ...initialState,
+    view: {
+      entityName: 'account',
+      org: { url: 'https://contoso.crm.dynamics.com', environmentId: env },
+      tableId,
+      tableLookup: 'done',
+      viewId,
+      viewType: 'savedquery',
+    },
+  }
+
+  it('lists FetchXML Builder, FetchXML Tester, Maker portal and Attribute Explorer', () => {
+    openMenu(onView)
+    const titles = within(menu())
+      .getAllByRole('menuitem')
+      .map((entry) => entry.querySelector('.menu-title')?.textContent)
+    expect(titles).toEqual(['FetchXML Builder', 'FetchXML Tester', 'Maker portal', 'Attribute Explorer'])
+    expect(item(/FetchXML Builder/).getAttribute('href')).toBe(
+      `dyno://open?org=https%3A%2F%2Fcontoso.crm.dynamics.com&table=account&tool=fetchxml-builder&view=${viewId}&viewType=savedquery`,
+    )
+    expect(item(/FetchXML Tester/).getAttribute('href')).toBe(
+      `dyno://open?org=https%3A%2F%2Fcontoso.crm.dynamics.com&table=account&tool=fetchxml-tester&view=${viewId}&viewType=savedquery`,
+    )
+    expect(item(/Maker portal/).getAttribute('href')).toBe(
+      `https://make.powerapps.com/environments/${env}/solutions/fd140aaf-4df4-11dd-bd17-0019b9312238/entities/${tableId}/views`,
+    )
+    expect(item(/Attribute Explorer/).getAttribute('href')).toBe('dyno://open?org=https%3A%2F%2Fcontoso.crm.dynamics.com&table=account')
+  })
+
+  it('shares one launch state across the Dyno items and offers Get Dyno when nothing opened', () => {
+    vi.useFakeTimers()
+    openMenu(onView)
+    fireEvent.click(item(/FetchXML Builder/))
+    expect(item(/FetchXML Builder/).textContent).toContain('Opening Dyno…')
+    act(() => void vi.advanceTimersByTime(LAUNCH_TIMEOUT_MS))
+    expect(item(/Get Dyno/).getAttribute('href')).toBe('https://dyno.abdallahnagy.com/download')
+    expect(item(/FetchXML Tester/).getAttribute('href')).toContain('tool=fetchxml-tester')
+  })
+
+  it('disables the maker portal on-premises', () => {
+    openMenu({
+      ...onView,
+      view: { ...onView.view!, org: { url: 'https://crm.contoso.com', environmentId: null }, tableId: null, tableLookup: 'idle' },
+    })
+    expect(item(/Maker portal/).getAttribute('aria-disabled')).toBe('true')
+    expect(item(/Maker portal/).textContent).toContain('Not available on-premises')
+  })
+})
