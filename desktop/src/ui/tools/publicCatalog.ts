@@ -80,6 +80,14 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     summary: "Run FetchXML as written and keep a library.",
   },
   {
+    id: "many-to-many-migration",
+    title: "Many-to-Many Migration",
+    description:
+      "Copy many-to-many associations, such as user roles or custom N:N links, from one environment to several others, with filters, a preview, and per-target results.",
+    summary: "Copy N:N links between environments.",
+    unreleased: true,
+  },
+  {
     id: "plugin-registration",
     title: "Plugin Registration",
     description:
