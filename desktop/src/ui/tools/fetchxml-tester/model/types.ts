@@ -21,10 +21,29 @@ export interface ExecuteFetchRequest {
 
 export interface SavedQuery {
   id: string;
+  /** Short label shown first in the library. */
+  name: string;
   table: string;
   description: string;
+  /** Connection display name when saved; empty for an imported query that belongs to no environment. */
   environment: string;
+  /** Connection the query was saved from; empty for an imported query, which shows in every environment. */
   connectionId: string;
   fetchXml: string;
   savedAt: string;
+  /** Collection the query belongs to, or null for Ungrouped. */
+  collectionId: string | null;
+  /** Position inside its collection, from 0. Ungrouped queries are listed newest first instead. */
+  order: number;
+}
+
+export interface QueryCollection {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface QueryLibraryState {
+  collections: QueryCollection[];
+  queries: SavedQuery[];
 }

@@ -8,6 +8,7 @@ import { StatusBarProvider, useStatusItems } from "../../../../shared/status";
 import ToolHost from "../../../../shell/tool-runtime/ToolHost";
 import { QUERY_LIBRARY_STORAGE_KEY } from "../../model/queryLibrary";
 import { SAMPLE_FETCH_XML } from "../../model/sampleQuery";
+import type { QueryLibraryState } from "../../model/types";
 import { fetchXmlTesterTool } from "../../tool";
 import { httpServer } from "../../../../../../test/support/httpServer";
 import { renderWithProviders } from "../../../../../../test/support/render";
@@ -68,7 +69,7 @@ class TestResizeObserver {
 }
 
 beforeAll(() => vi.stubGlobal("ResizeObserver", TestResizeObserver));
-beforeEach(() => localStorage.removeItem(QUERY_LIBRARY_STORAGE_KEY));
+beforeEach(() => localStorage.clear());
 afterAll(() => vi.unstubAllGlobals());
 
 describe("FetchXML Tester", () => {
@@ -207,7 +208,7 @@ describe("FetchXML Tester", () => {
     expect(screen.getByRole("region", { name: "Query library" })).toBeInTheDocument();
   });
 
-  it("formats comments, then saves and reloads the query", async () => {
+  it("formats comments, saves a named query into a new collection, then updates it", async () => {
     renderTool();
     const editor = await screen.findByRole("textbox", { name: "FetchXML" });
     setCodeEditorValue(editor, "<fetch><entity name=\"account\"><!-- owner --><attribute name=\"name\" /></entity></fetch>");
@@ -221,31 +222,128 @@ describe("FetchXML Tester", () => {
       "</fetch>",
     ].join("\n"));
 
-    await waitFor(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Save" }));
-      expect(screen.getByRole("heading", { name: "Save query" })).toBeInTheDocument();
-    });
-    fireEvent.change(screen.getByRole("textbox", { name: "Query description" }), {
-      target: { value: "Named accounts" },
-    });
-    await waitFor(() => {
-      const saveButtons = screen.getAllByRole("button", { name: "Save" });
-      fireEvent.click(saveButtons[saveButtons.length - 1]!);
-      expect(screen.getByText("Query saved.")).toBeInTheDocument();
-    });
+    const dialog = await openSaveDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("Enter a name for the query.")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByPlaceholderText("Search saved queries"), {
-      target: { value: "Named accounts" },
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Named accounts" } });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Description" }), { target: { value: "Owner check" } });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Collection" }), { target: { value: "__new__" } });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "New collection name" }), {
+      target: { value: "Recognition Insight deployment" },
     });
-    expect(screen.getByText("account")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("account"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Query saved.")).toBeInTheDocument();
+
+    const collection = libraryGroup("Recognition Insight deployment");
+    expect(within(collection).getByRole("button", { name: "Step 1: Named accounts" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Search saved queries"), { target: { value: "named" } });
     setCodeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }), "<fetch><entity name=\"contact\" /></fetch>");
-    fireEvent.click(screen.getByText("account"));
-    expect(
-      codeEditorValue(screen.getByRole("textbox", { name: "FetchXML" })),
-    ).toContain("<!-- owner -->");
+    fireEvent.click(screen.getByRole("button", { name: "Step 1: Named accounts" }));
+    expect(codeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }))).toContain("<!-- owner -->");
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete account saved query" }));
-    expect(screen.getByText("No matching queries")).toBeInTheDocument();
+    // The opened query can be updated in place.
+    setCodeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }), "<fetch><entity name=\"lead\" /></fetch>");
+    const updateDialog = await openSaveDialog();
+    expect(within(updateDialog).getByRole("textbox", { name: "Name" })).toHaveValue("Named accounts");
+    fireEvent.change(within(updateDialog).getByRole("textbox", { name: "Name" }), { target: { value: "Named leads" } });
+    fireEvent.click(within(updateDialog).getByRole("button", { name: "Update" }));
+    expect(await screen.findByText("Query updated.")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Search saved queries"), { target: { value: "" } });
+    const stored = JSON.parse(localStorage.getItem(QUERY_LIBRARY_STORAGE_KEY)!) as QueryLibraryState;
+    expect(stored.queries.map((query) => [query.name, query.table])).toEqual([["Named leads", "lead"]]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Named leads saved query" }));
+    expect(within(libraryGroup("Recognition Insight deployment")).getByText(/No queries yet/)).toBeInTheDocument();
+  });
+
+  it("reorders a collection with the keyboard and the move buttons, and keeps the order", async () => {
+    localStorage.setItem(QUERY_LIBRARY_STORAGE_KEY, JSON.stringify(deploymentLibrary()));
+    renderTool();
+
+    const rowNames = () => within(libraryGroup("Deploy"))
+      .getAllByRole("button", { name: /^Step \d+:/ })
+      .map((button) => button.getAttribute("aria-label"));
+    await waitFor(() => expect(rowNames()).toEqual(["Step 1: Accounts", "Step 2: Contacts", "Step 3: Leads"]));
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 1: Accounts" }), { key: "ArrowDown", altKey: true });
+    expect(rowNames()).toEqual(["Step 1: Contacts", "Step 2: Accounts", "Step 3: Leads"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Move Leads up" }));
+    expect(rowNames()).toEqual(["Step 1: Contacts", "Step 2: Leads", "Step 3: Accounts"]);
+    expect(screen.getByRole("button", { name: "Move Contacts up" })).toBeDisabled();
+
+    const stored = JSON.parse(localStorage.getItem(QUERY_LIBRARY_STORAGE_KEY)!) as QueryLibraryState;
+    expect([...stored.queries].sort((left, right) => left.order - right.order).map((query) => query.name))
+      .toEqual(["Contacts", "Leads", "Accounts"]);
+  });
+
+  it("exports a collection and imports it back with its order, resolving the name clash", async () => {
+    localStorage.setItem(QUERY_LIBRARY_STORAGE_KEY, JSON.stringify(deploymentLibrary()));
+    const clicked: HTMLAnchorElement[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this);
+    });
+    renderTool();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Export Deploy" }));
+    click.mockRestore();
+    expect(clicked).toHaveLength(1);
+    expect(clicked[0]!.download).toBe("deploy.fetchxml.json");
+    const exported = decodeURIComponent(clicked[0]!.href.slice(clicked[0]!.href.indexOf(",") + 1));
+    expect(JSON.parse(exported)).toMatchObject({
+      format: "dyno.fetchxml-collection",
+      collections: [{ name: "Deploy", queries: [{ name: "Accounts" }, { name: "Contacts" }, { name: "Leads" }] }],
+    });
+
+    fireEvent.change(screen.getByLabelText("Query collection file"), {
+      target: { files: [new File([exported], "deploy.fetchxml.json", { type: "application/json" })] },
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Import queries" });
+    expect(within(dialog).getByText("Name in use")).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "\"Deploy\" already exists" }), {
+      target: { value: "rename" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import" }));
+
+    expect(await screen.findByText("Imported 3 queries.")).toBeInTheDocument();
+    const imported = libraryGroup("Deploy (2)");
+    expect(within(imported).getAllByRole("button", { name: /^Step \d+:/ }).map((button) => (
+      button.getAttribute("aria-label")
+    ))).toEqual(["Step 1: Accounts", "Step 2: Contacts", "Step 3: Leads"]);
+    expect(within(imported).getAllByText(/Any environment/)).toHaveLength(3);
   });
 });
+
+async function openSaveDialog() {
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  return screen.findByRole("dialog", { name: "Save query" });
+}
+
+function libraryGroup(name: string) {
+  return within(screen.getByRole("list", { name: "Collections" })).getByRole("listitem", { name });
+}
+
+function deploymentLibrary(): QueryLibraryState & { version: number } {
+  const query = (id: string, name: string, table: string, order: number) => ({
+    id,
+    name,
+    table,
+    description: "",
+    environment: "Dev Org",
+    connectionId: connection.id,
+    fetchXml: `<fetch>\n  <entity name="${table}" />\n</fetch>`,
+    savedAt: "2026-09-01T00:00:00.000Z",
+    collectionId: "deploy",
+    order,
+  });
+  return {
+    version: 2,
+    collections: [{ id: "deploy", name: "Deploy", createdAt: "2026-09-01T00:00:00.000Z" }],
+    queries: [query("c", "Contacts", "contact", 1), query("a", "Accounts", "account", 0), query("l", "Leads", "lead", 2)],
+  };
+}
+

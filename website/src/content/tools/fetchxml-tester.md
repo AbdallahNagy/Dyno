@@ -1,6 +1,6 @@
 ---
 seoTitle: "FetchXML Tester: Run FetchXML Queries in Dataverse | Dyno"
-seoDescription: "Paste a FetchXML query, format it, run it against Dataverse exactly as written, and keep a local library of saved queries. Free, open-source tool."
+seoDescription: "Paste a FetchXML query, format it, run it against Dataverse exactly as written, and keep named queries in ordered, shareable collections. Free, open-source tool."
 xrmToolBoxEquivalent: "FetchXml Tester"
 features:
   - Paste or type raw FetchXML
@@ -8,7 +8,9 @@ features:
   - Run the query exactly as written
   - See the row count and whether more records exist
   - Show formatted values instead of raw values
-  - Save queries to a local library and search it later
+  - Save named queries to a local library and search it later
+  - Group queries into ordered collections, such as deployment steps
+  - Export a collection to a file and import it on another machine
 ---
 
 ## Run FetchXML exactly as written
@@ -23,10 +25,17 @@ Turn on **Show formatted values** to see option labels, lookup names, and format
 
 ## A library of your queries
 
-Save a query with a description and it goes into a local library on your machine. Search the library by table, description, query text, or environment, and load a saved query with a double click. You can see the queries for the current environment or for all of them.
+Save a query with a name and a description and it goes into a local library on your machine. Search the library by name, table, description, query text, or environment, and click a saved query to load it. You can see the queries for the current environment or for all of them.
+
+## Ordered collections you can share
+
+Group related queries into collections, such as the steps of a deployment or a data migration. Inside a collection, queries keep the order you give them, with a step number on each, so you run them in the same order every time. Drag a query to move it, or use the keyboard.
+
+Export a collection to a JSON file and send it to your team. The file holds the names, descriptions, order, and FetchXML, but no connection details, so it imports on any machine and runs against any environment. Importing shows what will be added first and asks what to do when a collection with the same name already exists.
 
 ## When to use it
 
 - Debugging FetchXML from a plug-in or a Power Automate flow.
 - Keeping a personal set of diagnostic queries for each environment.
+- Preparing the queries for a deployment in order and sharing them with your team.
 - Running a query you built in [FetchXML Builder](/tools/fetchxml-builder/) with hand edits.
