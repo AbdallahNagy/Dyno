@@ -25,6 +25,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Data Migration: the Preview dialog shows full record names.** Long names were cut off with "…". They now show at full length, and the records table scrolls sideways (Shift + mouse wheel, trackpad, or the scrollbar) when a name is wider than the dialog. Hovering a name shows it in full if a resized column clips it.
 
+### Changed
+
+- **Notifications wait while you read them.** A notification no longer disappears while the mouse is over it or keyboard focus is inside it. When you move away, it stays for the rest of its time, and at least 2 more seconds.
+
 ## [2.3.0] - 2026-12-11
 
 ### Added
