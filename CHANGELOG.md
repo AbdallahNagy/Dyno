@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Translator: search for a solution when you apply.** In the Apply dialog, the "Unmanaged solution" picker is now a searchable list. Type part of a solution's display name or unique name to narrow it, use the arrow keys and Enter to choose one, and Escape to close the list.
 - **Notifications wait while you read them.** A notification no longer disappears while the mouse is over it or keyboard focus is inside it. When you move away, it stays for the rest of its time, and at least 2 more seconds.
 
 ## [2.3.0] - 2026-12-11
