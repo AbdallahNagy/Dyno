@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Fewer antivirus false alarms at startup.** Dyno no longer looks up your installed browsers and their profiles as soon as it starts. Antivirus behavior detection, such as Kaspersky's, can mistake reading browser files and starting `reg.exe` right after launch for malware ([#221](https://github.com/AbdallahNagy/Dyno/issues/221)). Dyno now looks them up the first time you open a record in a chosen browser or open the browser picker in a connection, which can take a moment longer that first time.
 - **Clearing a search box keeps the cursor in it.** Clicking the **×** in any search box used to leave the cursor nowhere, so you had to click the box again before typing. Now you can type the next search right away.
 - **Workflow Activities Viewer lists only the processes that call the selected activity.** It no longer lists processes that use a different activity with the same class name from another assembly, or one whose class name only starts with the same text. Processes still match after the activity's assembly version changes.
 
