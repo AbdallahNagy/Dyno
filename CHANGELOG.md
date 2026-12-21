@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Sign-in works behind antivirus and corporate proxies that inspect HTTPS.** On PCs where software such as Kaspersky, Zscaler, or Netskope checks encrypted traffic, every new connection and every tool failed with "network_error: Network request failed", even though browsers worked. Dyno now trusts the certificates installed in Windows, as browsers do.
 - **Clearing a search box keeps the cursor in it.** Clicking the **×** in any search box used to leave the cursor nowhere, so you had to click the box again before typing. Now you can type the next search right away.
 - **Workflow Activities Viewer lists only the processes that call the selected activity.** It no longer lists processes that use a different activity with the same class name from another assembly, or one whose class name only starts with the same text. Processes still match after the activity's assembly version changes.
 
