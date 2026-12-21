@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-21
+
 ### Added
 
 - **Many-to-Many Migration.** A new tool that copies N:N associations, such as user role assignments or custom intersect links, from one environment to several others. Pick a relationship, optionally filter either side with FetchXML, preview the pairs, then associate missing links. Disassociate is off by default; turning it on explains that extra target links in scope will be removed, and each target's count is confirmed before the run. Records must already exist in the target with the same IDs.
@@ -267,7 +269,8 @@ The first public beta, built for Windows.
 - **Data Migration.** Move data between Dataverse environments with a guided workflow.
 - **FetchXML Builder.** Build, run, and refine FetchXML queries.
 
-[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.1...HEAD
+[2.3.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.0...v2.1.1
