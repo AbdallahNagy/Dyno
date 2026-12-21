@@ -63,8 +63,12 @@ import {
   findDeepLinkArgument,
   type DeepLinkHandler,
 } from "./deepLink.js";
+import { trustSystemCertificates } from "./systemCertificates.js";
 
 const { autoUpdater } = electronUpdater;
+
+// Before any HTTPS request: sign-in and connection checks must work behind antivirus or proxies that re-sign HTTPS.
+trustSystemCertificates();
 
 // Privileged schemes must be registered before the app is ready.
 registerToolScheme();
