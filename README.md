@@ -45,9 +45,11 @@ Dyno is a free, open-source Windows desktop app. It runs on your machine, connec
 | [Bulk Data Updater](desktop/src/ui/tools/bulk-data-updater/) | Load records from a view or FetchXML query, pick the ones you want, and set, clear or copy column values or change their status in batches you can pace and cancel. |
 | [Bulk Workflow Execution](desktop/src/ui/tools/bulk-workflow-execution/) | Run an on-demand workflow against every record a view or FetchXML query returns, in batches you can pace and stop. |
 | [Data Migration](desktop/src/ui/tools/data-migration/) | Move data between Dataverse environments with a guided, developer-friendly workflow that is easier to understand and control. |
+| [Early Bound Generator](desktop/src/ui/tools/early-bound-generator/) | Pick a folder in your source code and the tables you need. Each table gets its own C# file of logical names: the table name, a constant for every column, and an enum for every choice, ready to commit with your plug-ins. |
 | [Environment Variables Manager](desktop/src/ui/tools/environment-variables-manager/) | Find every environment variable in an environment, edit current values in place and save them together, and create, update, or delete definitions. |
 | [FetchXML Builder](desktop/src/ui/tools/fetchxml-builder/) | Build, test, and refine FetchXML queries in a cleaner workspace built for fast iteration. |
 | [FetchXML Tester](desktop/src/ui/tools/fetchxml-tester/) | Paste a FetchXML query, run it as written, and keep a local library of the queries you use. |
+| [Many-to-Many Migration](desktop/src/ui/tools/many-to-many-migration/) | Copy many-to-many associations, such as user roles or custom N:N links, from one environment to several others, with filters, a preview, and per-target results. |
 | [Plugin Registration](desktop/src/ui/tools/plugin-registration/) | Browse and manage plug-in assemblies, types, steps, and images. |
 | [Polymorphic Lookup Creator](desktop/src/ui/tools/polymorphic-lookup-creator/) | Create, update, and delete polymorphic lookups in the selected environment. |
 | [Solution Components Mover](desktop/src/ui/tools/solution-components-mover/) | Copy solution components from selected solutions into unmanaged solutions in the same environment. |

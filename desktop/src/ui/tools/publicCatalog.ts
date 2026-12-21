@@ -56,7 +56,6 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     description:
       "Pick a folder in your source code and the tables you need. Each table gets its own C# file of logical names: the table name, a constant for every column, and an enum for every choice, ready to commit with your plug-ins.",
     summary: "Generate C# constants for logical names.",
-    unreleased: true,
   },
   {
     id: "environment-variables-manager",
@@ -85,7 +84,6 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     description:
       "Copy many-to-many associations, such as user roles or custom N:N links, from one environment to several others, with filters, a preview, and per-target results.",
     summary: "Copy N:N links between environments.",
-    unreleased: true,
   },
   {
     id: "plugin-registration",
