@@ -14,6 +14,7 @@ export const BUILT_IN_TOOL_IDS: readonly string[] = [
   "many-to-many-migration",
   "plugin-registration",
   "polymorphic-lookup-creator",
+  "ribbon-workbench",
   "solution-components-mover",
   "solution-layers-explorer",
   "translator",
