@@ -53,6 +53,7 @@ import { createConnectorSetup } from "./mcp/connectorSetup.js";
 import { appFolderName } from "./userDataFolder.js";
 import { registerMcpIpc } from "./mcp/mcpIpc.js";
 import { createApprovalWindow } from "./mcp/approvalWindow.js";
+import { createDevAutoAllow } from "./mcp/devAutoAllow.js";
 import { createMcpService } from "./mcp/mcpService.js";
 import { readSettings, writeSettings } from "./settings.js";
 import { installToolProtocol, registerToolScheme } from "./communityTools/toolProtocol.js";
@@ -300,6 +301,7 @@ app.whenReady().then(async () => {
       return Array.isArray(saved) ? saved : [];
     },
     writeDisabledTools: (disabledTools) => writeSettings({ mcp: { ...mcpSettings(), disabledTools } }),
+    autoAllows: createDevAutoAllow({ isPackaged: app.isPackaged }),
     approvalUi: createApprovalWindow({
       getWindow: () => mainWindow,
       notify: (onClick) => {
