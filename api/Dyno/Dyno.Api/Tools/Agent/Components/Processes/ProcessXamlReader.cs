@@ -713,9 +713,10 @@ public static partial class ProcessXamlReader
 
         // ── XAML helpers ─────────────────────────────────────────────────────
 
+        /// <summary>Dataverse adds a Persist inside a background workflow's steps when it saves them; it is not part of the step.</summary>
         private static IEnumerable<XElement> Activities(XElement step) =>
             step.Name == Xns.A + "Sequence"
-                ? step.Elements().Where(e => e.Name != Xns.A + "Sequence.Variables")
+                ? step.Elements().Where(e => e.Name != Xns.A + "Sequence.Variables" && e.Name != Xns.A + "Persist")
                 : Keyed(step.Element(Xns.Mxswa + "ActivityReference.Properties"), "Activities")?.Elements() ?? [];
 
         private static XElement? Keyed(XElement? parent, string key) =>
