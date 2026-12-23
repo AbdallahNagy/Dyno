@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **`plugin_step_apply` keeps what you leave out of an existing step.** The MCP tool used to reset every property the spec did not mention: changing only `enabled` cleared the filtering columns, configuration, and description, and set the mode and rank back to their defaults. Now it changes only what you send. Send an empty list or empty text to clear a property.
+
+### Fixed
+
+- **Dyno MCP on Dynamics 365 on-premises (9.1).** Several tools assumed an online environment and failed on-premises:
+  - `process_apply` saves classic workflows and actions. The server refused them as "generated on Microsoft Dynamics 365 Online".
+  - Background workflows no longer end with "the environment still differs from the spec", online or on-premises, after they were saved correctly.
+  - `solution_export` exports solutions. It failed with "ExportSolutionAsync is not enabled for this org". Large solutions now get up to 30 minutes.
+  - `form_apply` creates and updates dashboards, which the server refused because of an `IsUserDefined` attribute.
+  - `role_apply` skips a role's description with a warning on versions whose roles have none, instead of failing.
+  - `customapi_apply`, `flow_apply`, and connection references in `config_apply` say in the plan that they are online only and name what to use instead. They used to plan normally, and Custom APIs then failed while saving.
+
 ## [2.3.1] - 2026-12-21
 
 ### Added
