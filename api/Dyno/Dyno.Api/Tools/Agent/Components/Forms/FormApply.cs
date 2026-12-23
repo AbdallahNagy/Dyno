@@ -134,11 +134,14 @@ public sealed class FormOperation
 /// Edits FormXml as a tree. Every operation first checks whether the form already has what it asks for, so a
 /// repeated spec changes nothing; what it does not model (controls, events, parameters) is kept as it was.
 /// </summary>
-public sealed class FormEditor(XDocument form, int language)
+public sealed class FormEditor(XDocument form, int language, bool dashboard = false)
 {
     public const string SubgridClassId = "{E7A81278-8635-4d9e-8D4D-59480B391C5B}";
 
     public XDocument Form { get; } = form;
+
+    /// <summary>The attribute new tabs and sections of a form carry. Dashboards have none: version 9.1 refuses it there.</summary>
+    public XAttribute? UserDefined => dashboard ? null : new XAttribute("IsUserDefined", "0");
 
     private IEnumerable<XElement> Tabs => Form.Root?.Element("tabs")?.Elements("tab") ?? [];
 
@@ -203,7 +206,7 @@ public sealed class FormEditor(XDocument form, int language)
             new XAttribute("showlabel", "true"),
             new XAttribute("showbar", "false"),
             new XAttribute("id", NewId()),
-            new XAttribute("IsUserDefined", "0"),
+            UserDefined,
             new XAttribute("columns", "1"),
             new XElement("labels", Label(label)),
             new XElement("rows"));
@@ -212,7 +215,7 @@ public sealed class FormEditor(XDocument form, int language)
         new("tab",
             new XAttribute("name", name),
             new XAttribute("id", NewId()),
-            new XAttribute("IsUserDefined", "0"),
+            UserDefined,
             new XAttribute("expanded", "true"),
             new XAttribute("showlabel", "true"),
             new XElement("labels", Label(label)),
@@ -333,7 +336,7 @@ public sealed class FormPlanner : IComponentPlanner<FormApplySpec>
             throw FormEditor.Invalid($"The form's XML cannot be read: {ex.Message}");
         }
 
-        var editor = new FormEditor(doc, language);
+        var editor = new FormEditor(doc, language, dashboard);
         var changes = new List<string>();
         var dropsControls = false;
         if (spec.Layout is { } layout)
