@@ -58,6 +58,25 @@ public sealed class RolePlannerTests
 
     private Entity Role => world.Table("role").Single();
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_description_is_written_where_roles_have_one_and_otherwise_skipped_with_a_warning(bool hasColumn)
+    {
+        world.Schema.AddTable("role", "Role", "Roles", primary: "name");
+        if (hasColumn) world.Schema.AddColumn("role", new StringAttributeMetadata { SchemaName = "description" });
+        var spec = new RoleApplySpec { Solution = "Core", Role = new RoleSpec { Name = "Project manager", Description = "Runs projects" } };
+
+        var warnings = (await PlanAsync(spec)).Warnings;
+        var result = await world.ApplyAsync(Family, spec);
+        var again = await PlanAsync(spec);
+
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        Assert.Equal(hasColumn, Role.Contains("description"));
+        Assert.Equal(hasColumn ? 0 : 1, warnings.Count);
+        Assert.Empty(again.Steps);
+    }
+
     [Fact]
     public async Task Creates_the_role_with_its_privileges_and_gives_it_to_the_user_and_team()
     {
