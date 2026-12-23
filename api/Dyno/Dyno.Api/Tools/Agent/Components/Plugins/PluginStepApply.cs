@@ -32,7 +32,7 @@ public enum ImageType
     [JsonStringEnumMemberName("both")] Both,
 }
 
-[Description("Plug-in steps with their images and state. A step is matched by name; steps left out are kept.")]
+[Description("Plug-in steps with their images and state. A step is matched by name; steps left out are kept. On an existing step a property left out is kept too, and an empty list or text clears it.")]
 public sealed class PluginStepApplySpec : IApplySpec
 {
     [Description("Unique name of the unmanaged solution new steps go into.")]
@@ -55,15 +55,15 @@ public sealed class StepDefinition
     [Description("Message name, for example Create, Update, Delete.")]
     public required string Message { get; init; }
 
-    [Description("Table logical name. Leave out for a message without a table.")]
+    [Description("Table logical name. Leave out for a message without a table; empty takes the table off an existing step.")]
     public string? Table { get; init; }
 
     public required StepStage Stage { get; init; }
 
-    [Description("Default sync. async runs only in postOperation.")]
+    [Description("Default for a new step: sync. async runs only in postOperation.")]
     public StepMode? Mode { get; init; }
 
-    [Description("Order among steps of the same stage. Default 1.")]
+    [Description("Order among steps of the same stage. Default for a new step: 1.")]
     public int? Rank { get; init; }
 
     [Description("Update only: the columns whose change runs the step.")]
@@ -77,7 +77,7 @@ public sealed class StepDefinition
     [Description("async only: delete the system job when it succeeds.")]
     public bool? AsyncAutoDelete { get; init; }
 
-    [Description("Default true.")]
+    [Description("Default for a new step: true.")]
     public bool? Enabled { get; init; }
 
     [Description("Images, matched by name.")]
@@ -88,7 +88,7 @@ public sealed class ImageDefinition
 {
     public required string Name { get; init; }
 
-    [Description("The alias the plug-in reads the image by. Default: name.")]
+    [Description("The alias the plug-in reads the image by. Default for a new image: name.")]
     public string? Alias { get; init; }
 
     public required ImageType Type { get; init; }
@@ -99,7 +99,8 @@ public sealed class ImageDefinition
 
 /// <summary>
 /// Plans plugin_step_apply: each step (created or updated by name), then its images, then its enabled state. A step
-/// created in the same plan is found by name when its images run.
+/// created in the same plan is found by name when its images run. An existing step keeps what the spec leaves out,
+/// so changing one property never resets another.
 /// </summary>
 public sealed class PluginStepPlanner : IComponentPlanner<PluginStepApplySpec>
 {
@@ -119,7 +120,8 @@ public sealed class PluginStepPlanner : IComponentPlanner<PluginStepApplySpec>
         {
             var name = definition.Name.Trim();
             locks.Add($"pluginstep:{name.ToLowerInvariant()}");
-            var mode = definition.Mode ?? StepMode.Sync;
+            var existing = await RowAsync(client, "sdkmessageprocessingstep", "name", name, ct);
+            var mode = definition.Mode ?? (Code(existing, "mode") == RegistrationOptionValues.ModeAsynchronous ? StepMode.Async : StepMode.Sync);
             if (mode == StepMode.Async && definition.Stage != StepStage.PostOperation) throw Invalid($"Step {name}: async steps run only in postOperation.");
             if ((definition.PluginType is null) == (definition.ServiceEndpoint is null)) throw Invalid($"Step {name}: give pluginType or serviceEndpoint.");
 
@@ -127,36 +129,42 @@ public sealed class PluginStepPlanner : IComponentPlanner<PluginStepApplySpec>
                 ? await RowAsync(client, "plugintype", "typename", typeName, ct) ?? throw Invalid($"Step {name}: plug-in type {typeName} is not registered. Deploy its assembly with plugin_deploy.")
                 : await RowAsync(client, "serviceendpoint", "name", definition.ServiceEndpoint!, ct) ?? throw Invalid($"Step {name}: endpoint {definition.ServiceEndpoint} was not found.");
             var message = await RowAsync(client, "sdkmessage", "name", definition.Message, ct) ?? throw Invalid($"Step {name}: message {definition.Message} does not exist.");
-            Entity? filter = null;
-            if (definition.Table is { } table)
+            var keepsMessage = existing?.GetAttributeValue<EntityReference>("sdkmessageid")?.Id == message.Id;
+            var filter = definition.Table is null ? existing?.GetAttributeValue<EntityReference>("sdkmessagefilterid") : null;
+            if (filter is not null && !keepsMessage) throw Invalid($"Step {name}: give table too when message changes, or an empty table for none.");
+            if (definition.Table is { } table && !string.IsNullOrWhiteSpace(table))
             {
                 var query = new QueryExpression("sdkmessagefilter") { NoLock = true, TopCount = 1, ColumnSet = new ColumnSet("primaryobjecttypecode") };
                 query.Criteria.AddCondition("sdkmessageid", ConditionOperator.Equal, message.Id);
                 query.Criteria.AddCondition("primaryobjecttypecode", ConditionOperator.Equal, table.Trim().ToLowerInvariant());
-                filter = (await client.RetrieveMultipleAsync(query, ct)).Entities.FirstOrDefault()
+                filter = (await client.RetrieveMultipleAsync(query, ct)).Entities.FirstOrDefault()?.ToEntityReference()
                     ?? throw Invalid($"Step {name}: message {definition.Message} does not run on table {table}.");
             }
 
             if (definition.FilteringAttributes is { Count: > 0 } && !StepDraftValidator.FilteringAttributeMessages.Contains(definition.Message))
                 throw Invalid($"Step {name}: filteringAttributes apply only to {string.Join(", ", StepDraftValidator.FilteringAttributeMessages)}.");
 
+            // Kept filtering columns go when the step moves to a message that has none.
+            var filtering = definition.FilteringAttributes is { } columns
+                ? Normalize(string.Join(",", columns))
+                : StepDraftValidator.FilteringAttributeMessages.Contains(definition.Message) ? existing?.GetAttributeValue<string>("filteringattributes") : null;
             var wanted = new Entity("sdkmessageprocessingstep")
             {
                 ["name"] = name,
                 ["eventhandler"] = handler.ToEntityReference(),
                 ["sdkmessageid"] = message.ToEntityReference(),
-                ["sdkmessagefilterid"] = filter?.ToEntityReference(),
+                ["sdkmessagefilterid"] = filter,
                 ["stage"] = new OptionSetValue(Stage(definition.Stage)),
                 ["mode"] = new OptionSetValue(mode == StepMode.Async ? RegistrationOptionValues.ModeAsynchronous : RegistrationOptionValues.ModeSynchronous),
-                ["rank"] = definition.Rank ?? 1,
+                ["rank"] = definition.Rank ?? existing?.GetAttributeValue<int?>("rank") ?? 1,
                 ["supporteddeployment"] = new OptionSetValue(RegistrationOptionValues.DeploymentServer),
-                ["filteringattributes"] = definition.FilteringAttributes is { Count: > 0 } f ? string.Join(",", f.Select(a => a.Trim().ToLowerInvariant()).Order()) : null,
-                ["configuration"] = definition.Configuration,
-                ["description"] = definition.Description,
-                ["asyncautodelete"] = mode == StepMode.Async && definition.AsyncAutoDelete == true,
+                ["filteringattributes"] = string.IsNullOrEmpty(filtering) ? null : filtering,
+                ["configuration"] = Text(definition.Configuration, "configuration"),
+                ["description"] = Text(definition.Description, "description"),
+                ["asyncautodelete"] = mode == StepMode.Async && (definition.AsyncAutoDelete ?? existing?.GetAttributeValue<bool?>("asyncautodelete") ?? false),
             };
+            string? Text(string? given, string column) => (given ?? existing?.GetAttributeValue<string>(column)) is { Length: > 0 } text ? text : null;
 
-            var existing = await RowAsync(client, "sdkmessageprocessingstep", "name", name, ct);
             if (existing is null)
             {
                 steps.Add(new PlanStep
@@ -198,8 +206,8 @@ public sealed class PluginStepPlanner : IComponentPlanner<PluginStepApplySpec>
             foreach (var image in definition.Images ?? [])
                 await ImageAsync(client, name, existing?.Id, definition.Message, image, steps, ct);
 
-            var enabled = definition.Enabled ?? true;
-            var isEnabled = existing is null || existing.GetAttributeValue<OptionSetValue>("statecode")?.Value != RegistrationOptionValues.StateDisabled;
+            var isEnabled = Code(existing, "statecode") != RegistrationOptionValues.StateDisabled;
+            var enabled = definition.Enabled ?? isEnabled;
             if (enabled != isEnabled)
             {
                 steps.Add(new PlanStep
@@ -227,7 +235,6 @@ public sealed class PluginStepPlanner : IComponentPlanner<PluginStepApplySpec>
     {
         if (!ImageMessageProperties.TryGet(message, out var property))
             throw Invalid($"Step {stepName}: message {message} does not take images.");
-        var alias = image.Alias ?? image.Name;
         var attributes = image.Attributes is { Count: > 0 } a ? string.Join(",", a.Select(x => x.Trim().ToLowerInvariant()).Order()) : "";
         var type = image.Type switch { ImageType.Pre => RegistrationOptionValues.ImagePre, ImageType.Post => RegistrationOptionValues.ImagePost, _ => RegistrationOptionValues.ImageBoth };
         var target = $"{stepName}/{image.Name}";
@@ -240,6 +247,7 @@ public sealed class PluginStepPlanner : IComponentPlanner<PluginStepApplySpec>
             existing = (await client.RetrieveMultipleAsync(query, ct)).Entities.FirstOrDefault();
         }
 
+        var alias = image.Alias ?? existing?.GetAttributeValue<string>("entityalias") ?? image.Name;
         var detail = $"{image.Type.ToString().ToLowerInvariant()}; alias {alias}; columns {(attributes.Length == 0 ? "all" : attributes)}";
         if (existing is null)
         {
@@ -305,6 +313,8 @@ public sealed class PluginStepPlanner : IComponentPlanner<PluginStepApplySpec>
         _ when column == "asyncautodelete" => (current as bool? ?? false) == (wanted as bool? ?? false),
         _ => Equals(current, wanted),
     };
+
+    private static int? Code(Entity? row, string column) => row?.GetAttributeValue<OptionSetValue>(column)?.Value;
 
     private static string Normalize(string? columns) =>
         string.Join(",", (columns ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(c => c.ToLowerInvariant()).Order());

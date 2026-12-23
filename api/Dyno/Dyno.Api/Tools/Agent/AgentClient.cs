@@ -1,3 +1,4 @@
+using Data8.PowerPlatform.Dataverse.Client;
 using Microsoft.PowerPlatform.Dataverse.Client;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
@@ -40,8 +41,28 @@ public interface IAgentClient :
 
 public sealed class DataverseAgentClient(IOrganizationServiceAsync2 service) : IAgentClient
 {
-    public Task<OrganizationResponse> ExecuteAsync(OrganizationRequest request, CancellationToken cancellationToken) =>
-        service.ExecuteAsync(request, cancellationToken);
+    /// <summary>
+    /// How long an on-premises server may take over a synchronous export. The client's own limit is 2 minutes, which
+    /// even a small solution can pass; there is no asynchronous export to poll there.
+    /// </summary>
+    public static readonly TimeSpan OnPremisesExportTimeout = TimeSpan.FromMinutes(30);
+
+    public async Task<OrganizationResponse> ExecuteAsync(OrganizationRequest request, CancellationToken cancellationToken)
+    {
+        if (service is not OnPremiseClient onPremises || request.RequestName != "ExportSolution")
+            return await service.ExecuteAsync(request, cancellationToken);
+
+        var usual = onPremises.Timeout;
+        onPremises.Timeout = OnPremisesExportTimeout;
+        try
+        {
+            return await service.ExecuteAsync(request, cancellationToken);
+        }
+        finally
+        {
+            onPremises.Timeout = usual;
+        }
+    }
 
     public Task<EntityCollection> RetrieveMultipleAsync(QueryBase query, CancellationToken cancellationToken) =>
         service.RetrieveMultipleAsync(query, cancellationToken);

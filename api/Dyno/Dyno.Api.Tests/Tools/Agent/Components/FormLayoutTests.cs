@@ -280,6 +280,8 @@ public sealed class FormLayoutTests
         var dashboard = world.Table("systemform").Single(f => (string)f["name"] == "Accounts overview");
         Assert.Equal(0, dashboard.GetAttributeValue<OptionSetValue>("type").Value);
         Assert.Equal("none", dashboard["objecttypecode"]);
+        // Version 9.1 refuses a dashboard with this attribute.
+        Assert.DoesNotContain(Xml(dashboard.Id).Descendants().Attributes(), a => a.Name == "IsUserDefined");
         var parameters = Xml(dashboard.Id).Descendants("control").Single(c => (string?)c.Attribute("id") == "chart").Element("parameters")!;
         Assert.Equal("Chart", (string?)parameters.Element("ChartGridMode"));
         Assert.Contains(world.Writes.OfType<PublishXmlRequest>(), p => p.ParameterXml.Contains($"<dashboard>{dashboard.Id:D}</dashboard>"));

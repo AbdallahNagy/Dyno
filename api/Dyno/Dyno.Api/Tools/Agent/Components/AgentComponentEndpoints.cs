@@ -96,14 +96,13 @@ public static class AgentComponentEndpoints
         AgentEndpoints.PostWith<SolutionExportBody, SolutionExportedDto>(group, "/solution/export", async (ctx, factory, body, ct) =>
         {
             var client = AgentEndpoints.Client(ctx, factory);
-            var cache = ctx.RequestServices.GetService<ICapabilitiesCache>() ?? FallbackCache;
-            var capabilities = await cache.GetAsync(AgentConnectionKey.For(ctx), client, ct);
+            var capabilities = await Capabilities(ctx, client, ct);
             return await new SolutionExport(client, capabilities).ExportAsync(body, ct);
         });
     }
 
     private static Task<Capabilities> Capabilities(HttpContext ctx, IAgentClient client, CancellationToken ct) =>
-        (ctx.RequestServices.GetService<ICapabilitiesCache>() ?? FallbackCache).GetAsync(AgentConnectionKey.For(ctx), client, ct);
+        (ctx.RequestServices.GetService<ICapabilitiesCache>() ?? FallbackCache).GetAsync(AgentConnectionKey.For(ctx), client, AgentConnectionKey.IsOnPremises(ctx), ct);
 
     /// <summary>Leaves out empty properties, so a described component reads like a spec.</summary>
     private static AgentResult<JsonElement> Serialize(AgentResult<object> result) =>
