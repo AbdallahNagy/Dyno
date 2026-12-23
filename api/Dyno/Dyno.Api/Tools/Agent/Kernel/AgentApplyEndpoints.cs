@@ -16,7 +16,7 @@ public static class AgentApplyEndpoints
     public static void Map(RouteGroupBuilder group)
     {
         group.MapGet("/capabilities", async (HttpContext ctx, DataverseClientFactory factory, CancellationToken ct) =>
-            await AgentEndpoints.Run(() => Cache(ctx).GetAsync(AgentConnectionKey.For(ctx), AgentEndpoints.Client(ctx, factory), ct)));
+            await AgentEndpoints.Run(() => Cache(ctx).GetAsync(AgentConnectionKey.For(ctx), AgentEndpoints.Client(ctx, factory), AgentConnectionKey.IsOnPremises(ctx), ct)));
 
         group.MapPost("/{family}/plan", async (string family, HttpContext ctx, DataverseClientFactory factory, CancellationToken ct) =>
             await Handle(ctx, factory, family, ct, async (kernel, found, body) =>
@@ -62,7 +62,7 @@ public static class AgentApplyEndpoints
 
             var client = AgentEndpoints.Client(ctx, factory);
             var key = AgentConnectionKey.For(ctx);
-            var capabilities = await Cache(ctx).GetAsync(key, client, ct);
+            var capabilities = await Cache(ctx).GetAsync(key, client, AgentConnectionKey.IsOnPremises(ctx), ct);
             var options = ctx.RequestServices.GetService<KernelOptions>();
             var kernel = new ApplyKernel(found, () => new PlanContext(client, capabilities, key), options);
             return await work(kernel, found, body);
