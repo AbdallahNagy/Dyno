@@ -71,8 +71,8 @@ describe.skipIf(!config)("MCP live: online and on-premises parity", () => {
   /*
    * The apply lifecycle each family adds in Phase 1 and later: apply → verify (outcome "applied") → apply again
    * (outcome "unchanged") → remove → back as before, on every sandbox, then the result shapes compared.
-   * Apply needs the sandbox connection's "allow changes" switch on; remove is destructive and always asks, so a
-   * person answers those dialogs until an unattended approval for sandbox connections exists (see evals/mcp/README.md).
+   * Apply needs the sandbox connection's "allow changes" switch on; remove is destructive, so a
+   * person answers its dialogs unless a development build auto-allows the sandbox (see evals/mcp/README.md).
    */
   const lifecycleTable = {
     solution: "PowerToolsEvals",
@@ -105,7 +105,7 @@ describe.skipIf(!config)("MCP live: online and on-premises parity", () => {
 
         shapes.push({ sandbox: sandbox.name, shape: shapeOf(first.structuredContent) });
       } finally {
-        // Destructive, so a person approves it until sandbox connections can approve unattended.
+        // Destructive: asks, unless a development build auto-allows the sandbox.
         await call("remove", { kind: "table", name: "pte_liveproject", ...on });
       }
     }
