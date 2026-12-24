@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Neutral greys instead of blue.** The Dark and Light themes use the grey palette of the new website: buttons, switches, checkboxes, selected rows, and active tabs are off-white in Dark and near-black in Light, and links are underlined. Error, warning, and success colors keep their meaning and are easier to read in Light. The startup screen, the sign-in pages, and Dino Run match. Dark Orange keeps its colors.
 - **`plugin_step_apply` keeps what you leave out of an existing step.** The MCP tool used to reset every property the spec did not mention: changing only `enabled` cleared the filtering columns, configuration, and description, and set the mode and rank back to their defaults. Now it changes only what you send. Send an empty list or empty text to clear a property.
 
 ### Fixed

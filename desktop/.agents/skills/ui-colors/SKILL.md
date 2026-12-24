@@ -10,11 +10,12 @@ description: "Use when making any UI modification that involves color or shared 
 - Tokens live in `src/ui/styles/theme.css`, inside Tailwind's `@theme`.
 - Each `--color-<name>` token generates utilities: `bg-<name>`, `text-<name>`, `border-<name>`, `ring-<name>`, `accent-<name>`, `fill-<name>`, and so on.
 - Tokens are named by **role**, not by value. Dark is the default theme. `[data-theme="light"]` and `[data-theme="dark-orange"]` redefine the same names, so a component that uses tokens works in every theme without changes.
-- The user picks **System**, **Dark**, **Light**, or **Dark Orange** in **View > Theme**. The main process (`src/electron/theme.ts`) saves the choice in `settings.json` and sets `nativeTheme.themeSource` (`dark` for Dark Orange). The renderer follows `prefers-color-scheme`, or the Dark Orange preference that main passes to each window, and sets `data-theme` on `<html>` (`src/ui/shell/theme/colorScheme.ts`). Window background colors in `theme.ts` and the startup splash (`startupSplashHtml.ts`) mirror `surface` and `canvas`; change those places together.
+- The user picks **System**, **Dark**, **Light**, or **Dark Orange** in **View > Theme**. The main process (`src/electron/theme.ts`) saves the choice in `settings.json` and sets `nativeTheme.themeSource` (`dark` for Dark Orange). The renderer follows `prefers-color-scheme`, or the Dark Orange preference that main passes to each window, and sets `data-theme` on `<html>` (`src/ui/shell/theme/colorScheme.ts`). Window background colors in `theme.ts` and the startup splash (`startupSplashHtml.ts`) mirror `surface` and `canvas`; change those places together. The sign-in result pages (`auth.ts`, `authTemplates.ts`) and Dino Run (`src/dino-run/art.ts`, `src/dino-run/game/`, `dino-run.html`) repeat the Dark greys.
 - **Dark Orange** uses the tokens of Claude's dark mode: warm neutral surfaces, ivory text, and a clay (orange) accent instead of blue. Its `alt` is Claude's blue, because the accent is already orange. `test/themeTokens.test.ts` fails if it leaves out a token that the light theme defines.
 - `[data-theme="dark"]` and `[data-theme="light"]` also work on any element, which then draws its subtree in that theme. The Settings theme previews use this. The nested dark block repeats the default values (`test/themeTokens.test.ts` keeps them equal); when you change a dark value, change both. Do not use the `-soft` tokens inside such a subtree: they are mixed on `<html>`.
 - Always check a change in every theme. Anything drawn with a fixed color, such as an image or an inverted icon, breaks in one of them.
-- Identity: cool slate neutrals with one blue accent, VS Code's blue, which is also the blue piece of the Dyno logo. Blue is the only brand color. Everything else stays gray, apart from the status colors. Dark Orange is the one theme that brings its own identity.
+- Identity: layers of neutral grey, from soft black to off-white, the same palette as the website (`website/src/styles/global.css`). The accent is the strongest grey: off-white in Dark, near-black in Light. Blue appears only in the blue piece of the Dyno logo (and in Dino Run's artwork). The only other colors are the status colors, `alt` and the nesting guides. Dark Orange is the one theme that brings its own identity.
+- The accent has no hue in Dark and Light, so color alone does not mark anything as a link, selected or on. Give it a second cue: an underline, a fill, a border, an icon or a position.
 
 ## Palette
 
@@ -22,38 +23,47 @@ description: "Use when making any UI modification that involves color or shared 
 
 | Token | Dark | Light | Dark Orange | Use |
 |---|---|---|---|---|
-| `canvas` | `#14171c` | `#f6f7f9` | `#1f1e1d` | App background, tool content area, input fields on surface |
-| `surface` | `#1b1f26` | `#ffffff` | `#262624` | Title bar, sidebar, panels, tab strip, modals |
-| `raised` | `#232832` | `#eef0f3` | `#30302e` | Cards, secondary buttons, menus, popovers |
-| `hover` | `#2a303a` | `#e4e7ec` | `#3a3936` | Hover background for rows, list items, ghost buttons |
+| `canvas` | `#17181a` | `#f6f6f5` | `#1f1e1d` | App background, tool content area, input fields on surface |
+| `surface` | `#1e1f22` | `#ffffff` | `#262624` | Title bar, sidebar, panels, tab strip, modals |
+| `raised` | `#28292c` | `#eaebeb` | `#30302e` | Cards, secondary buttons, menus, popovers |
+| `hover` | `#313337` | `#dfe0e0` | `#3a3936` | Hover background for rows, list items, ghost buttons |
 
 ### Lines
 
 | Token | Dark | Light | Dark Orange | Use |
 |---|---|---|---|---|
-| `line` | `#2e3540` | `#d6dae1` | `#3e3d39` | Default borders, dividers, table grid, input borders |
-| `line-strong` | `#3d4654` | `#c1c7d0` | `#55534e` | Secondary button borders, scrollbar thumb, emphasized dividers |
+| `line` | `#303236` | `#d9dada` | `#3e3d39` | Default borders, dividers, table grid, input borders |
+| `line-strong` | `#4a4d52` | `#b4b6b9` | `#55534e` | Secondary button borders, scrollbar thumb, emphasized dividers |
 
 ### Text
 
 | Token | Dark | Light | Dark Orange | Use |
 |---|---|---|---|---|
-| `fg-strong` | `#f3f5f8` | `#0f1216` | `#faf9f5` | Headings, selected item labels, emphasis |
-| `fg` | `#d3d8df` | `#2a303a` | `#c2c0b6` | Body text, input values, default labels |
-| `fg-muted` | `#8b94a3` | `#5f6877` | `#9c9a92` | Hints, placeholders, column headers, metadata, disabled text |
+| `fg-strong` | `#f6f6f5` | `#17181a` | `#faf9f5` | Headings, selected item labels, emphasis |
+| `fg` | `#c4c5c6` | `#484a4e` | `#c2c0b6` | Body text, input values, default labels |
+| `fg-muted` | `#a0a2a6` | `#5e6166` | `#9c9a92` | Hints, placeholders, column headers, metadata, disabled text |
 
-### Accent (VS Code blue; clay in Dark Orange)
+### Accent (the strongest grey; clay in Dark Orange)
 
 | Token | Dark | Light | Dark Orange | Use |
 |---|---|---|---|---|
-| `accent` | `#0078d4` | `#005fb8` | `#c6613f` | **Fill**: primary buttons, progress bars, checked checkboxes |
-| `accent-hover` | `#026ec1` | `#0258a8` | `#ae5630` | Hover fill for anything using `accent` |
-| `accent-fg` | `#ffffff` | `#ffffff` | `#ffffff` | Text and icons placed on an `accent` fill |
-| `accent-text` | `#4daafc` | `#005fb8` | `#d97757` | **Foreground**: links, active tab underline, selected indicators, "Custom" tags |
-| `accent-soft` | `accent-text` at 14% | same | same | Selected row background, tag background, drop targets, text selection |
+| `accent` | `#f6f6f5` | `#17181a` | `#c6613f` | **Fill**: primary buttons, progress bars, checked checkboxes |
+| `accent-hover` | `#d9dada` | `#35373b` | `#ae5630` | Hover fill for anything using `accent` |
+| `accent-fg` | `#17181a` | `#f6f6f5` | `#ffffff` | Text and icons placed on an `accent` fill |
+| `accent-text` | `#f6f6f5` | `#17181a` | `#d97757` | **Foreground**: links, active tab underline, selected indicators, "Custom" tags |
+| `accent-soft` | `accent-text` at 20% | same | `accent-text` at 14% | Selected row background, tag background, drop targets, text selection |
 | `focus` | = `accent-text` | = `accent-text` | = `accent-text` | Focus border on inputs and the global keyboard focus ring |
 
-The values are VS Code's own (Dark Modern and Light Modern). Text on an `accent` fill is white (`accent-fg`): 4.5:1 on Dark's `#0078d4` and 6.4:1 on Light's `#005fb8`. `#0078d4` is too dark for text on Dark's surfaces, so Dark's `accent-text` is VS Code's lighter link blue `#4daafc` (6:1 or more on `canvas`, `surface` and `raised`). Light uses the same `#005fb8` for both. Dark Orange keeps Claude's own values, which are a little lower: white on its `accent` is 4.0:1, and its `accent-text` is 4.2:1 on `raised` (AA on `canvas` and `surface`). Never put body text in `accent`, and never put `accent-fg` on `accent-text`.
+`fg`, `fg-muted` and `accent-text` reach 4.5:1 or more on `canvas`, `surface`, `raised` and `hover` in Dark and Light, and `accent-fg` on `accent` is 16:1. **The accent fill is light in Dark**, so never put `text-white` or `fg-strong` on it: use `accent-fg`. Never put `accent-fg` on `accent-text`.
+
+These rules in `src/ui/index.css` make the grey accent work. They leave Dark Orange alone:
+
+- `accent-soft` is 20%, because at 14% a selected row looks the same as `hover`. `fg-muted` is too faint on it (3.1:1 to 4.1:1), so inside a `bg-accent-soft` element it becomes `fg`.
+- Links add `link-underline`, because a grey link looks like bold text.
+- Pane dividers use `hover:bg-accent active:bg-accent`, but show `line-strong` on hover and the accent only during a drag.
+- `accent-color` is set on the root, so a radio or checkbox without `accent-accent` does not show the system blue.
+
+Dark Orange keeps Claude's own values, which are a little lower: white on its `accent` is 4.0:1, and its `accent-text` is 4.2:1 on `raised` (AA on `canvas` and `surface`).
 
 ### Brand (the Dyno logo)
 
@@ -65,32 +75,34 @@ The values are VS Code's own (Dark Modern and Light Modern). Text on an `accent`
 | `brand-fg` | `#ffffff` | `#ffffff` | `#ffffff` | Text and icons on a `brand` fill |
 | `brand-text` | `#4daafc` | `#005fb8` | `#4daafc` | Brand-colored text and icons on `canvas` and `surface` |
 
-Brand tokens are for brand moments, such as the welcome page and the logo. In Dark and Light they equal the accent; Dark Orange keeps its clay accent and the blue logo. Tools and controls use `accent`, except switches, which use `control`. `font-brand` (Nunito) sets the wordmark only.
+Brand tokens are for the logo. They are the only blue in the palette, so do not use them for buttons, links or highlights in new screens. Tools and controls use `accent`, except switches, which use `control`. `font-brand` (Nunito) sets the wordmark only.
 
 ### Controls
 
 | Token | Dark | Light | Dark Orange | Use |
 |---|---|---|---|---|
-| `control` | `#0078d4` | `#005fb8` | `#2c84db` | Fill of a switch that is on. Equals `accent` in Dark and Light; Dark Orange keeps a blue so switches do not turn clay. |
-| `control-hover` | `#026ec1` | `#0258a8` | `#2573c2` | Hover fill for anything using `control` |
-| `control-fg` | `#ffffff` | `#ffffff` | `#ffffff` | The switch thumb |
+| `control` | `#f6f6f5` | `#17181a` | `#2c84db` | Fill of a switch that is on. Equals `accent` in Dark and Light; Dark Orange keeps a blue so switches do not turn clay. |
+| `control-hover` | `#d9dada` | `#35373b` | `#2573c2` | Hover fill for anything using `control` |
+| `control-fg` | `#17181a` | `#f6f6f5` | `#ffffff` | The switch thumb |
 
 ### Status
 
 | Token | Dark | Light | Dark Orange | Use |
 |---|---|---|---|---|
-| `danger` | `#f0846f` | `#c2412d` | `#ea928a` | Errors, failed rows, destructive actions |
+| `danger` | `#f0846f` | `#a33323` | `#ea928a` | Errors, failed rows, destructive actions |
 | `danger-soft` | `danger` at 14% | same | same | Error banner and row background |
-| `warn` | `#e0b13a` | `#9a6b00` | `#e0a84e` | Warnings, risky or large operations |
+| `warn` | `#e0b13a` | `#765200` | `#e0a84e` | Warnings, risky or large operations |
 | `warn-soft` | `warn` at 14% | same | same | Warning banner background |
-| `ok` | `#5cbf7a` | `#2f7d45` | `#8fb86b` | Success, connected state, completed rows |
+| `ok` | `#5cbf7a` | `#256938` | `#8fb86b` | Success, connected state, completed rows |
 | `ok-soft` | `ok` at 14% | same | same | Success banner background |
+
+In Dark and Light, each status color reaches 4.5:1 on `canvas`, `surface`, `raised` and `hover`, and on its own `-soft` background.
 
 ### Secondary hue and nesting
 
 | Token | Dark | Light | Dark Orange | Use |
 |---|---|---|---|---|
-| `alt` | `#e39a5f` | `#a3541c` | `#6a9bcc` | Second category color next to `accent-text`: the OR toggle in filter groups, "Application required" field tags. Not a status. |
+| `alt` | `#e39a5f` | `#8e4817` | `#6a9bcc` | Second category color next to `accent-text`: the OR toggle in filter groups, "Application required" field tags. Not a status. |
 | `alt-soft` | `alt` at 14% | same | same | Background behind `alt` text |
 | `nest-a` | `#3a4d2a` | `#a9c79a` | `#44502f` | Left guide line for the third level of nested filter groups |
 | `nest-b` | `#4d2e52` | `#cfaed6` | `#2f4152` | Left guide line for the fourth level of nested filter groups |
@@ -109,7 +121,7 @@ Filter-group nesting cycles `line`, `accent-text/30`, `nest-a`, `nest-b`.
 | Selected list row | `bg-accent-soft text-fg-strong` |
 | Hover list row | `hover:bg-hover` |
 | Active tab | `text-fg-strong border-b-2 border-accent-text` |
-| Link | `text-accent-text hover:underline` |
+| Link | `text-accent-text link-underline` |
 | Tag / badge | `bg-accent-soft text-accent-text` |
 | Error message | `text-danger`, banner `bg-danger-soft border-danger` |
 | Switch (on) | `bg-control hover:bg-control-hover`, thumb `bg-control-fg` (use the shared `Switch`) |

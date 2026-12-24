@@ -125,7 +125,7 @@ vi.mock("../../src/electron/utils.js", () => ({ isDev: () => false }));
 vi.mock("../../src/electron/theme.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/electron/theme.js")>()),
   initializeTheme: () => "system",
-  windowBackgroundColor: () => "#14171c",
+  windowBackgroundColor: () => "#17181a",
 }));
 
 // Importing main.ts loads the whole main process the first time, which takes more than vi.waitFor's default

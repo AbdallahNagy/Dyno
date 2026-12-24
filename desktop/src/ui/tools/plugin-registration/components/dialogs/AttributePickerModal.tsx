@@ -88,7 +88,7 @@ export function AttributePickerModal({
             type="button"
             onClick={selectAllVisible}
             disabled={selectionDisabled || allVisibleSelected}
-            className="text-xs whitespace-nowrap text-accent-text hover:underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50"
+            className="text-xs whitespace-nowrap text-accent-text link-underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50"
           >
             Select all
           </button>

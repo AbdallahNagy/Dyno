@@ -155,8 +155,8 @@ async function interactive(
     ...options,
     openBrowser: (url) => openAuthBrowserWindow(url, loopbackClient),
     successTemplate: `
-      <html><body style="font-family:sans-serif;padding:40px;text-align:center;background:#14171c;color:#d3d8df">
-        <h2 style="color:#4ec9b0">&#10003; Microsoft sign-in complete</h2>
+      <html><body style="font-family:sans-serif;padding:40px;text-align:center;background:#17181a;color:#c4c5c6">
+        <h2 style="color:#5cbf7a">&#10003; Microsoft sign-in complete</h2>
         <p>Dyno is validating access to Dataverse. You can close this tab and return to Dyno.</p>
       </body></html>`,
     errorTemplate: renderAuthenticationErrorTemplate(),

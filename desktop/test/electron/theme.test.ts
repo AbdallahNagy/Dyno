@@ -103,6 +103,6 @@ describe("theme preference", () => {
 
     applyThemePreference("dark");
     expect(window.webContents.send).toHaveBeenLastCalledWith("theme-preference-changed", "dark");
-    expect(window.setBackgroundColor).toHaveBeenLastCalledWith("#1b1f26");
+    expect(window.setBackgroundColor).toHaveBeenLastCalledWith("#1e1f22");
   });
 });

@@ -33,38 +33,39 @@
   --text-lg--line-height: 1.625rem;
 
   /* Surfaces, from back to front */
-  --color-canvas: #14171c;
-  --color-surface: #1b1f26;
-  --color-raised: #232832;
-  --color-hover: #2a303a;
+  --color-canvas: #17181a;
+  --color-surface: #1e1f22;
+  --color-raised: #28292c;
+  --color-hover: #313337;
 
   /* Lines */
-  --color-line: #2e3540;
-  --color-line-strong: #3d4654;
+  --color-line: #303236;
+  --color-line-strong: #4a4d52;
 
   /* Text */
-  --color-fg-strong: #f3f5f8;
-  --color-fg: #d3d8df;
-  --color-fg-muted: #8b94a3;
+  --color-fg-strong: #f6f6f5;
+  --color-fg: #c4c5c6;
+  --color-fg-muted: #a0a2a6;
 
-  /* Accent: VS Code's blue, the logo's blue piece. Fill for buttons and selection; accent-text is the lighter link blue */
-  --color-accent: #0078d4;
-  --color-accent-hover: #026ec1;
-  --color-accent-fg: #ffffff;
-  --color-accent-text: #4daafc;
-  --color-accent-soft: color-mix(in srgb, var(--color-accent-text) 14%, transparent);
+  /* Accent: the strongest grey, as on the website. Fill for buttons, foreground for links and markers.
+     accent-soft is strong enough here to read as selected next to the hover grey. */
+  --color-accent: #f6f6f5;
+  --color-accent-hover: #d9dada;
+  --color-accent-fg: #17181a;
+  --color-accent-text: #f6f6f5;
+  --color-accent-soft: color-mix(in srgb, var(--color-accent-text) 20%, transparent);
 
-  /* Brand: the logo's ring and the blue piece that completes it. Welcome and other brand moments only. */
+  /* Brand: the logo's ring and the blue piece that completes it, the only blue in Dark and Light. */
   --color-brand-ring: #f3f4ec;
   --color-brand: #0078d4;
   --color-brand-hover: #026ec1;
   --color-brand-fg: #ffffff;
   --color-brand-text: #4daafc;
 
-  /* Switches: the accent blue in Dark and Light; Dark Orange keeps its own blue */
-  --color-control: #0078d4;
-  --color-control-hover: #026ec1;
-  --color-control-fg: #ffffff;
+  /* Switches: the accent in Dark and Light; Dark Orange keeps a blue */
+  --color-control: #f6f6f5;
+  --color-control-hover: #d9dada;
+  --color-control-fg: #17181a;
 
   /* Status */
   --color-danger: #f0846f;
@@ -98,33 +99,33 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --color-canvas: #14171c;
-  --color-surface: #1b1f26;
-  --color-raised: #232832;
-  --color-hover: #2a303a;
+  --color-canvas: #17181a;
+  --color-surface: #1e1f22;
+  --color-raised: #28292c;
+  --color-hover: #313337;
 
-  --color-line: #2e3540;
-  --color-line-strong: #3d4654;
+  --color-line: #303236;
+  --color-line-strong: #4a4d52;
 
-  --color-fg-strong: #f3f5f8;
-  --color-fg: #d3d8df;
-  --color-fg-muted: #8b94a3;
+  --color-fg-strong: #f6f6f5;
+  --color-fg: #c4c5c6;
+  --color-fg-muted: #a0a2a6;
 
-  --color-accent: #0078d4;
-  --color-accent-hover: #026ec1;
-  --color-accent-fg: #ffffff;
-  --color-accent-text: #4daafc;
+  --color-accent: #f6f6f5;
+  --color-accent-hover: #d9dada;
+  --color-accent-fg: #17181a;
+  --color-accent-text: #f6f6f5;
 
-  /* Brand: the logo's ring and the blue piece that completes it. Welcome and other brand moments only. */
+  /* Brand: the logo's ring and the blue piece that completes it, the only blue in Dark and Light. */
   --color-brand-ring: #f3f4ec;
   --color-brand: #0078d4;
   --color-brand-hover: #026ec1;
   --color-brand-fg: #ffffff;
   --color-brand-text: #4daafc;
 
-  --color-control: #0078d4;
-  --color-control-hover: #026ec1;
-  --color-control-fg: #ffffff;
+  --color-control: #f6f6f5;
+  --color-control-hover: #d9dada;
+  --color-control-fg: #17181a;
 
   --color-danger: #f0846f;
   --color-warn: #e0b13a;
@@ -139,39 +140,39 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  --color-canvas: #f6f7f9;
+  --color-canvas: #f6f6f5;
   --color-surface: #ffffff;
-  --color-raised: #eef0f3;
-  --color-hover: #e4e7ec;
+  --color-raised: #eaebeb;
+  --color-hover: #dfe0e0;
 
-  --color-line: #d6dae1;
-  --color-line-strong: #c1c7d0;
+  --color-line: #d9dada;
+  --color-line-strong: #b4b6b9;
 
-  --color-fg-strong: #0f1216;
-  --color-fg: #2a303a;
-  --color-fg-muted: #5f6877;
+  --color-fg-strong: #17181a;
+  --color-fg: #484a4e;
+  --color-fg-muted: #5e6166;
 
-  --color-accent: #005fb8;
-  --color-accent-hover: #0258a8;
-  --color-accent-fg: #ffffff;
-  --color-accent-text: #005fb8;
+  --color-accent: #17181a;
+  --color-accent-hover: #35373b;
+  --color-accent-fg: #f6f6f5;
+  --color-accent-text: #17181a;
 
-  /* Brand: the logo's ring and the blue piece that completes it. Welcome and other brand moments only. */
+  /* Brand: the logo's ring and the blue piece that completes it, the only blue in Dark and Light. */
   --color-brand-ring: #121316;
   --color-brand: #005fb8;
   --color-brand-hover: #0258a8;
   --color-brand-fg: #ffffff;
   --color-brand-text: #005fb8;
 
-  --color-control: #005fb8;
-  --color-control-hover: #0258a8;
-  --color-control-fg: #ffffff;
+  --color-control: #17181a;
+  --color-control-hover: #35373b;
+  --color-control-fg: #f6f6f5;
 
-  --color-danger: #c2412d;
-  --color-warn: #9a6b00;
-  --color-ok: #2f7d45;
+  --color-danger: #a33323;
+  --color-warn: #765200;
+  --color-ok: #256938;
 
-  --color-alt: #a3541c;
+  --color-alt: #8e4817;
 
   --color-nest-a: #a9c79a;
   --color-nest-b: #cfaed6;
@@ -203,8 +204,9 @@
   --color-accent-hover: #ae5630;
   --color-accent-fg: #ffffff;
   --color-accent-text: #d97757;
+  --color-accent-soft: color-mix(in srgb, var(--color-accent-text) 14%, transparent);
 
-  /* Brand: the logo's ring and the blue piece that completes it. Welcome and other brand moments only. */
+  /* Brand: the logo's ring and the blue piece that completes it, the only blue in Dark and Light. */
   --color-brand-ring: #faf9f5;
   --color-brand: #0078d4;
   --color-brand-hover: #026ec1;

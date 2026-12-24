@@ -2,14 +2,14 @@ import { TAU } from "./math";
 
 /** Illustration colors, the same in every theme. App chrome uses the theme tokens instead. */
 export const C = {
-  bg: "#14171c",
-  surface: "#1b1f26",
-  raised: "#232832",
-  line: "#2e3540",
-  lineS: "#3d4654",
-  strong: "#f3f5f8",
-  fg: "#d3d8df",
-  muted: "#8b94a3",
+  bg: "#17181a",
+  surface: "#1e1f22",
+  raised: "#28292c",
+  line: "#303236",
+  lineS: "#4a4d52",
+  strong: "#f6f6f5",
+  fg: "#c4c5c6",
+  muted: "#a0a2a6",
   accent: "#0078d4",
   sky: "#4daafc",
   danger: "#f0846f",
@@ -252,7 +252,7 @@ export function drawDino(g: Ctx, p: DinoPose) {
       1.5,
     );
   } else {
-    dot(g, ex + (look ? look.x : 1.4), ey + (look ? look.y : 0.7), wide ? 1.5 : 2, "#14171c");
+    dot(g, ex + (look ? look.x : 1.4), ey + (look ? look.y : 0.7), wide ? 1.5 : 2, "#17181a");
     if (!wide) {
       g.beginPath();
       g.arc(ex, ey, 4.9, Math.PI * (dash ? 0.92 : 1.02), Math.PI * (dash ? 2.08 : 1.98));

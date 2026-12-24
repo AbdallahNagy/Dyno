@@ -77,15 +77,16 @@ export function buildStartupSplashHtml(scheme: StartupSplashScheme = "default") 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dyno</title>
     <style>
-      /* Brand colors from the Dyno logo; canvas, fg and line mirror src/ui/styles/theme.css. */
+      /* mark and accent are the Dyno logo's colors; canvas, fg, line and bar mirror src/ui/styles/theme.css. */
       :root {
         color-scheme: dark light;
         font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-        --canvas: #0f1013;
+        --canvas: #17181a;
         --mark: #f3f4ec;
         --accent: #0078d4;
-        --fg: #8b8f98;
-        --line: #26282e;
+        --fg: #a0a2a6;
+        --line: #303236;
+        --bar: #f6f6f5;
         --cycle: ${STARTUP_SPLASH_ANIMATION_MS}ms;
         --ease: cubic-bezier(0.65, 0, 0.35, 1);
         --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -94,11 +95,12 @@ export function buildStartupSplashHtml(scheme: StartupSplashScheme = "default") 
 
       @media (prefers-color-scheme: light) {
         :root {
-          --canvas: #f6f7f9;
+          --canvas: #f6f6f5;
           --mark: #111214;
           --accent: #005fb8;
-          --fg: #5b616b;
-          --line: #d6dae1;
+          --fg: #5e6166;
+          --line: #d9dada;
+          --bar: #17181a;
         }
       }
 
@@ -109,6 +111,7 @@ export function buildStartupSplashHtml(scheme: StartupSplashScheme = "default") 
         --accent: #0078d4;
         --fg: #9c9a92;
         --line: #3e3d39;
+        --bar: #0078d4;
       }
 
       body {
@@ -222,7 +225,7 @@ export function buildStartupSplashHtml(scheme: StartupSplashScheme = "default") 
 
       .bar::after {
         animation: slide 1.5s ease-in-out infinite;
-        background: var(--accent);
+        background: var(--bar);
         border-radius: inherit;
         content: "";
         display: block;

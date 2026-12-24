@@ -62,7 +62,7 @@ export function ConnectionDescriptionFields({
           urlSuggestion && !draft.organization ? (
             <button
               type="button"
-              className="text-accent-text hover:underline"
+              className="text-accent-text link-underline"
               onClick={() => set({ organization: urlSuggestion })}
             >
               Use “{urlSuggestion}” from the address

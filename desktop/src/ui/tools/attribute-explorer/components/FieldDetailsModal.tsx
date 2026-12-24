@@ -55,7 +55,7 @@ function Details({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="!px-0 !py-0 font-mono text-accent-text hover:underline"
+                    className="!px-0 !py-0 font-mono text-accent-text link-underline"
                     onClick={() => onOpenTable(item.logicalName)}
                   >
                     {item.logicalName}

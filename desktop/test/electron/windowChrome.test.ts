@@ -98,7 +98,7 @@ describe("window chrome", () => {
       show: false,
       frame: false,
       autoHideMenuBar: true,
-      backgroundColor: "#1b1f26",
+      backgroundColor: "#1e1f22",
     });
   });
 

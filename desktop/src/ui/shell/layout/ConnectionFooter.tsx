@@ -61,7 +61,7 @@ const ConnectionFooter = ({ compact = false }: ConnectionFooterProps) => {
   const dot = (
     <span
       aria-hidden="true"
-      className={`h-2 w-2 shrink-0 rounded-full ${active ? "bg-accent" : "bg-fg-muted"}`}
+      className={`h-2 w-2 shrink-0 rounded-full ${active ? "bg-accent" : "border border-fg-muted"}`}
     />
   );
   const toggle = () => setOpen((current) => !current);
@@ -127,7 +127,7 @@ const ConnectionFooter = ({ compact = false }: ConnectionFooterProps) => {
             ungroupedHint={
               <button
                 type="button"
-                className="truncate text-accent-text hover:underline"
+                className="truncate text-accent-text link-underline"
                 onClick={() => manage(firstUngrouped?.id)}
               >
                 Update these to group them

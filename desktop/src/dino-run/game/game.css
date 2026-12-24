@@ -1,17 +1,18 @@
 :root {
   color-scheme: dark;
-  --canvas: #14171c;
-  --surface: #1b1f26;
-  --raised: #232832;
-  --hover: #2a303a;
-  --line: #2e3540;
-  --line-strong: #3d4654;
-  --fg-strong: #f3f5f8;
-  --fg: #d3d8df;
-  --muted: #8b94a3;
-  --accent: #0078d4;
-  --accent-hover: #026ec1;
-  --accent-text: #4daafc;
+  --canvas: #17181a;
+  --surface: #1e1f22;
+  --raised: #28292c;
+  --hover: #313337;
+  --line: #303236;
+  --line-strong: #4a4d52;
+  --fg-strong: #f6f6f5;
+  --fg: #c4c5c6;
+  --muted: #a0a2a6;
+  --accent: #f6f6f5;
+  --accent-hover: #d9dada;
+  --accent-fg: #17181a;
+  --accent-text: #f6f6f5;
   --danger: #f0846f;
   --warn: #e0b13a;
   --ok: #5cbf7a;
@@ -62,7 +63,7 @@ button:disabled {
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
   font-weight: 600;
 }
 button.primary:hover {
@@ -180,7 +181,7 @@ button.primary:hover {
   border: 1px solid var(--line-strong);
   border-radius: 6px;
   overflow: hidden;
-  background: #12151a;
+  background: #131416;
   outline: none;
   position: relative;
   user-select: none;
@@ -204,7 +205,7 @@ canvas#view {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: color-mix(in srgb, #0e1116 62%, transparent);
+  background: color-mix(in srgb, #0f1011 62%, transparent);
 }
 .over[hidden] {
   display: none;

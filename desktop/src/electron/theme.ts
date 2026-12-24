@@ -25,8 +25,8 @@ export const THEME_CHANGED_CHANNEL = "theme-preference-changed";
  * Keep in sync with --color-surface and --color-canvas in src/ui/styles/theme.css.
  */
 export const WINDOW_BACKGROUNDS = {
-  surface: { dark: "#1b1f26", light: "#ffffff", "dark-orange": "#262624" },
-  canvas: { dark: "#14171c", light: "#f6f7f9", "dark-orange": "#1f1e1d" },
+  surface: { dark: "#1e1f22", light: "#ffffff", "dark-orange": "#262624" },
+  canvas: { dark: "#17181a", light: "#f6f6f5", "dark-orange": "#1f1e1d" },
 } as const;
 
 export type WindowBackground = keyof typeof WINDOW_BACKGROUNDS;

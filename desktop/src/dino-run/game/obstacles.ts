@@ -163,7 +163,7 @@ const DRAW = {
       rr(g, -8, -5, o.w + 16, 5, 2, "#5b6a7f");
       stripes(g, x, o.open ? -10 : -36, w, o.open ? 8 : 34, o.open);
     } else {
-      rr(g, o.w + 5, -204, 5, 204, 2, "#3d4654");
+      rr(g, o.w + 5, -204, 5, 204, 2, "#4a4d52");
       rr(g, -12, -206, o.w + 24, 9, 3, "#5b6a7f");
       const top = -197,
         bot = o.open ? -165 : -30;

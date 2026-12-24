@@ -131,7 +131,7 @@ export function RunView({
                   {row.result === "failed" ? (
                     <button
                       type="button"
-                      className="text-left text-accent-text hover:underline"
+                      className="text-left text-accent-text link-underline"
                       onClick={() => onOpenRecord(row.id)}
                     >
                       {row.name || row.id}

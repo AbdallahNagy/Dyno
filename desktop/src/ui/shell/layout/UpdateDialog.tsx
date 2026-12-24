@@ -79,7 +79,7 @@ export function UpdateDialog() {
             </h4>
             <button
               type="button"
-              className="flex items-center gap-1 text-xs text-accent-text hover:underline"
+              className="flex items-center gap-1 text-xs text-accent-text link-underline"
               onClick={() => void desktopBridge.openExternalUrl(getReleaseUrl(version))}
             >
               View on GitHub

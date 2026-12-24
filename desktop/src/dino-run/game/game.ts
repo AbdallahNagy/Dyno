@@ -706,7 +706,7 @@ function drawWorld(g: Ctx, dt: number) {
     mud = S.throttled ? 1 : 0;
   // the night ends when the migration does
   const sky = g.createLinearGradient(0, 0, 0, GY);
-  sky.addColorStop(0, mix("#12151a", "#17314a", p));
+  sky.addColorStop(0, mix("#131416", "#17314a", p));
   sky.addColorStop(1, mud ? "#33291a" : mix("#1c2531", "#4b7397", p));
   g.fillStyle = sky;
   g.fillRect(0, 0, VW, GY);
@@ -756,14 +756,14 @@ function drawWorld(g: Ctx, dt: number) {
   g.fillRect(0, GY, VW, VH - GY);
   const off = S.scroll % 128;
   for (let r = 0; r < 4; r++) {
-    g.fillStyle = r % 2 ? "#1b1f26" : "#1e232b";
+    g.fillStyle = r % 2 ? "#1e1f22" : "#222326";
     g.fillRect(0, GY + r * 22, VW, 22);
   }
   for (let x = -off - 128, i = Math.floor(S.scroll / 128) - 1; x < VW; x += 128, i++) {
     g.fillStyle = C.line;
     g.fillRect(x, GY, 1, VH - GY);
     for (let r = 1; r < 4; r++) {
-      g.fillStyle = "#2b323d";
+      g.fillStyle = "#2f3135";
       g.fillRect(x + 10, GY + r * 22 + 9, 28 + ((((i * 37 + r * 53) % 5) + 5) % 5) * 15, 4);
     }
   }
@@ -991,7 +991,7 @@ function bubble(g: Ctx, key: string, text: string, x: number, y: number) {
     w = kw + tw + 24,
     h = 23 * fs;
   x = Math.min(x, VW - w / 2 - 8);
-  rr(g, x - w / 2, y - h, w, h, 6, "#1b1f26ee", C.lineS, 1);
+  rr(g, x - w / 2, y - h, w, h, 6, "#1e1f22ee", C.lineS, 1);
   rr(g, x - w / 2 + 6, y - h + 4, kw, h - 8, 3, C.raised, "#5b6a7f", 1);
   txt(g, key, x - w / 2 + 6 + kw / 2, y - h / 2 + 4.3 * fs, 12, C.strong, "center", 600);
   txt(g, text, x - w / 2 + kw + 12, y - h / 2 + 4.3 * fs, 12, C.fg, "left", 600);

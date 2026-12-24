@@ -25,6 +25,11 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Radios and checkboxes without a color class would otherwise use the system blue. */
+  :root:not([data-theme="dark-orange"]) {
+    accent-color: var(--color-accent);
+  }
+
   button {
     cursor: pointer;
   }
@@ -43,6 +48,14 @@
     outline-offset: 1px;
   }
 
+  /*
+   * Muted text is too faint on the selection grey, so it steps up to body text there.
+   * Dark Orange selects with a clay tint and does not need it.
+   */
+  :root:not([data-theme="dark-orange"]) .bg-accent-soft {
+    --color-fg-muted: var(--color-fg);
+  }
+
   ::selection {
     background-color: var(--color-accent-soft);
   }
@@ -56,6 +69,32 @@
     background-color: var(--color-accent);
     color: var(--color-accent-fg);
   }
+}
+
+/*
+ * Links. Grey links need an underline to stand out from the text around them;
+ * Dark Orange links have the clay color, so theirs shows on hover only.
+ */
+@utility link-underline {
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 2px;
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+
+  [data-theme="dark-orange"] &:not(:hover) {
+    text-decoration-color: transparent;
+  }
+}
+
+/*
+ * Pane dividers turn accent on hover. In grey that is a full-height black or white
+ * bar, so there the hover is quieter and only a drag shows the accent.
+ */
+:root:not([data-theme="dark-orange"]) [role="separator"]:hover:not(:active) {
+  background-color: var(--color-line-strong);
 }
 
 .connection-select option {

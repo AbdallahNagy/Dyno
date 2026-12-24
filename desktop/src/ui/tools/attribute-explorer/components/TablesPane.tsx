@@ -101,15 +101,13 @@ export function TablesPane({
                     onClick={() => onSelect(table.logicalName)}
                     className={`flex w-full flex-col items-start px-3 py-1.5 text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-focus ${
                       selected
-                        ? "bg-accent text-accent-fg"
+                        ? "bg-accent-soft text-fg-strong"
                         : "text-fg hover:bg-hover"
                     }`}
                   >
                     <span className="w-full truncate">{displayLabel(table)}</span>
                     <span
-                      className={`w-full truncate font-mono text-xs ${
-                        selected ? "text-fg-strong" : "text-fg-muted"
-                      }`}
+                      className="w-full truncate font-mono text-xs text-fg-muted"
                     >
                       {table.logicalName}
                     </span>

@@ -40,7 +40,7 @@ export function MigrationStatusItem({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="hover:bg-accent-fg/15 px-1 rounded cursor-pointer"
+        className="hover:bg-hover hover:text-fg-strong px-1 rounded cursor-pointer"
       >
         {label}
       </button>

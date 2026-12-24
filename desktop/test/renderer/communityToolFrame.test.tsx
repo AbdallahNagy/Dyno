@@ -108,7 +108,7 @@ describe("CommunityToolFrame", () => {
 
   it("answers hello with ready, the theme and the forwarded shortcuts", async () => {
     document.documentElement.dataset.theme = "light";
-    document.documentElement.style.setProperty("--color-canvas", "#f6f7f9");
+    document.documentElement.style.setProperty("--color-canvas", "#f6f6f5");
     renderFrame();
     const { port, postMessage } = loadFrame();
     expect(postMessage.mock.calls[0][0]).toEqual({ type: "dyno-tool:connect" });
@@ -119,7 +119,7 @@ describe("CommunityToolFrame", () => {
     expect(await reply).toEqual({
       type: "ready",
       protocolVersion: 1,
-      theme: { name: "light", tokens: { "--color-canvas": "#f6f7f9" } },
+      theme: { name: "light", tokens: { "--color-canvas": "#f6f6f5" } },
       connection: null,
       shortcuts: FORWARDED_SHORTCUTS,
     });
