@@ -4,6 +4,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import { contentSecurityPolicyPlugin } from './contentSecurityPolicy'
+import { devServerPort } from './src/electron/utils'
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8'))
 
@@ -41,7 +42,7 @@ export default defineConfig({
     rollupOptions: { input: ['index.html', 'dino-run.html'] },
   },
   server: {
-    port: Number(process.env.DYNO_DEV_PORT) || 5123,
+    port: devServerPort(),
     strictPort: true
   }
 })

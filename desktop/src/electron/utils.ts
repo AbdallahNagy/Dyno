@@ -3,10 +3,15 @@ export function isDev(): boolean {
 }
 
 /**
- * The Vite dev server the dev window loads. DYNO_DEV_PORT moves it off 5123 so a second worktree's dev Dyno can run
- * beside the first (scripts/live/dyno-dev.mjs); vite.config.ts reads the same variable.
+ * The Vite dev server port. DYNO_DEV_PORT moves it off 5123 so a second worktree's dev Dyno can run beside the first
+ * (scripts/live/dyno-dev.mjs). vite.config.ts and devServerUrl both use this, so they always agree.
  */
-export function devServerUrl(env: NodeJS.ProcessEnv = process.env): string {
+export function devServerPort(env: NodeJS.ProcessEnv = process.env): number {
   const port = Number(env.DYNO_DEV_PORT);
-  return `http://localhost:${Number.isInteger(port) && port > 0 && port < 65536 ? port : 5123}`;
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : 5123;
+}
+
+/** The Vite dev server the dev window loads. */
+export function devServerUrl(env: NodeJS.ProcessEnv = process.env): string {
+  return `http://localhost:${devServerPort(env)}`;
 }

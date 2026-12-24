@@ -12,8 +12,8 @@
 // profile (connections, the encrypted MSAL cache and the key that opens it), so no sign-in is needed. Its own
 // profile gives it its own single-instance lock; DYNO_DEV_PORT gives it its own Vite port.
 //
-// Calls only ever reach PL400 · dev. Any argument that names a connection must name it, and tools that take a
-// connection get it when none is given.
+// Calls only ever reach PL400 · dev: every call must name it as "connection" (it is filled in when omitted), and
+// the profile's active connection is pinned to it on every start.
 
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -37,20 +37,47 @@ export function sameConnection(name) {
   return key(name) === key(SANDBOX);
 }
 
-/** Why these arguments may not be sent, or null. Every string under a key that mentions "connection" is checked. */
-export function connectionProblem(args) {
-  const bad = [];
-  const walk = (value, path) => {
-    if (Array.isArray(value)) value.forEach((item, i) => walk(item, `${path}[${i}]`));
-    else if (value && typeof value === "object") {
-      for (const [key, item] of Object.entries(value)) {
-        if (/connection/i.test(key) && typeof item === "string" && !sameConnection(item)) bad.push(`${path}.${key} = "${item}"`);
-        else walk(item, `${path}.${key}`);
-      }
-    }
-  };
-  walk(args, "$");
-  return bad.length ? `Only ${SANDBOX} may be used for live checks. Refused: ${bad.join(", ")}.` : null;
+/** Tools that never reach Dataverse, so they take no connection. Every other tool must name PL400 · dev. */
+const NO_CONNECTION_TOOLS = new Set(["connections_list"]);
+
+/**
+ * Why this call may not be sent, or null. Dyno picks the environment from the top-level "connection" argument
+ * alone (an omitted one means the active connection), so that argument must be a string naming PL400 · dev.
+ * Nested keys such as connectionId or connectionReference name Power Platform objects, not environments.
+ */
+export function connectionProblem(tool, args) {
+  if (NO_CONNECTION_TOOLS.has(tool)) return null;
+  const given = args?.connection;
+  if (typeof given === "string" && sameConnection(given)) return null;
+  const shown = given === undefined ? "no connection" : `connection ${JSON.stringify(given)}`;
+  return `Only ${SANDBOX} may be used for live checks. Refused ${tool} with ${shown}.`;
+}
+
+/** The display name Dyno gives a saved connection (connectionDisplayName in desktop/src/electron/mcp/connections.ts). */
+function displayName(c) {
+  if (c.organization && c.environment) return `${c.organization} · ${c.environment}`;
+  return c.legacyName ?? c.name ?? c.envUrl ?? "";
+}
+
+/**
+ * connections.json with PL400 · dev as the active connection, so a call or a screen that falls back to the active
+ * connection still lands in the sandbox. Throws unless exactly one saved connection is PL400 · dev.
+ */
+export function pinSandbox(state) {
+  const list = Array.isArray(state?.connections) ? state.connections : [];
+  const matches = list.filter((c) => c && sameConnection(displayName(c)));
+  if (matches.length !== 1) {
+    throw new Error(
+      matches.length
+        ? `The dev profile has ${matches.length} connections named ${SANDBOX}; keep one.`
+        : `The dev profile has no ${SANDBOX} connection. Add it in a dev Dyno, then delete ${profile} and start again.`,
+    );
+  }
+  const [sandbox] = matches;
+  // Connections saved before ids existed are matched by name; Dyno migrates them on load.
+  return sandbox.id
+    ? { ...state, activeConnectionId: sandbox.id, activeConnectionName: undefined }
+    : { ...state, activeConnectionId: undefined, activeConnectionName: sandbox.name };
 }
 
 function readJson(path) {
@@ -72,11 +99,8 @@ function seedProfile() {
     if (!source) throw new Error("No dev Dyno profile with saved connections. Run `npm run dev` in desktop/ once and connect to PL400 · dev.");
     for (const file of seedFiles) if (existsSync(join(source, file))) copyFileSync(join(source, file), join(profile, file));
   }
-  const connections = readJson(join(profile, "connections.json"));
-  const list = Array.isArray(connections) ? connections : (connections.connections ?? Object.values(connections));
-  if (!list.some((c) => c && sameConnection(`${c.organization} · ${c.environment}`))) {
-    throw new Error(`The dev profile has no ${SANDBOX} connection. Add it in a dev Dyno, then delete ${profile} and start again.`);
-  }
+  const connectionsPath = join(profile, "connections.json");
+  writeFileSync(connectionsPath, JSON.stringify(pinSandbox(readJson(connectionsPath)), null, 2));
   const settingsPath = join(profile, "settings.json");
   const settings = existsSync(settingsPath) ? readJson(settingsPath) : {};
   settings.mcp = { ...settings.mcp, enabled: true };
@@ -211,7 +235,7 @@ async function callTool(name, args, { quiet = false } = {}) {
   const tool = tools.find((t) => t.name === name);
   if (!tool) throw new Error(`No tool "${name}". Tools: ${tools.map((t) => t.name).join(", ")}.`);
   if (tool.inputSchema?.properties?.connection && args.connection === undefined) args = { ...args, connection: SANDBOX };
-  const problem = connectionProblem(args);
+  const problem = connectionProblem(name, args);
   if (problem) throw new Error(problem);
   const result = await rpc("tools/call", { name, arguments: args });
   if (!quiet) {

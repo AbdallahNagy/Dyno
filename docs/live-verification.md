@@ -24,7 +24,9 @@ node scripts/live/dyno-dev.mjs call <tool> '<json arguments>'
 node scripts/live/dyno-dev.mjs stop
 ```
 
-`call` fills in `"connection": "PL400 · dev"` for tools that take one.
+`call` fills in `"connection": "PL400 · dev"` when you leave it out, and refuses a call that names any other connection, or none. `start` also makes PL400 · dev the active connection in your worktree's Dyno, so anything that falls back to the active connection stays in the sandbox.
+
+The guard lives in this script only. If you call Dyno's MCP tools some other way, for example through a `dyno` MCP server configured in your agent, nothing stops a call to another connection: always pass `"connection": "PL400 · dev"` explicitly, and never omit it, since an omitted connection means whichever one is active in that Dyno.
 
 If `start` says the dev profile has no PL400 · dev connection, or a call fails with a sign-in error, the person has to sign in once in a dev Dyno. Say so; don't work around it.
 
