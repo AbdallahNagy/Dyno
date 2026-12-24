@@ -5,7 +5,6 @@ import {
   defaultStepName,
   deploymentFlags,
   deploymentFromFlags,
-  filterLabel,
   filteringAttributesEnabled,
   filteringAttributesSummary,
   filtersForMessage,
@@ -95,10 +94,6 @@ describe("stepForm", () => {
     });
     expect(filters[0]?.id).toBe(step.filterId);
     expect(filters[0] && "unavailable" in filters[0] && filters[0].unavailable).toBe(true);
-    expect(filterLabel({ primaryEntity: "account", secondaryEntity: "contact" })).toBe(
-      "account (contact)",
-    );
-    expect(filterLabel({ primaryEntity: "account", secondaryEntity: "none" })).toBe("account");
   });
 
   it("supports filtering attributes only for selected messages", () => {

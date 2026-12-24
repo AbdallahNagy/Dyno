@@ -107,11 +107,6 @@ export function clearAuthCache() {
   inFlightPrimary = null;
 }
 
-export function clearTargetAuthCache(id: string) {
-  delete targetCache[id];
-  inFlightTargets.delete(id);
-}
-
 declare module "axios" {
   interface AxiosRequestConfig {
     meta?: {

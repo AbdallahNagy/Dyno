@@ -123,16 +123,6 @@ export const menuGroups: Array<{ value: MenuGroup; label: string }> = [
   { value: "Marketing", label: "Marketing" },
 ];
 
-export function parseMenuBehavior(value: string | null | undefined): MenuBehavior {
-  return menuBehaviors.some((item) => item.value === value)
-    ? (value as MenuBehavior)
-    : "UseCollectionName";
-}
-
-export function parseMenuGroup(value: string | null | undefined): MenuGroup {
-  return menuGroups.some((item) => item.value === value) ? (value as MenuGroup) : "Details";
-}
-
 export function isElasticTable(tableType: string | null | undefined): boolean {
   return tableType?.toLowerCase() === "elastic";
 }

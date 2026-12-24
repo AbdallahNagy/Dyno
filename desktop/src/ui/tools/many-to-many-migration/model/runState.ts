@@ -36,19 +36,6 @@ export function nextPendingTargets(
   return targetIds.filter((id) => !results[id] && !runningIds.has(id));
 }
 
-export function resultSummary(
-  job: Pick<ManyToManyJobStatus, "associated" | "alreadyLinked" | "notFound" | "failed" | "disassociated">,
-): string {
-  const parts = [
-    `${job.associated} associated`,
-    `${job.alreadyLinked} already linked`,
-    `${job.notFound} not found`,
-    `${job.failed} failed`,
-  ];
-  if (job.disassociated > 0) parts.splice(3, 0, `${job.disassociated} disassociated`);
-  return parts.join(" · ");
-}
-
 export const targetStateLabels: Record<TargetState, string> = {
   pending: "Not run",
   running: "Running",

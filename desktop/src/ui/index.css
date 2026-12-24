@@ -58,15 +58,6 @@
   }
 }
 
-.connection-select option {
-  background: var(--color-surface);
-  color: var(--color-fg);
-}
-
-.connection-select option:disabled {
-  color: var(--color-fg-muted);
-}
-
 .app-drag {
   -webkit-app-region: drag;
   app-region: drag;

@@ -28,7 +28,6 @@ export function useSessionConnection(dirty: boolean) {
 
   return {
     connectionId: sessionName,
-    ready: true,
     pendingName,
     confirmSwitch() {
       setSessionName(pendingName ?? null);

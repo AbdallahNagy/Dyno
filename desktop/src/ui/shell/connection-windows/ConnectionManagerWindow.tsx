@@ -10,6 +10,7 @@ import {
   type ImportPreview,
 } from "../../shared/connections";
 import { Alert, Badge, Button, Checkbox, Field, Input, Modal, SearchInput } from "../../shared/ui";
+import { bridgeErrorMessage } from "../community-tools/bridgeErrorMessage";
 import { ConnectionGroupList, ProductionBadge } from "../connections/ConnectionGroupList";
 import { ConnectionDescriptionFields } from "./ConnectionDescriptionFields";
 import {
@@ -20,12 +21,6 @@ import {
 } from "./connectionDraft";
 
 type Notice = { tone: "ok" | "danger" | "info"; text: string } | null;
-
-/** Electron prefixes errors from the main process; show only the message. */
-function readableError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "");
-}
 
 function matches(connection: ConnectionInfo, query: string) {
   const needle = query.trim().toLowerCase();
@@ -48,7 +43,7 @@ const ConnectionManagerWindow = () => {
       const preview = await desktopBridge.previewConnectionImport();
       if (preview) setImportPreview(preview);
     } catch (error) {
-      setNotice({ tone: "danger", text: readableError(error) });
+      setNotice({ tone: "danger", text: bridgeErrorMessage(error) });
     }
   };
   // Requests arrive from the main process, outside React's render cycle.

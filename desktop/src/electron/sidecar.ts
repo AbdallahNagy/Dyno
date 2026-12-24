@@ -80,10 +80,6 @@ export function stop(): void {
   }
 }
 
-export function getHandle(): SidecarHandle | null {
-  return handle;
-}
-
 // ─── helpers ──────────────────────────────────────────────────────────────
 
 function pickFreePort(): Promise<number> {

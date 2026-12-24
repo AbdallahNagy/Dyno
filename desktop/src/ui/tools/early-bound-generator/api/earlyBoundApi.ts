@@ -18,7 +18,6 @@ export function useTables(connectionId: string | null) {
   });
 }
 
-/** Lists the tables that already have a generated file in the folder. */
 export function scanFolder(connectionId: string, folder: string) {
   return apiPost<FolderResponse>("/api/early-bound/folder", { folder }, connection(connectionId));
 }

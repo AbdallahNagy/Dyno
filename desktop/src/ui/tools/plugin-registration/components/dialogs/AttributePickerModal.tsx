@@ -75,7 +75,6 @@ export function AttributePickerModal({
       onClose={onClose}
       widthClass="max-w-lg"
       zClass="z-[60]"
-      nested
     >
       <SearchInput
         value={search}

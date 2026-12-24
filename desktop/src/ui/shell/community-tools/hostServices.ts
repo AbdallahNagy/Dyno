@@ -62,7 +62,6 @@ const storageChains = new Map<string, Promise<unknown>>();
 
 export function createHostServices(input: {
   toolId: string;
-  toolName: string;
   getConnection(): ConnectionInfo | null;
   openInBrowser: ReturnType<typeof useOpenInBrowser>;
   toast: ReturnType<typeof useToast>;

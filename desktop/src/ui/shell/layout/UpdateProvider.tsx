@@ -6,8 +6,6 @@ import { shouldPromptForUpdate } from "./updateStatus";
 export function UpdateProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<UpdateStatus>({ state: "idle" });
   const [dialogOpen, setDialogOpen] = useState(false);
-  // The dialog opens by itself once per launch. After "Later" the user
-  // reopens it from the update button in the title bar or status bar.
   const prompted = useRef(false);
 
   useEffect(() => {

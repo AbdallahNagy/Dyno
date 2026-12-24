@@ -82,12 +82,6 @@ export interface RegistrationProblem {
   message: string;
 }
 
-export interface ProblemResponse {
-  code: string;
-  message: string;
-  problems: RegistrationProblem[];
-}
-
 export interface MutationResultDto {
   id: string;
 }

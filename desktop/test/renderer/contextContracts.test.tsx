@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { ToastProvider, useToast } from "../../src/ui/shared/ui";
 import {
   StatusBarProvider,
-  useStatusBar,
   useStatusItems,
 } from "../../src/ui/shared/status";
+import { useStatusActions } from "../../src/ui/shared/status/useStatusActions";
 import { TabProvider } from "../../src/ui/shell/tabs/TabContext";
 import { useTabs } from "../../src/ui/shell/tabs/useTabs";
 
@@ -32,7 +32,8 @@ function TabState() {
 }
 
 function StatusState() {
-  const { items, setStatus } = useStatusBar();
+  const { setStatus } = useStatusActions();
+  const items = useStatusItems();
   return (
     <>
       <button type="button" onClick={() => setStatus("sync", "Syncing")}>Set status</button>
@@ -50,7 +51,7 @@ describe("renderer context contracts", () => {
   it("rejects each consumer hook outside its provider", () => {
     expect(() => render(<ToastControls />)).toThrow("useToast must be used within ToastProvider");
     expect(() => render(<TabState />)).toThrow("useTabs must be used within a TabProvider");
-    expect(() => render(<StatusState />)).toThrow("useStatusBar must be used within StatusBarProvider");
+    expect(() => render(<StatusState />)).toThrow("useToolStatus must be used within StatusBarProvider");
     expect(() => render(<StatusItemsState />)).toThrow(
       "useStatusItems must be used within StatusBarProvider",
     );

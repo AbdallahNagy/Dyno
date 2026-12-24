@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ManyToManyJobStatus } from "../../api/useRunJobs";
-import { nextPendingTargets, resultSummary, settingsKey, targetState } from "../../model/runState";
+import { nextPendingTargets, settingsKey, targetState } from "../../model/runState";
 
 const done = (failed = 0, status: ManyToManyJobStatus["status"] = "completed"): ManyToManyJobStatus => ({
   status,
@@ -39,9 +39,5 @@ describe("many-to-many run state", () => {
     expect(settingsKey(base)).not.toBe(settingsKey({ ...base, entity1Filter: "<filter/>" }));
     expect(settingsKey(base)).not.toBe(settingsKey({ ...base, associate: false }));
     expect(settingsKey(base)).not.toBe(settingsKey({ ...base, disassociate: true }));
-  });
-
-  it("summarizes a finished job", () => {
-    expect(resultSummary(done())).toBe("2 associated · 0 already linked · 0 not found · 0 failed");
   });
 });

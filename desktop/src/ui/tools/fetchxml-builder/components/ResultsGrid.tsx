@@ -110,7 +110,6 @@ export function ResultsGrid({
           {formatFetchResultSummary({
             fetchedCount: result.records.length,
             totalEstimate: result.totalEstimate,
-            moreRecords: result.moreRecords,
           })}
         </span>
       </div>
