@@ -112,7 +112,7 @@ public static class FormLayoutWriter
                 ? new XElement("tab",
                     new XAttribute("name", tab.Name.Trim()),
                     new XAttribute("id", FormEditor.NewId()),
-                    new XAttribute("IsUserDefined", "0"),
+                    editor.UserDefined,
                     new XAttribute("expanded", "true"),
                     new XAttribute("showlabel", "true"),
                     new XElement("labels"))
@@ -398,7 +398,7 @@ public static class FormEvents
     }
 
     /// <summary>Puts a new element after the last of the named siblings that is there, else first.</summary>
-    private static void Place(XElement root, XElement element, params string[] after)
+    internal static void Place(XElement root, XElement element, params string[] after)
     {
         var anchor = root.Elements().LastOrDefault(e => after.Contains(e.Name.LocalName));
         if (anchor is not null) anchor.AddAfterSelf(element);

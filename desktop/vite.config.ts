@@ -37,6 +37,8 @@ export default defineConfig({
   build: {
     outDir : 'dist-react',
     sourcemap: uploadSourceMaps ? 'hidden' : false,
+    // Dino Run is a page of its own, opened in its own window.
+    rollupOptions: { input: ['index.html', 'dino-run.html'] },
   },
   server: {
     port: Number(process.env.DYNO_DEV_PORT) || 5123,

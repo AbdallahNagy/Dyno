@@ -44,6 +44,8 @@ public enum FormOp
     [JsonStringEnumMemberName("removeLibrary")] RemoveLibrary,
     [JsonStringEnumMemberName("addHandler")] AddHandler,
     [JsonStringEnumMemberName("removeHandler")] RemoveHandler,
+    [JsonStringEnumMemberName("setControl")] SetControl,
+    [JsonStringEnumMemberName("removeControl")] RemoveControl,
 }
 
 [Description("A form or dashboard: a whole layout, then operations run in order. Each part is skipped when the form already has it, so the same spec can be sent again. A form that does not exist is created from its layout.")]
@@ -69,7 +71,7 @@ public sealed class FormApplySpec : IApplySpec
     public List<FormOperation>? Operations { get; init; }
 }
 
-[Description("addField/moveField: column into section (after a column). removeField: column. addSection: section into tab. addTab: tab. setLabel/setVisible: on column, else section, else tab. addSubgrid: name, subgridTable into section. addLibrary/removeLibrary: library. addHandler/removeHandler: event (column for onchange), library, function. Tabs and sections match by name or label.")]
+[Description("addField/moveField: column into section (after a column). removeField: column. addSection: section into tab. addTab: tab. setLabel/setVisible: on column, else section, else tab. addSubgrid: name, subgridTable into section. addLibrary/removeLibrary: library. addHandler/removeHandler: event (column for onchange), library, function. setControl: column shows control (a custom or code component control) on formFactors, with controlParameters. removeControl: column goes back to its default control on formFactors. Tabs and sections match by name or label.")]
 public sealed class FormOperation
 {
     public required FormOp Op { get; init; }
@@ -117,17 +119,29 @@ public sealed class FormOperation
 
     [Description("addHandler: default true.")]
     public bool? Enabled { get; init; }
+
+    [Description("setControl: the custom control's name, for example MscrmControls.FieldControls.ToggleControl or a code component's namespace.constructor such as con_Contoso.StarRating.")]
+    public string? Control { get; init; }
+
+    [Description("setControl/removeControl: web, tablet, phone. Default all three.")]
+    public List<FormFactor>? FormFactors { get; init; }
+
+    [Description("setControl: the control's other properties by name. A static property takes its value; a bound property takes a column's logical name. The column itself is bound to the control's main property.")]
+    public Dictionary<string, string>? ControlParameters { get; init; }
 }
 
 /// <summary>
 /// Edits FormXml as a tree. Every operation first checks whether the form already has what it asks for, so a
 /// repeated spec changes nothing; what it does not model (controls, events, parameters) is kept as it was.
 /// </summary>
-public sealed class FormEditor(XDocument form, int language)
+public sealed class FormEditor(XDocument form, int language, bool dashboard = false)
 {
     public const string SubgridClassId = "{E7A81278-8635-4d9e-8D4D-59480B391C5B}";
 
     public XDocument Form { get; } = form;
+
+    /// <summary>The attribute new tabs and sections of a form carry. Dashboards have none: version 9.1 refuses it there.</summary>
+    public XAttribute? UserDefined => dashboard ? null : new XAttribute("IsUserDefined", "0");
 
     private IEnumerable<XElement> Tabs => Form.Root?.Element("tabs")?.Elements("tab") ?? [];
 
@@ -192,7 +206,7 @@ public sealed class FormEditor(XDocument form, int language)
             new XAttribute("showlabel", "true"),
             new XAttribute("showbar", "false"),
             new XAttribute("id", NewId()),
-            new XAttribute("IsUserDefined", "0"),
+            UserDefined,
             new XAttribute("columns", "1"),
             new XElement("labels", Label(label)),
             new XElement("rows"));
@@ -201,7 +215,7 @@ public sealed class FormEditor(XDocument form, int language)
         new("tab",
             new XAttribute("name", name),
             new XAttribute("id", NewId()),
-            new XAttribute("IsUserDefined", "0"),
+            UserDefined,
             new XAttribute("expanded", "true"),
             new XAttribute("showlabel", "true"),
             new XElement("labels", Label(label)),
@@ -322,7 +336,7 @@ public sealed class FormPlanner : IComponentPlanner<FormApplySpec>
             throw FormEditor.Invalid($"The form's XML cannot be read: {ex.Message}");
         }
 
-        var editor = new FormEditor(doc, language);
+        var editor = new FormEditor(doc, language, dashboard);
         var changes = new List<string>();
         var dropsControls = false;
         if (spec.Layout is { } layout)
@@ -418,7 +432,7 @@ public sealed class FormPlanner : IComponentPlanner<FormApplySpec>
     private static async Task<string?> ApplyAsync(
         FormEditor editor, FormOperation op, EntityMetadata? metadata, PlanContext context, int language, bool dashboard, CancellationToken ct)
     {
-        if (dashboard && op.Op is FormOp.AddField or FormOp.MoveField or FormOp.RemoveField or FormOp.AddSubgrid)
+        if (dashboard && op.Op is FormOp.AddField or FormOp.MoveField or FormOp.RemoveField or FormOp.AddSubgrid or FormOp.SetControl or FormOp.RemoveControl)
             throw FormEditor.Invalid($"{op.Op} is not for dashboards; give the dashboard's components in layout.");
 
         string Column(string what)
@@ -461,8 +475,33 @@ public sealed class FormPlanner : IComponentPlanner<FormApplySpec>
                 var column = Column("removeField");
                 var cells = editor.FieldCells(column);
                 if (cells.Count == 0) return null;
-                foreach (var cell in cells) FormEditor.RemoveCell(cell);
+                foreach (var cell in cells)
+                {
+                    foreach (var control in cell.Elements("control")) FormControls.Forget(editor.Form, control);
+                    FormEditor.RemoveCell(cell);
+                }
+
                 return $"remove {column}";
+            }
+
+            case FormOp.SetControl:
+            {
+                var column = Column("setControl");
+                var name = op.Control?.Trim() is { Length: > 0 } c ? c : throw FormEditor.Invalid("setControl needs control.");
+                var controls = FormControls.Controls(editor.Form, column);
+                if (controls.Count == 0) throw FormEditor.Invalid($"setControl: column '{column}' is not on the form; use addField first.");
+                var parameters = await ControlParametersAsync(context.Client, name, column, op.ControlParameters, metadata!, ct);
+                var factors = FormControls.Codes(op.FormFactors);
+                var changed = controls.Count(control => FormControls.Set(editor.Form, control, name, parameters, factors));
+                return changed == 0 ? null : $"show {column} with {name}{Factors(op.FormFactors)}";
+            }
+
+            case FormOp.RemoveControl:
+            {
+                var column = Column("removeControl");
+                var factors = FormControls.Codes(op.FormFactors);
+                var changed = FormControls.Controls(editor.Form, column).Count(control => FormControls.Remove(editor.Form, control, factors));
+                return changed == 0 ? null : $"show {column} with its default control{Factors(op.FormFactors)}";
             }
 
             case FormOp.AddSection:
@@ -601,6 +640,59 @@ public sealed class FormPlanner : IComponentPlanner<FormApplySpec>
             default:
                 throw FormEditor.Invalid("The operation is not known.");
         }
+    }
+
+    private static string Factors(List<FormFactor>? factors) =>
+        factors is { Count: > 0 } ? $" on {string.Join(", ", factors.Distinct().Select(f => f.ToString().ToLowerInvariant()))}" : "";
+
+    /// <summary>
+    /// The parameters element of the custom control: the column bound to its main property, then the given properties
+    /// in the manifest's order. Refuses a property the control lacks, a column that does not fit, or a missing required one.
+    /// </summary>
+    private static async Task<XElement> ControlParametersAsync(
+        IAgentClient client, string name, string column, Dictionary<string, string>? given, EntityMetadata metadata, CancellationToken ct)
+    {
+        var control = await FormControls.FindAsync(client, name, "setControl", ct);
+        var attribute = Attribute(metadata, column);
+        var parameters = new XElement("parameters");
+        var primary = control.Primary;
+        var primaryName = primary?.Name ?? "value";
+        var primaryType = primary is null
+            ? FormControls.TypeOf(attribute) ?? throw FormEditor.Invalid($"setControl: the type of {column} cannot be bound to {name}.")
+            : FormControls.BoundType(primary, name, column, FormControls.TypeOf(attribute));
+        parameters.Add(new XElement(primaryName, new XAttribute("type", primaryType), column));
+
+        var values = new Dictionary<string, string>(given ?? [], StringComparer.OrdinalIgnoreCase);
+        if (values.ContainsKey(primaryName)) throw FormEditor.Invalid($"setControl: {primaryName} is bound to the column; leave it out of controlParameters.");
+        if (control.Properties.Count > 0)
+        {
+            var unknown = values.Keys.Where(k => !control.Properties.Any(p => string.Equals(p.Name, k, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (unknown.Count > 0)
+                throw FormEditor.Invalid($"setControl: {name} has no property {string.Join(", ", unknown)}. Its properties: {string.Join(", ", control.Properties.Select(p => p.Name))}.");
+            var missing = control.Properties.Where(p => p != primary && p.Required && !p.HasDefault && !values.ContainsKey(p.Name)).Select(p => p.Name).ToList();
+            if (missing.Count > 0) throw FormEditor.Invalid($"setControl: {name} needs controlParameters {string.Join(", ", missing)}.");
+        }
+
+        var ordered = control.Properties.Count > 0
+            ? control.Properties.Where(p => p != primary && values.ContainsKey(p.Name)).Select(p => (Property: (ControlProperty?)p, Name: p.Name))
+            : values.Keys.Order(StringComparer.OrdinalIgnoreCase).Select(k => (Property: (ControlProperty?)null, Name: k));
+        foreach (var (property, key) in ordered)
+        {
+            var value = values[key];
+            if (property is { Bound: true })
+            {
+                var bound = value.Trim().ToLowerInvariant();
+                var type = FormControls.BoundType(property, name, bound, FormControls.TypeOf(Attribute(metadata, bound)));
+                parameters.Add(new XElement(property.Name, new XAttribute("type", type), bound));
+            }
+            else
+            {
+                var type = property?.OfType ?? property?.TypeGroup.FirstOrDefault() ?? "SingleLine.Text";
+                parameters.Add(new XElement(property?.Name ?? key, new XAttribute("static", "true"), new XAttribute("type", type), value));
+            }
+        }
+
+        return parameters;
     }
 
     private static (XElement Element, string What) Target(FormEditor editor, FormOperation op, string what)

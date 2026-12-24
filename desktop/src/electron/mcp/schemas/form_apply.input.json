@@ -134,7 +134,7 @@
     "operations": {
       "type": "array",
       "items": {
-        "description": "addField/moveField: column into section (after a column). removeField: column. addSection: section into tab. addTab: tab. setLabel/setVisible: on column, else section, else tab. addSubgrid: name, subgridTable into section. addLibrary/removeLibrary: library. addHandler/removeHandler: event (column for onchange), library, function. Tabs and sections match by name or label.",
+        "description": "addField/moveField: column into section (after a column). removeField: column. addSection: section into tab. addTab: tab. setLabel/setVisible: on column, else section, else tab. addSubgrid: name, subgridTable into section. addLibrary/removeLibrary: library. addHandler/removeHandler: event (column for onchange), library, function. setControl: column shows control (a custom or code component control) on formFactors, with controlParameters. removeControl: column goes back to its default control on formFactors. Tabs and sections match by name or label.",
         "type": "object",
         "properties": {
           "op": {
@@ -150,7 +150,9 @@
               "addLibrary",
               "removeLibrary",
               "addHandler",
-              "removeHandler"
+              "removeHandler",
+              "setControl",
+              "removeControl"
             ]
           },
           "column": {
@@ -216,6 +218,28 @@
           "enabled": {
             "description": "addHandler: default true.",
             "type": "boolean"
+          },
+          "control": {
+            "description": "setControl: the custom control\u0027s name, for example MscrmControls.FieldControls.ToggleControl or a code component\u0027s namespace.constructor such as con_Contoso.StarRating.",
+            "type": "string"
+          },
+          "formFactors": {
+            "description": "setControl/removeControl: web, tablet, phone. Default all three.",
+            "type": "array",
+            "items": {
+              "enum": [
+                "web",
+                "tablet",
+                "phone"
+              ]
+            }
+          },
+          "controlParameters": {
+            "description": "setControl: the control\u0027s other properties by name. A static property takes its value; a bound property takes a column\u0027s logical name. The column itself is bound to the control\u0027s main property.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "required": [

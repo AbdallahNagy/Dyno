@@ -98,8 +98,10 @@ jobs:
         if: ${{ !inputs.notes_only }}
         run: npm ci
 
+      # Unsigned path. Used until the SIGNPATH_ORGANIZATION_ID repository
+      # variable is set, and removed once signed releases are routine.
       - name: Build and publish
-        if: ${{ !inputs.notes_only }}
+        if: ${{ !inputs.notes_only && vars.SIGNPATH_ORGANIZATION_ID == '' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Uploads renderer source maps to Sentry. See desktop/vite.config.ts.
@@ -112,6 +114,109 @@ jobs:
           npm run transpile:electron
           npm run build
           npx electron-builder --win --x64 --publish always
+
+      # Signed path, through SignPath Foundation. See docs/code-signing.md.
+      # Signing happens in two rounds because the installer packs the app:
+      # first every executable in the unpacked app, then the installer built
+      # from those signed files.
+      - name: Build unpacked app
+        if: ${{ !inputs.notes_only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        # publisherName goes into resources/app-update.yml, so installed apps
+        # refuse any later update that SignPath Foundation did not sign.
+        run: |
+          npm run publish:api:win
+          npm run publish:connector:win
+          npm run transpile:electron
+          npm run build
+          npx electron-builder --win --x64 --dir --publish never "-c.win.signtoolOptions.publisherName=SignPath Foundation"
+
+      - name: Upload unsigned app
+        id: unsigned-app
+        if: ${{ !inputs.notes_only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-app
+          path: desktop/dist/win-unpacked
+          retention-days: 1
+
+      - name: Sign app
+        if: ${{ !inputs.notes_only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'Dyno' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: desktop/dist/win-signed
+
+      - name: Build installer from signed app
+        if: ${{ !inputs.notes_only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        run: |
+          npx electron-builder --win --x64 --prepackaged dist/win-signed --publish never
+          New-Item -ItemType Directory -Force dist/installer-unsigned | Out-Null
+          Copy-Item dist/Dyno-Setup.exe dist/installer-unsigned/
+
+      - name: Upload unsigned installer
+        id: unsigned-installer
+        if: ${{ !inputs.notes_only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: desktop/dist/installer-unsigned
+          retention-days: 1
+
+      - name: Sign installer
+        if: ${{ !inputs.notes_only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'Dyno' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: desktop/dist/installer-signed
+
+      - name: Verify signatures and refresh update info
+        if: ${{ !inputs.notes_only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        run: |
+          Copy-Item -Force dist/installer-signed/Dyno-Setup.exe dist/Dyno-Setup.exe
+          $files = @(
+            "dist/Dyno-Setup.exe",
+            "dist/win-signed/Dyno.exe",
+            "dist/win-signed/resources/api/Dyno.Api.exe",
+            "dist/win-signed/resources/mcp-connector/Dyno.McpConnector.exe"
+          )
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature $file
+            if ($signature.Status -ne "Valid") { throw "$file is not signed: $($signature.Status) $($signature.StatusMessage)" }
+            "$file signed by $($signature.SignerCertificate.Subject)"
+          }
+          node ../scripts/refresh-update-info.mjs dist/Dyno-Setup.exe dist/latest.yml
+
+      - name: Publish signed release
+        if: ${{ !inputs.notes_only && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "v${{ steps.meta.outputs.version }}"
+          $assets = @("dist/Dyno-Setup.exe", "dist/Dyno-Setup.exe.blockmap", "dist/latest.yml")
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+          } else {
+            $draft = if ("${{ inputs.draft }}" -eq "true") { @("--draft") } else { @() }
+            gh release create $tag @assets --title "${{ steps.meta.outputs.version }}" --notes-file "${{ steps.meta.outputs.notes }}" --target $env:GITHUB_SHA @draft
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Publishing $tag failed" }
 
       # electron-builder does not reliably set the release body, so set it here.
       - name: Set release notes

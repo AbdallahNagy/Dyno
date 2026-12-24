@@ -61,6 +61,8 @@ export interface McpServiceDeps {
     dismiss(id: string): void;
     attention(): void;
   };
+  /** Connections where no call asks the user. Development builds only; see devAutoAllow.ts. */
+  autoAllows?(connection: string): boolean;
 }
 
 export interface McpService {
@@ -116,7 +118,7 @@ export function createMcpService(deps: McpServiceDeps): McpService {
     dismiss: () => undefined,
     attention: () => undefined,
   };
-  const gate: ApprovalGate = createApprovalGate(approvalUi);
+  const gate: ApprovalGate = createApprovalGate({ ...approvalUi, autoAllows: deps.autoAllows });
 
   let host: HttpHost | null = null;
   let handler: McpRequestHandler | null = null;

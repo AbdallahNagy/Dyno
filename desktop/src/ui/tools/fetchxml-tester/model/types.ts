@@ -5,6 +5,10 @@ export interface FetchResult {
   moreRecords: boolean;
   pagingCookie: string | null;
   totalEstimate: number | null;
+  /** Logical name of the returned (root) entity, or null when no rows came back. */
+  entityLogicalName?: string | null;
+  /** One ID per record, in the same order; null when the row has no record (aggregates). */
+  recordIds?: (string | null)[];
 }
 
 export type FetchValueMode = "formatted" | "raw";

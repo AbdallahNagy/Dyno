@@ -46,6 +46,16 @@
   ::selection {
     background-color: var(--color-accent-soft);
   }
+
+  /* Find in tab (src/ui/shell/find/findMatches.ts). */
+  ::highlight(dyno-find) {
+    background-color: color-mix(in srgb, var(--color-warn) 40%, transparent);
+  }
+
+  ::highlight(dyno-find-active) {
+    background-color: var(--color-accent);
+    color: var(--color-accent-fg);
+  }
 }
 
 .connection-select option {

@@ -11,6 +11,7 @@ import { clearAuthCache } from "./shared/api/client.ts";
 import { getDesktopBridge } from "./platform/desktopBridge.ts";
 import { followColorScheme } from "./shell/theme/colorScheme.ts";
 import { initRendererCrashReports, rootErrorHandlers } from "./platform/sentry.ts";
+import { startDino } from "../dino-run/pet/pet.ts";
 
 initRendererCrashReports();
 
@@ -38,3 +39,5 @@ createRoot(document.getElementById("root")!, rootErrorHandlers).render(
     </QueryClientProvider>
   </StrictMode>
 );
+
+startDino(desktop);

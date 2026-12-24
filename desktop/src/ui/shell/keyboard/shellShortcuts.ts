@@ -9,6 +9,7 @@ export type ShellShortcut =
   | "toggle-quick-open"
   | "toggle-sidebar"
   | "open-settings"
+  | "find-in-tab"
   | "primary-action"
   | "primary-action-from-field";
 
@@ -26,6 +27,7 @@ export const SHELL_SHORTCUT_LIST: ReadonlyArray<{ id: ShellShortcut; label: stri
   { id: "toggle-quick-open", label: "Open the command palette", keys: ["Ctrl+P"] },
   { id: "open-settings", label: "Open Settings", keys: ["Ctrl+,"] },
   { id: "toggle-sidebar", label: "Show or hide the sidebar", keys: ["Ctrl+B"] },
+  { id: "find-in-tab", label: "Find in the active tab", keys: ["Ctrl+F"] },
   { id: "close-tab", label: "Close the active tab", keys: ["Ctrl+W"] },
   { id: "next-tab", label: "Next tab", keys: ["Ctrl+Tab"] },
   { id: "previous-tab", label: "Previous tab", keys: ["Ctrl+Shift+Tab"] },
@@ -53,6 +55,7 @@ export function matchShellShortcut(event: ShortcutKeyState): ShellShortcut | nul
   if (command && key === "w") return "close-tab";
   if (command && key === "p") return "toggle-quick-open";
   if (command && key === "b") return "toggle-sidebar";
+  if (command && key === "f") return "find-in-tab";
   if (command && event.key === "Enter") return "primary-action-from-field";
   if (!command && event.key === "Enter") return "primary-action";
   return null;

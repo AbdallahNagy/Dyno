@@ -94,7 +94,7 @@ public sealed class ProcessPlanner(
         if (changes.Count > 0)
         {
             var publisher = solution.Publisher;
-            var version = context.Capabilities.Version;
+            var capabilities = context.Capabilities;
             var language = await context.BaseLanguageAsync(ct);
             var package = definition with { LanguageCode = language };
             steps.Add(new PlanStep
@@ -102,7 +102,7 @@ public sealed class ProcessPlanner(
                 Op = row is null ? "createProcess" : "updateProcess",
                 Target = name,
                 Detail = string.Join("; ", changes) + (activated ? "; deactivated while it is saved" : "") + (definition.Activated ? "; activated after" : "; left in draft"),
-                Action = (step, token) => SaveAsync(step, package, publisher, version, activated, token),
+                Action = (step, token) => SaveAsync(step, package, publisher, capabilities, activated, token),
             });
         }
         else if (definition.Activated != activated)
@@ -462,7 +462,7 @@ public sealed class ProcessPlanner(
 
     // ── Saving ───────────────────────────────────────────────────────────────
 
-    private async Task SaveAsync(StepContext step, ProcessDefinition process, PublisherInfo publisher, string version, bool wasActivated, CancellationToken ct)
+    private async Task SaveAsync(StepContext step, ProcessDefinition process, PublisherInfo publisher, Capabilities capabilities, bool wasActivated, CancellationToken ct)
     {
         var client = step.Client;
         var packageName = $"{PackagePrefix}{process.Id:N}";
@@ -470,7 +470,7 @@ public sealed class ProcessPlanner(
         if (wasActivated) await SetStateAsync(client, process.Id, activate: false, ct);
         try
         {
-            var file = ProcessPackage.Build(packageName, publisher, version, process);
+            var file = ProcessPackage.Build(packageName, publisher, capabilities.Version, capabilities.OnPremises, process);
             var outcome = await new AsyncJobs(client, delay, pollInterval).ImportAsync(file, new ImportOptions(PublishWorkflows: process.Activated), null, ct);
             if (!outcome.Succeeded)
                 throw new AgentProblemException(new AgentProblem(StatusCodes.Status502BadGateway, "DataverseFault", $"Saving {process.Name} failed: {outcome.Message}"));

@@ -109,6 +109,24 @@ describe("approval gate", () => {
     await expect(result).resolves.toBe("denied");
   });
 
+  it("lets everything through on an auto-allowed connection, and still asks on the others", async () => {
+    const presented: ApprovalRequest[] = [];
+    const gate = createApprovalGate({
+      present: (r) => void presented.push(r),
+      dismiss: () => undefined,
+      attention: () => undefined,
+      autoAllows: (connection) => connection === "A · Dev",
+    });
+    await expect(gate.decide(draft({ effect: "destructive" }), false)).resolves.toBe("auto");
+    await expect(gate.decide(draft(), false)).resolves.toBe("auto");
+    expect(presented).toHaveLength(0);
+
+    const other = gate.decide(draft({ connection: "A · Prod", effect: "destructive" }), true);
+    expect(presented).toHaveLength(1);
+    gate.respond(presented[0].id, false);
+    await expect(other).resolves.toBe("denied");
+  });
+
   it("presents queued requests one at a time, in order, and never applies one answer to two", async () => {
     const { gate, presented } = setup();
     const first = gate.decide(draft({ summary: "first" }), false);

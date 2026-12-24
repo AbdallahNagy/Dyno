@@ -278,6 +278,31 @@ public sealed class ProcessPlannerTests
         Assert.Equal("1", saved.Descendants("Scope").Single().Value);
     }
 
+    [Fact]
+    public async Task On_premises_the_process_is_saved_from_a_file_marked_for_on_premises()
+    {
+        world.OnPremises = true;
+
+        var result = await world.ApplyAsync(Family, Spec());
+
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        Assert.Equal("OnPremise", (string?)Entry(Assert.Single(imports), "solution.xml").Root!.Attribute("generatedBy"));
+        Assert.Empty((await PlanAsync(Spec())).Steps);
+    }
+
+    [Fact]
+    public async Task The_persist_dataverse_adds_to_a_background_workflows_steps_is_not_a_change()
+    {
+        const string update = """[ { "label": "Set", "update": { "values": { "new_name": "done" } } } ]""";
+        await world.ApplyAsync(Family, Spec(update, mode: ProcessMode.Background));
+        var xaml = XDocument.Parse(Process.GetAttributeValue<string>("xaml"));
+        var saved = xaml.Descendants().Single(e => e.Name.LocalName == "UpdateEntity").Parent!;
+        saved.Add(new XElement(saved.Name.Namespace + "Persist"));
+        Process["xaml"] = xaml.ToString(SaveOptions.DisableFormatting);
+
+        Assert.Empty((await PlanAsync(Spec(update, mode: ProcessMode.Background))).Steps);
+    }
+
     // ── The import Dataverse runs ────────────────────────────────────────────
 
     private string? failImport;

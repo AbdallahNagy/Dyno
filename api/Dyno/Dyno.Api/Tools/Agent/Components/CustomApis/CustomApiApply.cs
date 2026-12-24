@@ -125,7 +125,7 @@ public sealed class CustomApiPlanner : IComponentPlanner<CustomApiApplySpec>
         if (!context.Capabilities.HasTable("customapi"))
         {
             return new Plan([PlanStep.Unsupported("createCustomApi", uniqueName,
-                "This environment has no Custom APIs.",
+                "This environment has no Custom APIs (they are online only).",
                 "Define the message as a custom process action with process_apply (kind action).")]);
         }
 

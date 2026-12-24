@@ -12,6 +12,7 @@ import { useToolRegistry } from "../community-tools/useToolRegistry";
 import { EmptyState } from "../../shared/ui";
 import type { TabData } from "./types";
 import { ConnectionsContext } from "../../shared/connections/ConnectionsContext";
+import { FindBar } from "../find/FindBar";
 
 const TabContent = memo(({ tab }: { tab: TabData }) => {
   const { toolsById } = useToolRegistry();
@@ -28,7 +29,16 @@ const TabContent = memo(({ tab }: { tab: TabData }) => {
 });
 TabContent.displayName = "TabContent";
 
-function TabBar() {
+export interface TabBarFind {
+  open: boolean;
+  /** Changes on every Ctrl+F. */
+  focusRequest: number;
+  onClose: () => void;
+}
+
+const FIND_CLOSED: TabBarFind = { open: false, focusRequest: 0, onClose: () => undefined };
+
+function TabBar({ find = FIND_CLOSED }: { find?: TabBarFind }) {
   const {
     tabs,
     activeTabId,
@@ -41,6 +51,7 @@ function TabBar() {
   } = useTabs();
   const { toolsById } = useToolRegistry();
   const stripRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   // Pressing a tab selects it, as in VS Code, so its content is already showing when a drag starts.
   const { draggingId, startDrag, swallowDragClick } = useTabDrag({
     stripRef,
@@ -156,7 +167,17 @@ function TabBar() {
           onClose={() => setMenu(null)}
         />
       ) : null}
-      <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-canvas">
+      <FindBar
+        open={find.open}
+        focusRequest={find.focusRequest}
+        onClose={find.onClose}
+        getScope={() =>
+          Array.from(contentRef.current?.children ?? []).find(
+            (pane): pane is HTMLElement => pane instanceof HTMLElement && pane.dataset.tabPane === activeTabId,
+          ) ?? null
+        }
+      />
+      <div ref={contentRef} className="flex-1 flex flex-col min-h-0 overflow-hidden bg-canvas">
         {tabs.length === 0 ? (
           <EmptyWorkspace />
         ) : (

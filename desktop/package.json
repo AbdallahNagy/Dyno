@@ -3,7 +3,7 @@
   "productName": "Dyno",
   "author": "Abdallah Nagy",
   "private": true,
-  "version": "2.3.0",
+  "version": "2.3.1",
   "type": "module",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -18,7 +18,7 @@
     "test:smoke": "npm run transpile:electron && npm run build:renderer && npm run test:smoke:run",
     "test:live:mcp": "node scripts/vitest.mjs run --config vitest.live.config.ts",
     "eval:mcp": "cross-env DYNO_LIVE_SUITE=evals node scripts/vitest.mjs run --config vitest.live.config.ts",
-    "test:smoke:run": "playwright test test/smoke/app.spec.ts test/smoke/communityTool.spec.ts",
+    "test:smoke:run": "playwright test test/smoke/app.spec.ts test/smoke/communityTool.spec.ts test/smoke/findInTab.spec.ts test/smoke/dinoRun.spec.ts",
     "typecheck": "tsc -b && tsc --project tsconfig.test.json",
     "lint": "eslint .",
     "check": "npm run typecheck && npm run lint -- --max-warnings 0 && npm test && npm run build:renderer && npm run test:smoke:run",

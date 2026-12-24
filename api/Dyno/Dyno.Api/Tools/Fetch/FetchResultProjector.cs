@@ -6,7 +6,9 @@ namespace Dyno.Api.Tools.Fetch;
 public sealed record FetchProjection(
     IReadOnlyList<Dictionary<string, object?>> Records,
     IReadOnlyList<string> Columns,
-    IReadOnlyDictionary<string, string> ColumnTypes);
+    IReadOnlyDictionary<string, string> ColumnTypes,
+    string? EntityLogicalName,
+    IReadOnlyList<string?> RecordIds);
 
 public static class FetchResultProjector
 {
@@ -33,7 +35,13 @@ public static class FetchResultProjector
             .Select(entity => MapRecord(entity, valueMode))
             .ToList();
 
-        return new FetchProjection(records, columns, columnTypes);
+        // Top-level so the record shape stays the same in every value mode.
+        var entityLogicalName = list.Count > 0 ? list[0].LogicalName : null;
+        var recordIds = list
+            .Select(entity => entity.Id == Guid.Empty ? null : entity.Id.ToString())
+            .ToList();
+
+        return new FetchProjection(records, columns, columnTypes, entityLogicalName, recordIds);
     }
 
     private static Dictionary<string, object?> MapRecord(Entity entity, string valueMode)

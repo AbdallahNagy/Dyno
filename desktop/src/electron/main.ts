@@ -45,6 +45,7 @@ import {
 import { loadUsageStatsEnabled, saveUsageStatsEnabled, startUsageStats } from "./usageStats.js";
 import { loadCrashReportsEnabled, saveCrashReportsEnabled } from "./crashReports.js";
 import { registerAppSettingsIpc } from "./appSettingsIpc.js";
+import { registerDialogIpc } from "./dialogIpc.js";
 import { BUILT_IN_TOOL_IDS } from "./communityTools/builtInToolIds.js";
 import { registerCommunityToolIpc } from "./communityTools/toolIpc.js";
 import { createToolStore } from "./communityTools/toolStore.js";
@@ -52,6 +53,7 @@ import { createConnectorSetup } from "./mcp/connectorSetup.js";
 import { appFolderName } from "./userDataFolder.js";
 import { registerMcpIpc } from "./mcp/mcpIpc.js";
 import { createApprovalWindow } from "./mcp/approvalWindow.js";
+import { createDevAutoAllow } from "./mcp/devAutoAllow.js";
 import { createMcpService } from "./mcp/mcpService.js";
 import { readSettings, writeSettings } from "./settings.js";
 import { installToolProtocol, registerToolScheme } from "./communityTools/toolProtocol.js";
@@ -62,8 +64,12 @@ import {
   findDeepLinkArgument,
   type DeepLinkHandler,
 } from "./deepLink.js";
+import { trustSystemCertificates } from "./systemCertificates.js";
 
 const { autoUpdater } = electronUpdater;
+
+// Before any HTTPS request: sign-in and connection checks must work behind antivirus or proxies that re-sign HTTPS.
+trustSystemCertificates();
 
 // Privileged schemes must be registered before the app is ready.
 registerToolScheme();
@@ -147,8 +153,6 @@ app.whenReady().then(async () => {
       spawn(executable, args, { detached: true, stdio: "ignore", windowsHide: false }),
     openExternal: (url) => shell.openExternal(url),
   });
-  // Find the installed browsers now, so opening the first record is not held up by the scan.
-  launcher.warm();
   const connectionIpc = registerConnectionIpc({
     ipcMain,
     store,
@@ -297,6 +301,7 @@ app.whenReady().then(async () => {
       return Array.isArray(saved) ? saved : [];
     },
     writeDisabledTools: (disabledTools) => writeSettings({ mcp: { ...mcpSettings(), disabledTools } }),
+    autoAllows: createDevAutoAllow({ isPackaged: app.isPackaged }),
     approvalUi: createApprovalWindow({
       getWindow: () => mainWindow,
       notify: (onClick) => {
@@ -392,6 +397,12 @@ app.whenReady().then(async () => {
       await mkdir(path, { recursive: true });
       return shell.openPath(path);
     },
+  });
+
+  registerDialogIpc({
+    ipcMain,
+    getMainWindow: () => mainWindow,
+    showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
   });
 
   await connectionIpc.registerRestoredOnPremises();

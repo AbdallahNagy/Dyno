@@ -41,7 +41,7 @@ function StatusItemsProbe() {
   );
 }
 
-function renderTool() {
+function renderTool(bridgeOverrides: Record<string, unknown> = toolBridge) {
   return renderWithProviders(
     <ConnectionsProvider>
       <StatusBarProvider>
@@ -57,7 +57,7 @@ function renderTool() {
         <StatusItemsProbe />
       </StatusBarProvider>
     </ConnectionsProvider>,
-    { bridgeOverrides: toolBridge },
+    { bridgeOverrides },
   );
 }
 
@@ -160,6 +160,40 @@ describe("FetchXML Tester", () => {
         "Results - Number of rows returned: 1 (More records: false)",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("opens a result row's record in the browser when its ID is known", async () => {
+    const recordId = "11111111-1111-1111-1111-111111111111";
+    httpServer.use(
+      http.post("http://localhost/api/fetch/execute", () => HttpResponse.json({
+        records: [{ name: "Contoso" }, { name: "Total" }],
+        columns: ["name"],
+        columnTypes: { name: "value" },
+        moreRecords: false,
+        pagingCookie: null,
+        totalEstimate: null,
+        entityLogicalName: "account",
+        recordIds: [recordId, null],
+      })),
+    );
+    const openUrlForConnection = vi.fn(async () => ({ fallback: false }));
+
+    renderTool({ ...toolBridge, openUrlForConnection });
+    fireEvent.click(await screen.findByRole("button", { name: "Execute" }));
+
+    const openableRow = (await screen.findByText("Contoso")).closest("tr")!;
+    const inertRow = screen.getByText("Total").closest("tr")!;
+    expect(openableRow).toHaveAttribute("title", "Open record in Dynamics CRM");
+    expect(inertRow).not.toHaveAttribute("title");
+
+    fireEvent.click(inertRow);
+    fireEvent.click(openableRow);
+
+    await waitFor(() => expect(openUrlForConnection).toHaveBeenCalledWith(
+      connection.id,
+      `https://dev.example.test/main.aspx?etn=account&pagetype=entityrecord&id=${recordId}`,
+    ));
+    expect(openUrlForConnection).toHaveBeenCalledTimes(1);
   });
 
   it("hides and shows the query library panel", async () => {

@@ -97,6 +97,7 @@ describe("createPreloadApi", () => {
     ["setUsageStatsEnabled", [false], "app-settings-set-usage-stats", [false]],
     ["setCrashReportsEnabled", [false], "app-settings-set-crash-reports", [false]],
     ["openSettingsFolder", ["data"], "app-settings-open-folder", ["data"]],
+    ["chooseFolder", ["Choose"], "dialog-choose-folder", ["Choose"]],
     ["respondMcpApproval", ["req-1", true], "mcp-approval-respond", ["req-1", true]],
     ["getPendingMcpApproval", [], "mcp-approval-pending", []],
     ["takeAddConnectionPrefill", [], "take-add-connection-prefill", []],
@@ -335,6 +336,7 @@ describe("createPreloadApi", () => {
       "setUsageStatsEnabled",
       "setCrashReportsEnabled",
       "openSettingsFolder",
+      "chooseFolder",
       "onOpenAgents",
     ]);
   });
