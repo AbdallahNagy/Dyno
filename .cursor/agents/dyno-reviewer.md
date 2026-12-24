@@ -26,6 +26,7 @@ Fail the pull request when any check fails.
 - Colors use theme tokens from the UI colors skill. Arbitrary hex classes such as `bg-[#007acc]`, Tailwind palette colors such as `text-blue-500`, and the removed legacy variables such as `var(--color-bg-dark)` fail the check. ESLint enforces the first two.
 - Sidecar tests live in `api/Dyno/Dyno.Api.Tests/Tools/<Tool>/`. A new test project for the tool fails the check.
 - `### Implementation notes and test evidence` records `npm test`, `npm run lint`, and `npm run build` from `desktop/`, `dotnet test Dyno.sln` from `api/Dyno/`, and `pnpm build` from `website/`, plus the `npm run check` gate. A missing or failing command fails the check.
+- The same section has **Verified in PL400 · dev** covering each capability in the brief, as `docs/live-verification.md` describes. Missing, or "not checked" without a concrete blocker, fails the check.
 
 ## Output
 
@@ -43,6 +44,7 @@ Result: Pass
 - Website tool page: present, describes shipped behavior
 - Sidecar tests: in `Dyno.Api.Tests/Tools/<Tool>/`
 - Desktop tests, lint, and build, sidecar tests, and website build: recorded and passing
+- Verified in PL400 · dev: recorded per capability
 ```
 
 Use `Result: Fail` and name the failing check when any item fails. Keep it short enough to read with the brief.

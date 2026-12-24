@@ -8,7 +8,7 @@ import { join } from "path";
 import { access, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "fs/promises";
 import { app, BrowserWindow, dialog, ipcMain, net, Notification, shell } from "electron";
 import electronUpdater from "electron-updater";
-import { isDev } from "./utils.js";
+import { devServerUrl, isDev } from "./utils.js";
 import { getAppIconPath, getPreloadPath } from "./pathResolver.js";
 import { createStartupSplashWindow, waitForStartupSplash } from "./startupSplash.js";
 import {
@@ -200,7 +200,7 @@ app.whenReady().then(async () => {
         backgroundColor: windowBackgroundColor("canvas"),
       });
       if (isDev()) {
-        window.loadURL(`http://localhost:5123/#/${route}`);
+        window.loadURL(`${devServerUrl()}/#/${route}`);
       } else {
         window.loadFile("dist-react/index.html", { hash: route });
       }
@@ -469,7 +469,7 @@ app.whenReady().then(async () => {
   });
 
   if (isDev()) {
-    mainWindow.loadURL("http://localhost:5123");
+    mainWindow.loadURL(devServerUrl());
   } else {
     mainWindow.loadFile("dist-react/index.html");
   }

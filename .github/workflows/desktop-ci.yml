@@ -51,7 +51,7 @@ jobs:
 
       - name: Check changelog
         run: |
-          node --test ../scripts/changelog.test.mjs ../scripts/refresh-update-info.test.mjs
+          node --test ../scripts/changelog.test.mjs ../scripts/refresh-update-info.test.mjs ../scripts/live/dyno-dev.test.mjs
           node ../scripts/changelog.mjs check
 
       - name: Install dependencies
