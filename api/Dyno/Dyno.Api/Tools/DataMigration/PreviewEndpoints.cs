@@ -15,7 +15,6 @@ public static class PreviewEndpoints
         var group = app.MapGroup("/api/migration")
             .AddEndpointFilter<DataverseContextFilter>();
 
-        // One page of source records, shown by id and primary name.
         group.MapPost("/preview", async (
             PreviewRequest req,
             HttpContext ctx,
@@ -41,7 +40,6 @@ public static class PreviewEndpoints
             }
         });
 
-        // How many source records the migration will send.
         group.MapPost("/count", async (
             RecordCountRequest req,
             HttpContext ctx,
@@ -66,8 +64,6 @@ public static class PreviewEndpoints
             .AddEndpointFilter<DataverseContextFilter>()
             .AddEndpointFilter<DataverseTargetContextFilter>();
 
-        // How many source records the migration will send, and how many of them
-        // already exist in the target, across all records rather than one page.
         targetGroup.MapPost("/count/target", async (
             RecordCountRequest req,
             HttpContext ctx,
@@ -90,8 +86,6 @@ public static class PreviewEndpoints
             }
         });
 
-        // Which of the previewed records already exist in the target, so each one
-        // can be shown as a create or an update.
         targetGroup.MapPost("/existing", async (
             ExistingRecordsRequest req,
             HttpContext ctx,
@@ -112,8 +106,6 @@ public static class PreviewEndpoints
             }
         });
 
-        // The target records the delete option removes: every target record of the
-        // table whose id is not among the source records matching the filter.
         targetGroup.MapPost("/deletions", async (
             RecordCountRequest req,
             HttpContext ctx,

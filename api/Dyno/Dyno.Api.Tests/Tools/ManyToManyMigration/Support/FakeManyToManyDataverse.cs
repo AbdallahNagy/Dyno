@@ -94,8 +94,6 @@ public sealed class FakeManyToManyDataverse : IManyToManyClient
         _links.Any(l => l.SchemaName.Equals(schemaName, StringComparison.OrdinalIgnoreCase) &&
                         Matches(l, id1, id2, selfReferential));
 
-    public IReadOnlyList<FakeLink> Links => _links;
-
     public IOrganizationServiceAsync2 AsService() => ServiceProxy.Create(this);
 
     public Task<EntityCollection> RetrieveMultipleAsync(QueryBase query, CancellationToken ct)

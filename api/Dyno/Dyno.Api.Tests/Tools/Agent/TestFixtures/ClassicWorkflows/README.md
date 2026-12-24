@@ -1,6 +1,6 @@
 # Classic workflow fixtures
 
-Input for Phase 5 (`process_apply`) in `desktop/docs/mcp-tool-architecture.md`. These are real classic workflows and actions from an unmanaged solution export of a Dataverse online org (version 9.2), anonymized. Nothing in the test project reads them yet.
+Input for Phase 5 (`process_apply`) in `desktop/docs/mcp-tool-architecture.md`. These are real classic workflows and actions from an unmanaged solution export of a Dataverse online org (version 9.2), anonymized. `ProcessXamlTests` loads every `Workflows/*.xaml`.
 
 - `Workflows/*.xaml` are the XAML files. The file name is the workflow name plus its `workflowid`.
 - `customizations.xml` is the export's `customizations.xml` with only the `<Workflow>` entries for these files. It holds what the XAML does not: category, mode, triggers, scope, run-as, primary table and state.

@@ -19,14 +19,6 @@ public class DataverseClientFactory
             _ => throw new InvalidOperationException("Unsupported Dataverse connection context.")
         };
 
-    /// <summary>
-    /// Creates a ServiceClient authenticated with the user's delegated token.
-    /// </summary>
-    /// <param name="accessToken">Bearer token acquired by MSAL in Electron for the D365 environment.</param>
-    /// <param name="environmentUrl">The Dynamics 365 environment URL, e.g. https://yourorg.crm.dynamics.com</param>
-    public IOrganizationServiceAsync2 Create(string accessToken, string environmentUrl) =>
-        CreateOnline(accessToken, environmentUrl);
-
     public ServiceClient CreateOnline(string accessToken, string environmentUrl)
     {
         var serviceUri = NormalizeServiceUri(environmentUrl);

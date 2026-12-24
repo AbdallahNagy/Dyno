@@ -16,17 +16,12 @@ public sealed class FakePluginRegistrationGateway : IPluginRegistrationGateway
 
     public Dictionary<(string LogicalName, Guid Id), Entity> Records { get; } = [];
 
-    public Func<QueryExpression, IReadOnlyList<Entity>>? RetrieveAllHandler { get; set; }
     public Func<OrganizationRequest, OrganizationResponse>? ExecuteHandler { get; set; }
-    public Exception? NextCreateException { get; set; }
 
     public Task<IReadOnlyList<Entity>> RetrieveAllAsync(
         QueryExpression query,
         CancellationToken ct)
     {
-        if (RetrieveAllHandler is not null)
-            return Task.FromResult(RetrieveAllHandler(query));
-
         if (RetrieveAllByEntity.TryGetValue(query.EntityName, out var list))
             return Task.FromResult<IReadOnlyList<Entity>>(list);
 
@@ -49,12 +44,6 @@ public sealed class FakePluginRegistrationGateway : IPluginRegistrationGateway
     {
         if (CreateError?.Invoke(entity) is Exception error)
             throw error;
-        if (NextCreateException is not null)
-        {
-            var exception = NextCreateException;
-            NextCreateException = null;
-            throw exception;
-        }
 
         var id = entity.Id == Guid.Empty ? Guid.NewGuid() : entity.Id;
         entity.Id = id;
