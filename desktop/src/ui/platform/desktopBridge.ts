@@ -207,9 +207,10 @@ export type CommunityToolOpenFileResult = { name: string; content: string } | { 
 
 /** A dyno:// link asked to open a tool. Mirrors DeepLinkRequest in src/electron/deepLink.ts. */
 export interface DeepLinkRequest {
-  toolId: "attribute-explorer";
+  toolId: "attribute-explorer" | "fetchxml-builder" | "fetchxml-tester";
   connectionId: string;
   table: string;
+  view?: { id: string; kind: "system" | "personal" };
 }
 
 export interface DesktopBridge {

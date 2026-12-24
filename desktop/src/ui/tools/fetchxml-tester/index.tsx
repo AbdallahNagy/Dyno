@@ -1,9 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { useConnection, useTabConnection } from "../../shared/connections";
+import { useToolLaunch } from "../../shared/workspace";
 import { useToolStatus } from "../../shared/status";
 import { usePrimaryAction } from "../../shared/keyboard";
 import { Button, Checkbox, Spinner, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
+import { useEntityViews } from "./api/useEntityViews";
 import { useQueryLibrary } from "./api/useQueryLibrary";
 import { useRunFetch } from "./api/useRunFetch";
 import { QueryEditor } from "./components/QueryEditor";
@@ -39,6 +41,30 @@ function FetchXmlTesterPage() {
   const [showQueryLibrary, setShowQueryLibrary] = useState(true);
   const [result, setResult] = useState<FetchResult | null>(null);
   const { mutate: runFetch, isPending } = useRunFetch(connectionId || null);
+  const launch = useToolLaunch();
+  const launchTable = launch.table ?? null;
+  const launchView = launch.view;
+  const viewsQuery = useEntityViews(launchView && launchTable ? launchTable : null, connectionId || null);
+  const appliedLaunchView = useRef(false);
+
+  useEffect(() => {
+    if (appliedLaunchView.current || !launchView || !launchTable) return;
+    // Wait for an answer: the query stays idle until the tab's connection is known.
+    if (!viewsQuery.data && !viewsQuery.isError) return;
+    appliedLaunchView.current = true;
+    const match = (viewsQuery.data ?? []).find(
+      (view) => view.id.toLowerCase() === launchView.id.toLowerCase() && view.kind === launchView.kind,
+    );
+    if (!match) {
+      showToast("The view could not be found.", "info");
+      return;
+    }
+    try {
+      setFetchXml(formatXml(match.fetchXml));
+    } catch {
+      setFetchXml(match.fetchXml);
+    }
+  }, [launchTable, launchView, showToast, viewsQuery.data, viewsQuery.isError]);
 
   const hasQuery = fetchXml.trim().length > 0;
   const visibleQueries = useMemo(

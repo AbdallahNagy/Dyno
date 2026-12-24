@@ -19,6 +19,15 @@ export interface ExecuteFetchRequest {
   valueMode: FetchValueMode;
 }
 
+export interface EntityView {
+  id: string;
+  name: string;
+  kind: "system" | "personal";
+  isDefault: boolean;
+  columns: string[];
+  fetchXml: string;
+}
+
 export interface SavedQuery {
   id: string;
   table: string;
