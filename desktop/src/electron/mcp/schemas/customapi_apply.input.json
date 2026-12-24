@@ -15,6 +15,7 @@
       "type": "string"
     },
     "description": {
+      "description": "Default: the display name.",
       "type": "string"
     },
     "binding": {

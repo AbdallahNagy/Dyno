@@ -139,17 +139,6 @@ export interface McpToolInfo {
 export type ThemePreference = "system" | "dark" | "light" | "dark-orange";
 export type SettingsFolder = "data" | "mcp-activity";
 
-/** One Chromium find result for Find in tab. Mirrors FindInPageResult in src/electron/findInPage.ts. */
-export interface FindInPageResult {
-  requestId: number;
-  /** 1-based position of the current match; 0 when there is none. */
-  activeMatchOrdinal: number;
-  matches: number;
-  finalUpdate: boolean;
-}
-
-export type StopFindInPageAction = "clearSelection" | "keepSelection" | "activateSelection";
-
 /** App preferences shown in Settings. Mirrors AppSettings in src/electron/appSettingsIpc.ts. */
 export interface AppSettings {
   theme: ThemePreference;
@@ -218,9 +207,10 @@ export type CommunityToolOpenFileResult = { name: string; content: string } | { 
 
 /** A dyno:// link asked to open a tool. Mirrors DeepLinkRequest in src/electron/deepLink.ts. */
 export interface DeepLinkRequest {
-  toolId: "attribute-explorer";
+  toolId: "attribute-explorer" | "fetchxml-builder" | "fetchxml-tester";
   connectionId: string;
   table: string;
+  view?: { id: string; kind: "system" | "personal" };
 }
 
 export interface DesktopBridge {
@@ -274,11 +264,6 @@ export interface DesktopBridge {
   closeWindow(): Promise<void>;
   isWindowMaximized(): Promise<boolean>;
   onWindowMaximizedChanged(callback: (maximized: boolean) => void): () => void;
-  /** Highlights matches of `text` in the page, case-insensitive. `findNext: true` starts a new search. Resolves to the request id. */
-  findInPage(text: string, options: { forward: boolean; findNext: boolean }): Promise<number>;
-  stopFindInPage(action: StopFindInPageAction): Promise<void>;
-  /** A result for an earlier findInPage request. */
-  onFoundInPage(callback: (result: FindInPageResult) => void): () => void;
   /** Re-reads every remembered community tool folder and manifest. */
   listCommunityTools(): Promise<LoadedCommunityTool[]>;
   /** Asks for a folder and remembers it. `null` when the user cancels. */
@@ -389,9 +374,6 @@ export const desktopBridge: DesktopBridge = {
   closeWindow: () => bridge().closeWindow(),
   isWindowMaximized: () => bridge().isWindowMaximized(),
   onWindowMaximizedChanged: (callback) => bridge().onWindowMaximizedChanged(callback),
-  findInPage: (text, options) => bridge().findInPage(text, options),
-  stopFindInPage: (action) => bridge().stopFindInPage(action),
-  onFoundInPage: (callback) => bridge().onFoundInPage(callback),
   listCommunityTools: () => bridge().listCommunityTools(),
   addCommunityToolFromFolder: () => bridge().addCommunityToolFromFolder(),
   removeCommunityTool: (id) => bridge().removeCommunityTool(id),

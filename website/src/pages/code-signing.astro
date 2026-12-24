@@ -1,6 +1,7 @@
 ---
 // Code signing policy that SignPath Foundation requires for free signing of
-// open source projects. Keep it in step with docs/code-signing.md, the release
+// open source projects. Releases are unsigned until SignPath accepts the
+// project; update "Current status" and the future tense when signing starts. Keep it in step with docs/code-signing.md, the release
 // workflow, and what the desktop app sends (desktop/src/electron/usageStats.ts
 // and desktop/src/electron/crashReports.ts).
 import BaseLayout from "../layouts/BaseLayout.astro";
@@ -8,35 +9,39 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 const githubUrl = "https://github.com/AbdallahNagy/Dyno";
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 const localPath = (path: string) => `${basePath}${path}`;
-const updated = "December 12, 2026";
+const updated = "December 20, 2026";
 ---
 
 <BaseLayout
   title="Dyno Code Signing Policy"
-  description="How Dyno for Windows is signed, who can approve a signed release, and what the app sends over the network."
+  description="Whether Dyno for Windows is signed, how releases are built, who can release them, and what the app sends over the network."
 >
   <section class="page-hero">
     <p class="eyebrow">Security</p>
     <h1>Code signing policy</h1>
-    <p class="lead">How Windows releases of Dyno are built and signed, and who can release them.</p>
+    <p class="lead">How Windows releases of Dyno are built, how they will be signed, and who can release them.</p>
   </section>
 
   <section class="section">
     <article class="tool-prose signing-policy">
       <p><em>Last updated {updated}.</em></p>
 
+      <h2>Current status</h2>
       <p>
-        Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>,
-        certificate by <a href="https://signpath.org/">SignPath Foundation</a>.
+        <strong>Windows releases of Dyno are not code-signed yet.</strong> Windows SmartScreen may
+        warn when you run the installer, and some antivirus products may flag the app. We plan to
+        sign releases through <a href="https://signpath.org/">SignPath Foundation</a>, which signs
+        open source projects for free, and will apply again as the project grows. Until then, download
+        Dyno only from <a href={`${githubUrl}/releases`}>GitHub releases</a> or this website.
       </p>
 
-      <h2>What is signed</h2>
+      <h2>What will be signed</h2>
       <p>
         Every Windows release published on
         <a href={`${githubUrl}/releases`}>GitHub releases</a> and offered by the in-app updater:
         the installer (<code>Dyno-Setup.exe</code>), the app (<code>Dyno.exe</code>), the local API
         (<code>Dyno.Api.exe</code>) and the MCP connector (<code>Dyno.McpConnector.exe</code>).
-        Only files built from this repository's source are signed. Third-party files keep their
+        Only files built from this repository's source will be signed. Third-party files keep their
         own publishers' signatures.
       </p>
 
@@ -45,10 +50,11 @@ const updated = "December 12, 2026";
         Releases are built only by the
         <a href={`${githubUrl}/blob/main/.github/workflows/release-desktop.yml`}>Release Desktop</a>
         GitHub Actions workflow, from the <code>main</code> branch of
-        <a href={githubUrl}>AbdallahNagy/Dyno</a>. The workflow sends the build to SignPath, and
-        a maintainer approves each signing request by hand. Nothing built on a personal machine is
-        signed. Installed copies of Dyno check that an update is signed by SignPath Foundation
-        before they install it.
+        <a href={githubUrl}>AbdallahNagy/Dyno</a>. Once signing starts, the workflow will send each
+        build to SignPath, and a maintainer will approve every signing request by hand. Nothing
+        built on a personal machine will be signed. From the first signed release on, installed
+        copies of Dyno will check that an update is signed by SignPath Foundation before they
+        install it.
       </p>
 
       <h2>Team roles</h2>
@@ -64,8 +70,8 @@ const updated = "December 12, 2026";
         </li>
       </ul>
       <p>
-        Everyone with write access to the repository or to the SignPath project uses multi-factor
-        authentication.
+        Everyone with write access to the repository uses multi-factor authentication, and so will
+        everyone with access to the SignPath project.
       </p>
 
       <h2 id="privacy">Privacy</h2>
@@ -93,7 +99,7 @@ const updated = "December 12, 2026";
 
       <h2>Reporting a problem</h2>
       <p>
-        If a file signed for Dyno looks wrong, or you think a signature was misused, email
+        If a Dyno download looks wrong, or, once releases are signed, you think a signature was misused, email
         <a href="mailto:abdallah@abdallahnagy.com">abdallah@abdallahnagy.com</a> or open a
         <a href={`${githubUrl}/issues`}>GitHub issue</a>.
       </p>

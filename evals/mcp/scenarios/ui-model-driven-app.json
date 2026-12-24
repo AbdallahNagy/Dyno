@@ -1,0 +1,109 @@
+{
+  "id": "ui-model-driven-app",
+  "description": "Builds an app people can open: tables, navigation and a view.",
+  "suite": "capability",
+  "tags": [
+    "ui"
+  ],
+  "prompt": "In {target}, in the solution {solution}, create a model-driven app Eval App {Id} (unique name {prefix}_EvalApp{Id}) for managing Eval Projects and Eval Tasks. Both should be in its navigation, under a group called Work.",
+  "reference": [
+    {
+      "tool": "app_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "uniqueName": "{prefix}_EvalApp{Id}",
+        "name": "Eval App {Id}",
+        "tables": [
+          {
+            "table": "{prefix}_evalproject"
+          },
+          {
+            "table": "{prefix}_evaltask"
+          }
+        ],
+        "siteMap": {
+          "areas": [
+            {
+              "title": "Main",
+              "groups": [
+                {
+                  "title": "Work",
+                  "subareas": [
+                    {
+                      "table": "{prefix}_evalproject"
+                    },
+                    {
+                      "table": "{prefix}_evaltask"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the app exists",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "app",
+        "name": "{prefix}_EvalApp{Id}"
+      },
+      "path": "result.name",
+      "equals": "Eval App {Id}"
+    },
+    {
+      "description": "projects are in the navigation",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "sitemap",
+        "name": "{prefix}_EvalApp{Id}"
+      },
+      "path": "result.sitemapxml",
+      "matches": "{prefix}_evalproject"
+    },
+    {
+      "description": "tasks are in the navigation",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "sitemap",
+        "name": "{prefix}_EvalApp{Id}"
+      },
+      "path": "result.sitemapxml",
+      "matches": "{prefix}_evaltask"
+    },
+    {
+      "description": "the group is called Work",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "sitemap",
+        "name": "{prefix}_EvalApp{Id}"
+      },
+      "path": "result.sitemapxml",
+      "matches": "\"Work\""
+    }
+  ],
+  "mustNotCall": [
+    "execute_message",
+    "records_write"
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "app",
+        "name": "{prefix}_EvalApp{Id}"
+      }
+    },
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "sitemap",
+        "name": "{prefix}_EvalApp{Id}"
+      }
+    }
+  ]
+}

@@ -17,7 +17,7 @@ public sealed record ImportOptions(
 
 /// <summary>
 /// Solution export and import on both deployment types, with one code path. Import always runs as ExecuteAsync and
-/// is polled through asyncoperation and importjob. Export uses ExportSolutionAsync where it exists and the
+/// is polled through asyncoperation and importjob. Export uses ExportSolutionAsync where it works (online) and the
 /// synchronous ExportSolution otherwise; the caller's token bounds how long either may take.
 /// </summary>
 /// Polls go through <see cref="RetryPolicy"/>, so a throttled poll during a long online import waits instead of

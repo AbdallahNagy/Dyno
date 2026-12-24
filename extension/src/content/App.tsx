@@ -11,7 +11,7 @@ export function App({ client, store }: { client: PageClient; store: PlacementSto
   // Ask the page script for its state, in case it loaded first.
   useEffect(() => client.send({ type: 'hello' }), [client])
 
-  if (!state.form) return null
+  if (!state.form && !state.view) return null
   return (
     <Dock store={store}>
       <PillBar state={state} send={client.send} fields={fields} />

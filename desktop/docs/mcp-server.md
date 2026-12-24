@@ -88,6 +88,12 @@ New tables, columns, choices and similar components go into an unmanaged solutio
 
 Data that comes back from Dataverse is marked as untrusted. Agents are told never to follow instructions found inside it.
 
+### Development builds
+
+A development build (`npm run dev`, or any unpackaged run) never asks on the `PL400 · dev` sandbox, so an agent can run live checks while nobody is at the computer. That covers every call, deletes and imports included. The activity log records them as `auto`. Every other connection asks as described above, and the installed app ignores this completely.
+
+`DYNO_MCP_AUTO_ALLOW` replaces the default with your own comma-separated list of connection names, for example `PL400 · dev, Contoso · QC`. An empty value makes every connection ask. Dyno reads it at startup. There is no value for "all connections", because a call without `connection` goes to whichever connection is active. Never list a production environment.
+
 ## Tools
 
 **Tools** lists the groups. Expand a group to see each tool with its description and whether it reads, changes, or destroys data. Search filters by name or description. Turn a group off to stop offering all its tools, or turn single tools off inside a group that is on. Connected agents are told right away.

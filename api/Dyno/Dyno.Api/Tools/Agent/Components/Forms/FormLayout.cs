@@ -112,7 +112,7 @@ public static class FormLayoutWriter
                 ? new XElement("tab",
                     new XAttribute("name", tab.Name.Trim()),
                     new XAttribute("id", FormEditor.NewId()),
-                    new XAttribute("IsUserDefined", "0"),
+                    editor.UserDefined,
                     new XAttribute("expanded", "true"),
                     new XAttribute("showlabel", "true"),
                     new XElement("labels"))

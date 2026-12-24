@@ -46,7 +46,6 @@ import { loadUsageStatsEnabled, saveUsageStatsEnabled, startUsageStats } from ".
 import { loadCrashReportsEnabled, saveCrashReportsEnabled } from "./crashReports.js";
 import { registerAppSettingsIpc } from "./appSettingsIpc.js";
 import { registerDialogIpc } from "./dialogIpc.js";
-import { registerFindInPageIpc } from "./findInPage.js";
 import { BUILT_IN_TOOL_IDS } from "./communityTools/builtInToolIds.js";
 import { registerCommunityToolIpc } from "./communityTools/toolIpc.js";
 import { createToolStore } from "./communityTools/toolStore.js";
@@ -56,6 +55,7 @@ import { APP_USER_MODEL_ID } from "./appIdentity.js";
 import { registerMcpIpc } from "./mcp/mcpIpc.js";
 import { createApprovalWindow } from "./mcp/approvalWindow.js";
 import { createApprovalNotifier, isApprovalLink, type ApprovalNotifier } from "./mcp/approvalNotification.js";
+import { createDevAutoAllow } from "./mcp/devAutoAllow.js";
 import { createMcpService } from "./mcp/mcpService.js";
 import { readSettings, writeSettings } from "./settings.js";
 import { installToolProtocol, registerToolScheme } from "./communityTools/toolProtocol.js";
@@ -66,8 +66,12 @@ import {
   findDeepLinkArgument,
   type DeepLinkHandler,
 } from "./deepLink.js";
+import { trustSystemCertificates } from "./systemCertificates.js";
 
 const { autoUpdater } = electronUpdater;
+
+// Before any HTTPS request: sign-in and connection checks must work behind antivirus or proxies that re-sign HTTPS.
+trustSystemCertificates();
 
 // Privileged schemes must be registered before the app is ready.
 registerToolScheme();
@@ -161,8 +165,6 @@ app.whenReady().then(async () => {
       spawn(executable, args, { detached: true, stdio: "ignore", windowsHide: false }),
     openExternal: (url) => shell.openExternal(url),
   });
-  // Find the installed browsers now, so opening the first record is not held up by the scan.
-  launcher.warm();
   const connectionIpc = registerConnectionIpc({
     ipcMain,
     store,
@@ -324,6 +326,7 @@ app.whenReady().then(async () => {
       return Array.isArray(saved) ? saved : [];
     },
     writeDisabledTools: (disabledTools) => writeSettings({ mcp: { ...mcpSettings(), disabledTools } }),
+    autoAllows: createDevAutoAllow({ isPackaged: app.isPackaged }),
     approvalUi: createApprovalWindow({
       getWindow: () => mainWindow,
       notify: (request, onClick) => notifier.notify(request, onClick),
@@ -420,8 +423,6 @@ app.whenReady().then(async () => {
     showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
   });
 
-  const findInPage = registerFindInPageIpc({ ipcMain, getMainWindow: () => mainWindow });
-
   await connectionIpc.registerRestoredOnPremises();
 
   const mainWindow = new BrowserWindow(getMainWindowOptions({
@@ -435,7 +436,6 @@ app.whenReady().then(async () => {
     show: false,
   }));
   configureMainWindowChrome(mainWindow);
-  findInPage.attach(mainWindow.webContents);
   focusRunningApp = () => {
     if (mainWindow.isDestroyed()) return;
     if (mainWindow.isMinimized()) mainWindow.restore();

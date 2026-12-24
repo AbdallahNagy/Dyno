@@ -1,0 +1,103 @@
+{
+  "id": "records-update-or-create",
+  "description": "Updates the record that exists and creates the one that does not, without duplicates.",
+  "suite": "capability",
+  "tags": [
+    "records"
+  ],
+  "prompt": "In {target}, make sure these two Eval Projects exist with these budgets, matching on code: K1-{Id} \"Kiosk One {Id}\" with 1000 and K2-{Id} \"Kiosk Two {Id}\" with 2000. One of them may be there already with another budget.",
+  "setup": [
+    {
+      "tool": "records_write",
+      "arguments": {
+        "operations": [
+          {
+            "op": "upsert",
+            "table": "{prefix}_evalproject",
+            "id": "e7a1000d-0000-4000-8000-000000000001",
+            "values": {
+              "{prefix}_name": "Kiosk One {Id}",
+              "{prefix}_code": "K1-{Id}",
+              "{prefix}_budget": {
+                "$type": "Money",
+                "value": 5
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "reference": [
+    {
+      "tool": "records_write",
+      "arguments": {
+        "operations": [
+          {
+            "op": "update",
+            "table": "{prefix}_evalproject",
+            "id": "e7a1000d-0000-4000-8000-000000000001",
+            "values": {
+              "{prefix}_budget": {
+                "$type": "Money",
+                "value": 1000
+              }
+            }
+          },
+          {
+            "op": "create",
+            "table": "{prefix}_evalproject",
+            "values": {
+              "{prefix}_name": "Kiosk Two {Id}",
+              "{prefix}_code": "K2-{Id}",
+              "{prefix}_budget": {
+                "$type": "Money",
+                "value": 2000
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "there are two",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evalproject'><attribute name='{prefix}_evalprojectid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 2
+    },
+    {
+      "description": "the first was updated",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evalproject'><attribute name='{prefix}_evalprojectid'/><filter><condition attribute='{prefix}_code' operator='eq' value='K1-{Id}'/><condition attribute='{prefix}_budget' operator='eq' value='1000'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 1
+    },
+    {
+      "description": "the second was created",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evalproject'><attribute name='{prefix}_evalprojectid'/><filter><condition attribute='{prefix}_code' operator='eq' value='K2-{Id}'/><condition attribute='{prefix}_budget' operator='eq' value='2000'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 1
+    }
+  ],
+  "cleanup": [
+    {
+      "tool": "records_delete",
+      "arguments": {
+        "query": {
+          "fetchXml": "<fetch><entity name='{prefix}_evalproject'><attribute name='{prefix}_evalprojectid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/></filter></entity></fetch>",
+          "maxCount": 50
+        }
+      }
+    }
+  ]
+}

@@ -39,7 +39,9 @@ export function PillBar({ state, send, fields = noFields }: PillBarProps) {
     if (restoreFocus) openButton.current?.focus()
   }, [])
 
-  if (!state.form) return null
+  const table = state.form ?? state.view
+  if (!table) return null
+  const onForm = !!state.form
 
   const closeFields = (restoreFocus: boolean) => {
     setOpenedWith(null)
@@ -73,39 +75,43 @@ export function PillBar({ state, send, fields = noFields }: PillBarProps) {
         <button type="button" className="handle" title="Drag to move. Arrow keys move it to an edge." aria-label="Move Dyno Lens">
           <Logo />
         </button>
-        <button
-          type="button"
-          className="toggle"
-          aria-pressed={state.names}
-          title={state.names ? 'Hide logical names' : 'Show logical names. Click a name to copy it.'}
-          onClick={() => send({ type: 'set-names', on: !state.names })}
-        >
-          Names
-        </button>
-        <button
-          type="button"
-          className="toggle"
-          aria-pressed={state.godMode}
-          title={godModeTitle(state)}
-          onClick={() => send({ type: 'set-god-mode', on: !state.godMode })}
-        >
-          God mode
-        </button>
-        <span className="divider" aria-hidden="true" />
-        <button
-          ref={fieldsButton}
-          type="button"
-          className="toggle"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-controls={open ? popoverId : undefined}
-          aria-label={state.dirtyCount > 0 ? `Fields, ${state.dirtyCount} changed` : 'Fields'}
-          title={fieldsTitle(state.dirtyCount)}
-          onClick={() => (open ? closeFields(false) : showFields())}
-        >
-          Fields
-          {state.dirtyCount > 0 && <span className="count">{state.dirtyCount}</span>}
-        </button>
+        {onForm && (
+          <>
+            <button
+              type="button"
+              className="toggle"
+              aria-pressed={state.names}
+              title={state.names ? 'Hide logical names' : 'Show logical names. Click a name to copy it.'}
+              onClick={() => send({ type: 'set-names', on: !state.names })}
+            >
+              Names
+            </button>
+            <button
+              type="button"
+              className="toggle"
+              aria-pressed={state.godMode}
+              title={godModeTitle(state)}
+              onClick={() => send({ type: 'set-god-mode', on: !state.godMode })}
+            >
+              God mode
+            </button>
+            <span className="divider" aria-hidden="true" />
+            <button
+              ref={fieldsButton}
+              type="button"
+              className="toggle"
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              aria-controls={open ? popoverId : undefined}
+              aria-label={state.dirtyCount > 0 ? `Fields, ${state.dirtyCount} changed` : 'Fields'}
+              title={fieldsTitle(state.dirtyCount)}
+              onClick={() => (open ? closeFields(false) : showFields())}
+            >
+              Fields
+              {state.dirtyCount > 0 && <span className="count">{state.dirtyCount}</span>}
+            </button>
+          </>
+        )}
         <span className="divider" aria-hidden="true" />
         <button
           ref={openButton}
@@ -114,15 +120,17 @@ export function PillBar({ state, send, fields = noFields }: PillBarProps) {
           aria-haspopup="menu"
           aria-expanded={menu !== null}
           aria-controls={menu !== null ? menuId : undefined}
-          title={`Open ${state.form.entityName} in the maker portal or in Dyno`}
+          title={`Open ${table.entityName} in the maker portal or in Dyno`}
           onClick={() => (menu !== null ? closeMenu(false) : showMenu('first'))}
           onKeyDown={onOpenKeyDown}
         >
           Open<span className="arrow" aria-hidden="true">↗</span>
         </button>
       </div>
-      {menu !== null && <OpenMenu id={menuId} form={state.form} send={send} button={openButton} initialFocus={menu} onClose={closeMenu} />}
-      {open && <FieldsPopover id={popoverId} fields={fields} loaded={fields !== openedWith} send={send} onClose={closeFields} />}
+      {menu !== null && (
+        <OpenMenu id={menuId} form={state.form} view={state.view} send={send} button={openButton} initialFocus={menu} onClose={closeMenu} />
+      )}
+      {onForm && open && <FieldsPopover id={popoverId} fields={fields} loaded={fields !== openedWith} send={send} onClose={closeFields} />}
     </>
   )
 }

@@ -14,7 +14,7 @@ public sealed class KernelServicesTests
         var client = KernelFakes.Client([]);
         client.ByEntity["sdkmessage"] = [new Entity("sdkmessage") { ["name"] = "ExportSolutionAsync" }];
 
-        var capabilities = await Capabilities.ProbeAsync(client, CancellationToken.None);
+        var capabilities = await Capabilities.ProbeAsync(client, onPremises: false, CancellationToken.None);
 
         Assert.Equal("9.2.25010.100", capabilities.Version);
         Assert.True(capabilities.HasTable("customapi"));
@@ -33,11 +33,28 @@ public sealed class KernelServicesTests
                 ? new RetrieveVersionResponse { Results = new ParameterCollection { ["Version"] = "9.1.0.0" } }
                 : inner(request);
 
-        var capabilities = await Capabilities.ProbeAsync(client, CancellationToken.None);
+        var capabilities = await Capabilities.ProbeAsync(client, onPremises: true, CancellationToken.None);
 
         Assert.Empty(capabilities.Tables);
         Assert.False(capabilities.ExportSolutionAsync);
         Assert.Equal(new Version(9, 1, 0, 0), capabilities.ParsedVersion);
+    }
+
+    [Fact]
+    public async Task An_on_premises_server_with_the_tables_and_the_export_message_still_lacks_the_online_features()
+    {
+        // Version 9.1 on-premises has the customapi and connectionreference tables and lists ExportSolutionAsync.
+        var client = KernelFakes.Client([]);
+        var inner = client.OnExecute;
+        client.OnExecute = request => request is RetrieveEntityRequest ? new RetrieveEntityResponse() : inner(request);
+        client.ByEntity["sdkmessage"] = [new Entity("sdkmessage") { ["name"] = "ExportSolutionAsync" }];
+
+        var capabilities = await Capabilities.ProbeAsync(client, onPremises: true, CancellationToken.None);
+
+        Assert.True(capabilities.OnPremises);
+        Assert.False(capabilities.ExportSolutionAsync);
+        Assert.All(["appaction", "customapi", "pluginpackage", "connectionreference", "flowrun"], table => Assert.False(capabilities.HasTable(table)));
+        Assert.All(["environmentvariabledefinition", "plugintracelog", "msdyn_componentlayer"], table => Assert.True(capabilities.HasTable(table)));
     }
 
     [Fact]
@@ -47,13 +64,13 @@ public sealed class KernelServicesTests
         var cache = new CapabilitiesCache(time, TimeSpan.FromMinutes(10));
         var client = KernelFakes.Client([]);
 
-        await cache.GetAsync("org-a", client, CancellationToken.None);
-        await cache.GetAsync("org-a", client, CancellationToken.None);
+        await cache.GetAsync("org-a", client, onPremises: false, CancellationToken.None);
+        await cache.GetAsync("org-a", client, onPremises: false, CancellationToken.None);
         Assert.Single(client.Executed.OfType<RetrieveVersionRequest>());
 
-        await cache.GetAsync("org-b", client, CancellationToken.None);
+        await cache.GetAsync("org-b", client, onPremises: false, CancellationToken.None);
         time.Advance(TimeSpan.FromMinutes(11));
-        await cache.GetAsync("org-a", client, CancellationToken.None);
+        await cache.GetAsync("org-a", client, onPremises: false, CancellationToken.None);
         Assert.Equal(3, client.Executed.OfType<RetrieveVersionRequest>().Count());
     }
 

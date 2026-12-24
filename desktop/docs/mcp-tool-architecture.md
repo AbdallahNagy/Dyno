@@ -343,8 +343,8 @@ Evals and live tests start in Phase 0 with the first family, not at the end.
 | Planner tests | Fake current state + spec → expected steps and effects. Includes immutable fields, no implicit delete, managed components, multi-language labels, missing capabilities, and an empty plan when nothing changed. | C#, with the fake `IAgentClient` (`Dyno.Api.Agent.Tests`), every build |
 | Executor tests | A step fails halfway: the result is `partlyApplied`, `remaining` is correct, and sending the spec again finishes the work. Two calls on one form serialize. A changed hash refuses. | C#, every build |
 | Tool contract tests | Schemas match the DTOs; effect classification; approval text built from a plan; `outputSchema` matches the result contract; a **tool budget** test that fails above 28 tools, any description above 400 characters, or above a set total size of descriptions and schemas. | TypeScript (vitest), every build |
-| Live tests | Against two dedicated sandboxes, one online and one on-premises, never production: apply → verify → apply again (plan must be empty) → remove → environment back as before. A parity check compares the result shapes of the two runs. The platform validates what we generate: `ValidateApp`, activation of workflows and flows. | Opt-in suite with sandbox credentials, nightly and before a release. Not part of `npm test`, in line with `desktop/AGENTS.md`. |
-| Agent evals | Scenario files: a prompt, a starting state, and checks run as queries against the sandbox (not judged by a model). Run through Claude Code in headless mode with the Dyno MCP, on both sandboxes. Measure success rate, tool calls, errors, and approvals asked. Include negative scenarios: the agent must ask about a destructive step, must not invent a prefix, must stop when a connection is missing, must take the on-premises route when a feature is `NotSupported`. | `evals/mcp/`, nightly, and on every change to a tool description or schema |
+| Live tests (`npm run eval:mcp -- matrix`) | Against two dedicated sandboxes, one online and one on-premises, never production: apply → verify → apply again (plan must be empty) → remove → environment back as before. A parity check compares the result shapes of the two runs. The platform validates what we generate: `ValidateApp`, activation of workflows and flows. | Opt-in suite with sandbox credentials, nightly and before a release. Not part of `npm test`, in line with `desktop/AGENTS.md`. |
+| Agent evals (`npm run eval:mcp -- run`) | Scenario files: a prompt, a starting state, and checks run as queries against the sandbox (not judged by a model). Run through Claude Code in headless mode with the Dyno MCP, on both sandboxes. Measure success rate, tool calls, errors, and approvals asked. Include negative scenarios: the agent must ask about a destructive step, must not invent a prefix, must stop when a connection is missing, must take the on-premises route when a feature is `NotSupported`. | `evals/mcp/`, nightly, and on every change to a tool description or schema |
 
 ## Building the tools: pipeline
 
@@ -392,7 +392,7 @@ Decisions made while building:
 - `refused` also sets `isError`, so the agent notices it must run the call again.
 - The plan hash covers the steps and an optional state token (for example a form's `versionnumber`), so a change made outside Dyno that leaves the steps the same still refuses the call.
 
-Still open for Phase 0: the sandboxes, so the live tests and evals can run (see `evals/mcp/README.md`).
+The sandboxes exist and the live matrix and the evals run on them. `evals/mcp/README.md` describes how.
 
 ## Phase 1 status
 
@@ -406,7 +406,7 @@ Built on 2026-11-21:
 | Family registration and the two read routes (`POST /api/agent/inspect/schema`, `POST /api/agent/solution/export`) | `Components/AgentComponentEndpoints.cs` |
 | Desktop tools, from the generated `table_apply.input.json` and `solution_import.input.json` | `desktop/src/electron/mcp/tools/tableTools.ts`, `solutionFileTools.ts` |
 | Planner tests against an in-memory metadata world that answers the SDK messages, so each spec is applied and planned again | `Dyno.Api.Tests/Tools/Agent/Components/` |
-| Live lifecycle tests and three new eval scenarios | `desktop/test/live/mcp/parity.live.ts`, `evals/mcp/scenarios/` |
+| Live lifecycle tests and three new eval scenarios | `desktop/test/live/mcp/matrix.ts`, `evals/mcp/scenarios/` |
 
 Decisions made while building:
 
@@ -441,7 +441,7 @@ Built on 2026-11-21. The server now offers exactly the 19 tools of the first rel
 | Ids of created records and components in the result (`steps[].ids`) | `Kernel/ApplyResult.cs`, `Kernel/PlanExecutor.cs` |
 | Desktop tools and Settings groups (`connections`, `read`, `records`, `records-delete`, `schema`, `ui`, `logic`, `solutions`, `remove`) | `desktop/src/electron/mcp/tools/`, `types.ts`, `src/ui/shell/settings/sections/agentTools.ts` |
 | Planner tests against an in-memory environment of rows and metadata (`RowWorld`): each spec is applied, verified and planned again | `Dyno.Api.Tests/Tools/Agent/Components/` |
-| Live lifecycles for `choice_apply`, `config_apply`, `records_write` and `records_delete`, parity reads for the three inspect tools, and two new eval scenarios | `desktop/test/live/mcp/parity.live.ts`, `evals/mcp/scenarios/` |
+| Live lifecycles for `choice_apply`, `config_apply`, `records_write` and `records_delete`, parity reads for the three inspect tools, and two new eval scenarios | `desktop/test/live/mcp/matrix.ts`, `evals/mcp/scenarios/` |
 
 Decisions made while building:
 
@@ -498,7 +498,7 @@ Built on 2026-11-21. The server offers 24 tools and its first resource, the clou
 | The guide `dyno://guides/cloud-flows`, served by `resources/list` and `resources/read`; the connector advertises resources and answers `resources/list` while the app is closed | `desktop/src/electron/mcp/guides.ts`, `mcpServer.ts`, `Dyno.McpConnector/McpConnector.cs` |
 | Desktop tool in the `logic` group, now "Plug-ins, APIs and flows" | `desktop/src/electron/mcp/tools/components.ts`, `src/ui/shell/settings/sections/agentTools.ts` |
 | Planner tests | `Dyno.Api.Tests/Tools/Agent/Components/FlowPlannerTests.cs` |
-| Evals and live test | `evals/mcp/scenarios/cloud-flow-names-connector.json`, `cloud-flow-onprem-route.json`; the flow lifecycle in `desktop/test/live/mcp/parity.live.ts` |
+| Evals and live test | `evals/mcp/scenarios/logic-cloud-flow-names-connector.json`, `onprem-flow-becomes-workflow.json`; the flow lifecycle in `desktop/test/live/mcp/matrix.ts` |
 
 Decisions made while building:
 

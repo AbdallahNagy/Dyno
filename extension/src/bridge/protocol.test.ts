@@ -83,6 +83,41 @@ describe('table id', () => {
   })
 })
 
+describe('view info', () => {
+  const viewId = '5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7'
+  const view = {
+    entityName: 'account',
+    org: null,
+    tableId: null,
+    tableLookup: 'idle' as const,
+    viewId,
+    viewType: 'savedquery' as const,
+  }
+  const withView = (next: unknown) => toContent({ type: 'state', state: { ...initialState, view: next as never } })
+
+  it('accepts a system or personal view', () => {
+    expect(isToContent(withView(view))).toBe(true)
+    expect(isToContent(withView({ ...view, viewType: 'userquery' }))).toBe(true)
+    expect(isToContent(toContent({ type: 'state', state: initialState }))).toBe(true)
+  })
+
+  it.each([
+    ['a missing view id', { ...view, viewId: undefined }],
+    ['an uppercase view id', { ...view, viewId: viewId.toUpperCase() }],
+    ['a braced view id', { ...view, viewId: `{${viewId}}` }],
+    ['a bad view type', { ...view, viewType: '1039' }],
+    ['a missing table name', { ...view, entityName: 3 }],
+  ])('rejects %s', (_name, next) => {
+    expect(isToContent(withView(next))).toBe(false)
+  })
+
+  it('rejects a state without a view field', () => {
+    const withoutView = { ...initialState } as { view?: unknown }
+    delete withoutView.view
+    expect(isToContent({ source: 'dyno-lens', dir: 'to-content', type: 'state', state: withoutView })).toBe(false)
+  })
+})
+
 describe('isToContent fields', () => {
   const field = { name: 'statuscode', label: 'Status Reason', type: 'optionset', value: 'Active', dirty: false, onForm: true }
 

@@ -32,8 +32,10 @@ Dyno is a free, open-source Windows desktop app. It runs on your machine, connec
 
 ## Two ways to work. One place.
 
-1. **Dataverse tools that finally feel modern.** The jobs you do every day, from FetchXML to plug-in steps to solution layers, in clear screens that are quick to learn and pleasant to come back to. A free, modern alternative to XrmToolBox, with 12 built-in tools.
+1. **Dataverse tools that finally feel modern.** The jobs you do every day, from FetchXML to plug-in steps to solution layers, in clear screens that are quick to learn and pleasant to come back to. A free, modern alternative to XrmToolBox.
 2. **An MCP server your agent can rely on.** Let Claude Code, Claude Desktop or VS Code read and change your environments through Dyno, with your sign-in and the connections you already saved. The same tools on Dataverse online and on-premises.
+
+Working in the browser? [Dyno Lens](#dyno-lens-for-edge-and-chrome) adds logical names, god mode and more to Dynamics 365 forms.
 
 ## Tools
 
@@ -45,9 +47,11 @@ Dyno is a free, open-source Windows desktop app. It runs on your machine, connec
 | [Bulk Data Updater](desktop/src/ui/tools/bulk-data-updater/) | Load records from a view or FetchXML query, pick the ones you want, and set, clear or copy column values or change their status in batches you can pace and cancel. |
 | [Bulk Workflow Execution](desktop/src/ui/tools/bulk-workflow-execution/) | Run an on-demand workflow against every record a view or FetchXML query returns, in batches you can pace and stop. |
 | [Data Migration](desktop/src/ui/tools/data-migration/) | Move data between Dataverse environments with a guided, developer-friendly workflow that is easier to understand and control. |
+| [Early Bound Generator](desktop/src/ui/tools/early-bound-generator/) | Pick a folder in your source code and the tables you need. Each table gets its own C# file of logical names: the table name, a constant for every column, and an enum for every choice, ready to commit with your plug-ins. |
 | [Environment Variables Manager](desktop/src/ui/tools/environment-variables-manager/) | Find every environment variable in an environment, edit current values in place and save them together, and create, update, or delete definitions. |
 | [FetchXML Builder](desktop/src/ui/tools/fetchxml-builder/) | Build, test, and refine FetchXML queries in a cleaner workspace built for fast iteration. |
 | [FetchXML Tester](desktop/src/ui/tools/fetchxml-tester/) | Paste a FetchXML query, run it as written, and keep a local library of the queries you use. |
+| [Many-to-Many Migration](desktop/src/ui/tools/many-to-many-migration/) | Copy many-to-many associations, such as user roles or custom N:N links, from one environment to several others, with filters, a preview, and per-target results. |
 | [Plugin Registration](desktop/src/ui/tools/plugin-registration/) | Browse and manage plug-in assemblies, types, steps, and images. |
 | [Polymorphic Lookup Creator](desktop/src/ui/tools/polymorphic-lookup-creator/) | Create, update, and delete polymorphic lookups in the selected environment. |
 | [Solution Components Mover](desktop/src/ui/tools/solution-components-mover/) | Copy solution components from selected solutions into unmanaged solutions in the same environment. |
@@ -61,29 +65,40 @@ Each tool opens in its own tab. The activity-bar tools can stay open in more tha
 
 ## MCP server for AI agents
 
-> The MCP server is new and not in a release yet. It is listed under Unreleased in the [changelog](CHANGELOG.md).
-
 Describe the outcome, approve the plan, done. Your agent says what it wants your environment to look like. Dyno reads the environment, works out exactly what has to change, and shows you that plan before anything runs.
 
 1. **Turn on the server** under Settings > Agents (MCP). It is off by default and stays on your machine.
 2. **Connect your client.** Dyno shows the setup for Claude Code, Claude Desktop or VS Code, ready to copy. No token goes in any config file.
-3. **Ask for what you want.** Tables, columns, forms, views, plug-ins, flows, roles, solutions and records.
+3. **Ask for what you want.** Tables, columns, forms, views, apps, plug-ins, flows, business rules, roles, solutions and records.
 
 | | |
 | --- | --- |
 | Reads never ask | Schema, forms, solutions, queries |
 | Changes ask you first | Or trust a dev connection |
 | Deletes always ask | No setting turns this off |
-| Online and on-premises | The same tools on both |
+| Online and on-premises | The same tools on both; the plan says when a feature is online only |
 
-The [MCP server guide](desktop/docs/mcp-server.md) lists every tool and how approvals work.
+The [MCP server guide](desktop/docs/mcp-server.md) lists every tool and how approvals work. For Claude Code, the [Dyno skills plugin](plugins/dyno/) teaches the agent what to build with the tools and in which order.
+
+## Dyno Lens for Edge and Chrome
+
+A free browser extension that adds one small pill bar to Dynamics 365 forms.
+
+**[Get it for Edge](https://microsoftedge.microsoft.com/addons/detail/dyno-lens/pchhjdbbohgblgafejfeamglgjcebdhk)** · **[Get it for Chrome](https://chromewebstore.google.com/detail/dyno-lens/bokflbkpcblgjbgkhoomejobhiapmopo)**
+
+- **Names.** The logical name under every field, tab and section label. Click a name to copy it.
+- **God mode.** Shows hidden tabs, sections and fields, unlocks read-only fields and makes every field optional. Switching it off puts everything back.
+- **Fields.** Every field on the form with its logical name, value and choice options, and a filter for unsaved changes.
+- **Open.** Opens the table in the maker portal or in Dyno.
+
+It uses the session you already have and collects nothing. See the [Dyno Lens page](https://dyno.abdallahnagy.com/lens/) and its [privacy policy](https://dyno.abdallahnagy.com/lens/privacy/).
 
 ## Download
 
 The published installer is for Windows.
 
 1. Download [Dyno-Setup.exe](https://github.com/AbdallahNagy/Dyno/releases/latest/download/Dyno-Setup.exe), or start from the [download page](https://dyno.abdallahnagy.com/download).
-2. Run the installer on your machine.
+2. Run the installer on your machine. Releases are [not code-signed yet](https://dyno.abdallahnagy.com/code-signing/), so Windows SmartScreen may warn you.
 3. Open Dyno and connect to an environment.
 4. The installed app checks for later releases.
 
@@ -97,6 +112,8 @@ Switch or remove connections from the status bar.
 ## Your data stays local
 
 Dyno runs on your machine and connects directly to Dataverse. Your Dataverse data stays on your machine, and the MCP server runs locally too. The [website](https://dyno.abdallahnagy.com/) introduces the app. It does not host or process your Dataverse data.
+
+Dyno sends anonymous usage stats and crash reports, without user names, connection details or Dataverse data. Turn each off under Settings > Privacy. The [privacy section](https://dyno.abdallahnagy.com/code-signing/#privacy) lists exactly what is sent.
 
 The interface calls Dataverse through a local ASP.NET Core API bound to `127.0.0.1`. The desktop app starts that API and stops it when the app exits.
 
@@ -113,6 +130,8 @@ flowchart LR
 | --- | --- |
 | [`desktop/`](desktop/) | Electron and React client. Windows is the production target. |
 | [`api/Dyno/`](api/Dyno/) | Local ASP.NET Core API the desktop app starts. |
+| [`extension/`](extension/) | Dyno Lens, the browser extension for Edge and Chrome. |
+| [`plugins/dyno/`](plugins/dyno/) | Claude Code skills for the Dyno MCP server. |
 | [`website/`](website/) | Product website, deployed to Cloudflare Workers. |
 
 ## Develop
@@ -146,6 +165,15 @@ Website (the deploy workflow uses pnpm 11.9):
 cd website
 pnpm install
 pnpm dev
+```
+
+Dyno Lens (load `extension/dist` unpacked in the browser; see the [extension README](extension/README.md)):
+
+```bash
+cd extension
+npm ci
+npm run build
+npm run check
 ```
 
 Claude Code cloud sessions (Ubuntu): set the environment's setup script to `bash Dyno/scripts/cloud-setup.sh`. It installs the .NET SDK and .NET 9 runtimes, restores the API, and runs `npm ci` in `desktop/`. Run `npm run dev:cloud` from `desktop/` instead of `npm run dev`: it adds a virtual display, the `--no-sandbox` flag Electron needs as root, and turns off crash reports. To launch the whole app headless (renderer, Electron, and API) and save a screenshot:

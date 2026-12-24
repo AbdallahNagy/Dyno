@@ -166,4 +166,19 @@ public sealed class UiAndSolutionInspectorTests
             var one => [one!],
         };
     }
+
+    [Fact]
+    public async Task A_form_name_shared_by_several_forms_describes_the_main_form_and_lists_the_others()
+    {
+        world.Schema.AddTable("account", "Account", "Accounts", primary: "name");
+        Entity Form(int type) => world.Add(new Entity("systemform") { ["name"] = "Information", ["objecttypecode"] = "account", ["type"] = new OptionSetValue(type), ["formxml"] = AgentFormXmlTests.Form });
+        var quickView = Form(6);
+        var card = Form(11);
+        var main = Form(2);
+
+        var form = Assert.IsType<FormDescription>((await Ui.InspectAsync(new InspectBody { Kind = "form", Table = "account", Name = "Information" }, CancellationToken.None)).Value);
+
+        Assert.Equal(("main", main.Id.ToString("D")), (form.Type, form.Id));
+        Assert.Equal([new FormSameName(quickView.Id.ToString("D"), "quickView"), new FormSameName(card.Id.ToString("D"), "card")], form.SameName);
+    }
 }

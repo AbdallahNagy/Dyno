@@ -1,6 +1,8 @@
 # Code signing
 
-Windows releases are signed through [SignPath Foundation](https://signpath.org), which signs open source projects for free. Unsigned builds trip antivirus behavior detection (see issue #221): an unsigned `Dyno.exe` that downloads and runs an unsigned installer looks like a dropper. Signing also lets installed apps refuse an update that SignPath Foundation did not sign, instead of trusting only the SHA-512 in `latest.yml`.
+**Status: not signed yet.** SignPath Foundation turned down the first application (December 2026) because the project does not yet have enough public traction (downloads, stars, forks, coverage). Apply again once that grows. Until then, leave `SIGNPATH_ORGANIZATION_ID` unset so releases go through the unsigned path, and keep the website's code signing page saying releases are unsigned. Everything below describes the setup once SignPath accepts the project.
+
+Windows releases will be signed through [SignPath Foundation](https://signpath.org), which signs open source projects for free. Unsigned builds trip antivirus behavior detection (see issue #221): an unsigned `Dyno.exe` that downloads and runs an unsigned installer looks like a dropper. Signing also lets installed apps refuse an update that SignPath Foundation did not sign, instead of trusting only the SHA-512 in `latest.yml`.
 
 The public policy SignPath requires is the website's [code signing page](https://dyno.abdallahnagy.com/code-signing/) (`website/src/pages/code-signing.astro`). Keep it accurate when release steps, maintainers, or what the app sends over the network change.
 

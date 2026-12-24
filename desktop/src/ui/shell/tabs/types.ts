@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 
 /** What a tool was opened to show, such as a table from a dyno:// link. Read with useToolLaunch. */
-export type ToolLaunch = Readonly<{ table?: string }>;
+export type ToolLaunch = Readonly<{
+  table?: string;
+  view?: { id: string; kind: "system" | "personal" };
+}>;
 
 export interface TabData {
   /** Unique instance id (e.g. "data-migration-1718000000000"). */

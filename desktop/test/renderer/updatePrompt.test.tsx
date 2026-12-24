@@ -13,7 +13,11 @@ function renderShell(overrides: Parameters<typeof renderWithProviders>[1] = {}) 
   return renderWithProviders(
     <StatusBarProvider>
       <UpdateProvider>
-        <TitleBar sidebarVisible onToggleSidebar={() => undefined} />
+        <TitleBar
+          sidebarVisible
+          onToggleSidebar={() => undefined}
+          onOpenCommandPalette={() => undefined}
+        />
         <StatusBar />
         <UpdateDialog />
       </UpdateProvider>

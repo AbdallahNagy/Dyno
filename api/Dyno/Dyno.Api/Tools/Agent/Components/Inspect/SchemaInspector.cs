@@ -39,6 +39,8 @@ public sealed record RelationshipItem(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Lookup = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Table1 = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Table2 = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Behavior = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OnDelete = null,
     bool Managed = false);
 
 public sealed record KeyItem(string SchemaName, string? DisplayName, IReadOnlyList<string> Columns, string Status);
@@ -352,7 +354,19 @@ public sealed class SchemaInspector(IAgentClient client)
     }
 
     private static RelationshipItem One(OneToManyRelationshipMetadata r, string type) =>
-        new(r.SchemaName, type, r.ReferencedEntity, r.ReferencingEntity, r.ReferencingAttribute, Managed: r.IsManaged == true);
+        new(r.SchemaName, type, r.ReferencedEntity, r.ReferencingEntity, r.ReferencingAttribute,
+            Behavior: r.CascadeConfiguration is null ? null : TableColumns.RelationshipBehaviorName(TableColumns.BehaviorOf(r.CascadeConfiguration)),
+            OnDelete: OnDelete(r), Managed: r.IsManaged == true);
+
+    /// <summary>What deleting a row of the referenced table does to the rows that point to it, in words an agent can pass on.</summary>
+    private static string? OnDelete(OneToManyRelationshipMetadata r) => r.CascadeConfiguration?.Delete switch
+    {
+        CascadeType.Cascade => $"Deleting a row of {r.ReferencedEntity} also deletes the {r.ReferencingEntity} rows that point to it.",
+        CascadeType.Restrict => $"A row of {r.ReferencedEntity} cannot be deleted while {r.ReferencingEntity} rows point to it.",
+        CascadeType.RemoveLink => $"Deleting a row of {r.ReferencedEntity} keeps the {r.ReferencingEntity} rows and clears their {r.ReferencingAttribute}.",
+        CascadeType.NoCascade => $"Deleting a row of {r.ReferencedEntity} does nothing to the {r.ReferencingEntity} rows that point to it.",
+        _ => null,
+    };
 
     private async Task<object> KeysAsync(string table, string? name, string? filter, int top, int language, CancellationToken ct)
     {

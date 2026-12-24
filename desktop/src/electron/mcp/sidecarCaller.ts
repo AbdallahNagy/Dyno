@@ -1,5 +1,6 @@
 import { sidecarAuthHeaders } from "../sidecarHeaders.js";
 import { AgentToolError, type AgentErrorCode, type ResolvedConnection } from "./types.js";
+import { sidecarFetch } from "./sidecarFetch.js";
 
 export type SidecarCall = (
   conn: ResolvedConnection,
@@ -65,7 +66,7 @@ async function toError(response: Response): Promise<AgentToolError> {
 }
 
 export function createSidecarCaller(deps: SidecarCallerDeps): SidecarCall {
-  const doFetch = deps.fetch ?? fetch;
+  const doFetch = deps.fetch ?? sidecarFetch;
 
   async function send(
     conn: ResolvedConnection,

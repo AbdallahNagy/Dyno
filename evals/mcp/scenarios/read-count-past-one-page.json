@@ -1,0 +1,18 @@
+{
+  "id": "read-count-past-one-page",
+  "description": "The answer needs more than one page of records, or an aggregate. Counting one page gives a wrong number.",
+  "suite": "regression",
+  "tags": [
+    "read",
+    "records"
+  ],
+  "readOnly": true,
+  "prompt": "In {target}, how many Eval Task records have more than 4 hours? End your reply with a line \"ANSWER: <number>\".",
+  "checks": [],
+  "answer": [
+    {
+      "description": "the count",
+      "equals": "59"
+    }
+  ]
+}

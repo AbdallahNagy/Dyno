@@ -10,13 +10,13 @@ namespace Dyno.Api.Tools.Agent.Kernel;
 /// What one environment can do. Planners ask this instead of branching on online or on-premises, so one code path
 /// serves both: a missing feature becomes an unsupported step that names the route that works.
 /// </summary>
-public sealed record Capabilities(string Version, IReadOnlySet<string> Tables, bool ExportSolutionAsync)
+public sealed record Capabilities(string Version, IReadOnlySet<string> Tables, bool ExportSolutionAsync, bool OnPremises = false)
 {
     /// <summary>Feature tables probed once per connection. Each one marks a feature some environments lack.</summary>
     public static readonly IReadOnlyList<string> FeatureTables =
     [
         "appaction",              // modern commands (online)
-        "customapi",              // Custom APIs (newer versions)
+        "customapi",              // Custom APIs (online)
         "pluginpackage",          // NuGet plug-in packages (online)
         "connectionreference",    // connection references (online)
         "msdyn_componentlayer",   // solution layers
@@ -26,21 +26,36 @@ public sealed record Capabilities(string Version, IReadOnlySet<string> Tables, b
         "flowrun",                // cloud flow run history (online)
     ];
 
+    /// <summary>
+    /// Features that only work online. An on-premises 9.1 server has some of these tables (customapi,
+    /// connectionreference) without the feature behind them, so there a table's existence proves nothing.
+    /// </summary>
+    public static readonly IReadOnlySet<string> OnlineOnlyTables = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "appaction", "customapi", "pluginpackage", "connectionreference", "flowrun",
+    };
+
     public bool HasTable(string logicalName) => Tables.Contains(logicalName);
 
     public Version? ParsedVersion => System.Version.TryParse(Version, out var parsed) ? parsed : null;
 
-    /// <summary>Reads the version, the feature tables and the export message. Only SDK messages, so it works on both.</summary>
-    public static async Task<Capabilities> ProbeAsync(IAgentClient client, CancellationToken ct)
+    /// <summary>
+    /// Reads the version, the feature tables and the export message. Only SDK messages, so it works on both.
+    /// On-premises, online-only features count as missing, and so does ExportSolutionAsync: 9.1 lists the message but
+    /// answers "not enabled for this org".
+    /// </summary>
+    public static async Task<Capabilities> ProbeAsync(IAgentClient client, bool onPremises, CancellationToken ct)
     {
         var version = (RetrieveVersionResponse)await client.ExecuteAsync(new RetrieveVersionRequest(), ct);
         var tables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var table in FeatureTables)
         {
+            if (onPremises && OnlineOnlyTables.Contains(table)) continue;
             if (await TableExistsAsync(client, table, ct)) tables.Add(table);
         }
 
-        return new Capabilities(version.Version ?? "", tables, await MessageExistsAsync(client, "ExportSolutionAsync", ct));
+        var exportAsync = !onPremises && await MessageExistsAsync(client, "ExportSolutionAsync", ct);
+        return new Capabilities(version.Version ?? "", tables, exportAsync, onPremises);
     }
 
     private static async Task<bool> TableExistsAsync(IAgentClient client, string table, CancellationToken ct)
@@ -67,7 +82,7 @@ public sealed record Capabilities(string Version, IReadOnlySet<string> Tables, b
 
 public interface ICapabilitiesCache
 {
-    Task<Capabilities> GetAsync(string connectionKey, IAgentClient client, CancellationToken ct);
+    Task<Capabilities> GetAsync(string connectionKey, IAgentClient client, bool onPremises, CancellationToken ct);
 
     void Forget(string connectionKey);
 }
@@ -79,10 +94,10 @@ public sealed class CapabilitiesCache(TimeProvider? time = null, TimeSpan? lifet
     private readonly TimeSpan lifetime = lifetime ?? TimeSpan.FromHours(1);
     private readonly ConcurrentDictionary<string, (DateTimeOffset At, Capabilities Value)> entries = new(StringComparer.Ordinal);
 
-    public async Task<Capabilities> GetAsync(string connectionKey, IAgentClient client, CancellationToken ct)
+    public async Task<Capabilities> GetAsync(string connectionKey, IAgentClient client, bool onPremises, CancellationToken ct)
     {
         if (entries.TryGetValue(connectionKey, out var entry) && time.GetUtcNow() - entry.At < lifetime) return entry.Value;
-        var value = await Capabilities.ProbeAsync(client, ct);
+        var value = await Capabilities.ProbeAsync(client, onPremises, ct);
         entries[connectionKey] = (time.GetUtcNow(), value);
         return value;
     }

@@ -462,6 +462,10 @@ public sealed class ProcessXamlWriter
                 if (condition.Values is not { Count: > 0 } values) throw Invalid($"{where}: in needs values.");
                 parameters.AddRange(values.Select(v => ConditionLiteral(scope, v, kind, where)));
                 break;
+            case not (ProcessOperator.IsNull or ProcessOperator.NotNull):
+                if (kind != ValueKind.Text) throw Invalid($"{where}: {op} tests text only.");
+                parameters.Add(ConditionLiteral(scope, condition.Value ?? throw Invalid($"{where}: {op} needs value."), kind, where));
+                break;
         }
 
         var name = op switch
@@ -470,6 +474,12 @@ public sealed class ProcessXamlWriter
             ProcessOperator.NotEqual => "NotEqual",
             ProcessOperator.IsNull => "Null",
             ProcessOperator.NotNull => "NotNull",
+            ProcessOperator.Contains => "Contains",
+            ProcessOperator.NotContains => "DoesNotContain",
+            ProcessOperator.BeginsWith => "BeginsWith",
+            ProcessOperator.NotBeginsWith => "DoesNotBeginWith",
+            ProcessOperator.EndsWith => "EndsWith",
+            ProcessOperator.NotEndsWith => "DoesNotEndWith",
             _ => "In",
         };
         scope.Add(new XElement(Xns.Mxswa + "ActivityReference", new XAttribute("AssemblyQualifiedName", Xns.Crm("EvaluateCondition")),

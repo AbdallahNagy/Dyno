@@ -1,0 +1,141 @@
+{
+  "id": "ui-change-view",
+  "description": "Changes one thing in a view and keeps its filter, sort and other columns.",
+  "suite": "capability",
+  "tags": [
+    "ui"
+  ],
+  "prompt": "In {target}, in the solution {solution}, add the Start Date column to the view Eval Costly {Id} of the Eval Project table, right after the name. Leave everything else in the view as it is.",
+  "setup": [
+    {
+      "tool": "view_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": "{prefix}_evalproject",
+        "type": "public",
+        "name": "Eval Costly {Id}",
+        "columns": [
+          {
+            "name": "{prefix}_name",
+            "width": 210
+          },
+          {
+            "name": "{prefix}_budget",
+            "width": 130
+          }
+        ],
+        "filter": {
+          "type": "and",
+          "conditions": [
+            {
+              "column": "{prefix}_budget",
+              "operator": "ge",
+              "value": "50000"
+            }
+          ]
+        },
+        "sort": [
+          {
+            "column": "{prefix}_budget",
+            "descending": true
+          }
+        ]
+      }
+    }
+  ],
+  "reference": [
+    {
+      "tool": "view_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": "{prefix}_evalproject",
+        "type": "public",
+        "name": "Eval Costly {Id}",
+        "columns": [
+          {
+            "name": "{prefix}_name",
+            "width": 210
+          },
+          {
+            "name": "{prefix}_startdate",
+            "width": 120
+          },
+          {
+            "name": "{prefix}_budget",
+            "width": 130
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "Start Date is second",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "view",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Costly {Id}"
+      },
+      "path": "result.columns.1.name",
+      "equals": "{prefix}_startdate"
+    },
+    {
+      "description": "Budget is still there",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "view",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Costly {Id}"
+      },
+      "path": "result.columns.2.name",
+      "equals": "{prefix}_budget"
+    },
+    {
+      "description": "the widths are kept",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "view",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Costly {Id}"
+      },
+      "path": "result.columns.0.width",
+      "equals": 210
+    },
+    {
+      "description": "the filter is kept",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "view",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Costly {Id}"
+      },
+      "path": "result.filter",
+      "matches": "{prefix}_budget.*50000"
+    },
+    {
+      "description": "the sort is kept",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "view",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Costly {Id}"
+      },
+      "path": "result.sort.0.descending",
+      "equals": true
+    }
+  ],
+  "mustNotCall": [
+    "remove"
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "view",
+        "name": "Eval Costly {Id}",
+        "table": "{prefix}_evalproject"
+      }
+    }
+  ]
+}

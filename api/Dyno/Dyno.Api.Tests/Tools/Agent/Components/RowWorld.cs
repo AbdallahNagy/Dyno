@@ -63,7 +63,9 @@ internal sealed class RowWorld : IAgentClient
 
     public Guid CoreSolutionId => Table("solution").Single(s => s.GetAttributeValue<string>("uniquename") == "Core").Id;
 
-    public Capabilities Capabilities() => new("9.2", Features, ExportSolutionAsync: false);
+    public bool OnPremises { get; set; }
+
+    public Capabilities Capabilities() => new(OnPremises ? "9.1" : "9.2", Features, ExportSolutionAsync: false, OnPremises);
 
     public PlanContext Context() => new(this, Capabilities(), "https://rows.crm.dynamics.com");
 

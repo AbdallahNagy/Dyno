@@ -278,6 +278,31 @@ public sealed class ProcessPlannerTests
         Assert.Equal("1", saved.Descendants("Scope").Single().Value);
     }
 
+    [Fact]
+    public async Task On_premises_the_process_is_saved_from_a_file_marked_for_on_premises()
+    {
+        world.OnPremises = true;
+
+        var result = await world.ApplyAsync(Family, Spec());
+
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        Assert.Equal("OnPremise", (string?)Entry(Assert.Single(imports), "solution.xml").Root!.Attribute("generatedBy"));
+        Assert.Empty((await PlanAsync(Spec())).Steps);
+    }
+
+    [Fact]
+    public async Task The_persist_dataverse_adds_to_a_background_workflows_steps_is_not_a_change()
+    {
+        const string update = """[ { "label": "Set", "update": { "values": { "new_name": "done" } } } ]""";
+        await world.ApplyAsync(Family, Spec(update, mode: ProcessMode.Background));
+        var xaml = XDocument.Parse(Process.GetAttributeValue<string>("xaml"));
+        var saved = xaml.Descendants().Single(e => e.Name.LocalName == "UpdateEntity").Parent!;
+        saved.Add(new XElement(saved.Name.Namespace + "Persist"));
+        Process["xaml"] = xaml.ToString(SaveOptions.DisableFormatting);
+
+        Assert.Empty((await PlanAsync(Spec(update, mode: ProcessMode.Background))).Steps);
+    }
+
     // ── The import Dataverse runs ────────────────────────────────────────────
 
     private string? failImport;
@@ -330,5 +355,30 @@ public sealed class ProcessPlannerTests
         using var zip = new ZipArchive(new MemoryStream(file), ZipArchiveMode.Read);
         using var reader = new StreamReader(zip.GetEntry(name)!.Open());
         return reader.ReadToEnd();
+    }
+
+    [Theory]
+    [InlineData("contains", "Contains")]
+    [InlineData("notContains", "DoesNotContain")]
+    [InlineData("beginsWith", "BeginsWith")]
+    [InlineData("notBeginsWith", "DoesNotBeginWith")]
+    [InlineData("endsWith", "EndsWith")]
+    [InlineData("notEndsWith", "DoesNotEndWith")]
+    public async Task A_condition_searches_text_and_a_second_run_plans_nothing(string op, string written)
+    {
+        var steps = $$"""[ { "if": { "condition": { "column": "new_name", "operator": "{{op}}", "value": "Phase" }, "then": [ { "stop": { "status": "succeeded" } } ] } } ]""";
+
+        Assert.Equal(ApplyOutcome.Applied, (await world.ApplyAsync(Family, Spec(steps))).Outcome);
+        Assert.Contains($">{written}<", Process.GetAttributeValue<string>("xaml"));
+        Assert.Empty((await PlanAsync(Spec(steps))).Steps);
+    }
+
+    [Fact]
+    public async Task A_text_search_on_a_column_that_is_not_text_is_refused()
+    {
+        var steps = """[ { "if": { "condition": { "column": "new_status", "operator": "contains", "value": 1 }, "then": [ { "stop": { "status": "succeeded" } } ] } } ]""";
+
+        var error = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec(steps)));
+        Assert.Contains("text only", error.Message);
     }
 }

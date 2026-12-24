@@ -8,14 +8,50 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- **Early Bound Generator.** A new tool that writes Dataverse logical names into a folder in your source code, one C# file per table: a static class with the table's logical name, a `Fields` class with a constant for every column (file and image columns included), and an enum for every choice, status, and multi-select choice column. The files have no SDK types or `using` lines, so they compile in any plug-in, custom workflow, or console project (C# 7.3 and later). The folder is the project: choose it again, or pick it from the recent list, and the tables that already have a file are ticked. **Generate** regenerates them with any new columns and choices, adds files for newly ticked tables, and never deletes or overwrites a file it did not write. Names and choice labels come only from English, so every developer generates the same files.
-- **Find in tab (Ctrl+F).** Ctrl+F opens a find bar under the tabs. As you type, Dyno highlights every match in the active tab, ignoring case, and shows how many it found ("2 of 7"). Enter or F3 goes to the next match and Shift+Enter or Shift+F3 to the previous one. Escape closes the bar and clears the highlights. Switching or closing the tab clears them too. Ctrl+F also works inside community tools. Rows that a long table has not drawn yet are not searched; use the tool's own filter for those.
-- **Custom controls on form fields.** The `form_apply` MCP tool can show a field with a custom control, such as the toggle or a code component (PCF), on the web, tablet and phone, and can put it back to its default control. Dyno reads the control's manifest to bind the field and check its properties. `inspect_ui` shows the custom control on each form field.
-- FetchXML Tester: click a result row to open the record in the browser, like FetchXML Builder.
+- **A dino lives above your active connection.** It walks, naps, chases its tail, and puts on a hard hat when the active connection is production. Click it to play **Dino Run**, a small game about a migration going wrong, in a window of its own: four levels, each with its own best score. If it is in your way, throw it out of the window, or right-click it and choose **Send away**. It stays away, also after a restart, and leaves a small egg above the connection; click the egg to bring it back. It settles down while you type, and with reduced motion turned on in Windows it only sleeps. The game never touches your connections or data.
+- **Text search in classic workflow conditions.** `process_apply` writes and reads contains, begins with, ends with and their negative forms.
+- **What a delete does to related rows.** `inspect_schema` kind relationship says whether deleting a row also deletes the rows that point to it, clears their lookup, or is refused.
 - **Answer agent approvals from the notification.** When an agent asks for approval while Dyno is in the background, the Windows notification now says what the agent wants to do, on which connection and with which tool, and warns when the change removes data and cannot be undone. **Allow** and **Deny** buttons answer the request without opening Dyno, and clicking the notification still opens the full dialog. The notification closes when the request is answered in Dyno, times out, or is cancelled. A link from a web page or another app cannot answer a request: each button carries a one-time secret that only that notification knows.
+
+### Changed
+
+- **`plugin_step_apply` keeps what you leave out of an existing step.** The MCP tool used to reset every property the spec did not mention: changing only `enabled` cleared the filtering columns, configuration, and description, and set the mode and rank back to their defaults. Now it changes only what you send. Send an empty list or empty text to clear a property.
 
 ### Fixed
 
+- **Dyno MCP on Dynamics 365 on-premises (9.1).** Several tools assumed an online environment and failed on-premises:
+  - `process_apply` saves classic workflows and actions. The server refused them as "generated on Microsoft Dynamics 365 Online".
+  - Background workflows no longer end with "the environment still differs from the spec", online or on-premises, after they were saved correctly.
+  - `solution_export` exports solutions. It failed with "ExportSolutionAsync is not enabled for this org". Large solutions now get up to 30 minutes.
+  - `form_apply` creates and updates dashboards, which the server refused because of an `IsUserDefined` attribute.
+  - `role_apply` skips a role's description with a warning on versions whose roles have none, instead of failing.
+  - `customapi_apply`, `flow_apply`, and connection references in `config_apply` say in the plan that they are online only and name what to use instead. They used to plan normally, and Custom APIs then failed while saving.
+- **Add connection checks required fields.** The window requires a server URL, and a username and password for on-premises connections, before it connects. An on-premises connection also needs a domain, unless you sign in as `DOMAIN\user` or `user@domain`. Each empty field shows its own error.
+- **Dyno MCP warns before it cuts data.** `table_apply` planned a shorter maximum length for a text column as an ordinary change, which a connection can allow without asking. It now counts as destructive, so Dyno always asks and the plan says that longer values can be cut.
+- **Dyno MCP makes an existing column required.** Online, `table_apply` ended with "the environment still differs from the spec" and the required level never changed.
+- **Dyno MCP waits for long solution imports.** After 5 minutes `solution_import` answered "The Dyno sidecar could not be reached", while the import went on and finished.
+- **Dyno MCP can work on two environments at once.** A change to a table no longer waits for a change to the table with the same name in another environment.
+- `table_apply` creates duplicate detection rules together with a new table on-premises, and says how to turn duplicate detection on for a table that has it off.
+- `customapi_apply` creates a Custom API without a description. It gets the display name, since Dataverse requires one.
+- `inspect_ui` describes the main form when several forms share a name, and lists the others. A new table has three forms called Information, and it could return any of them.
+
+## [2.3.1] - 2026-12-21
+
+### Added
+
+- **Many-to-Many Migration.** A new tool that copies N:N associations, such as user role assignments or custom intersect links, from one environment to several others. Pick a relationship, optionally filter either side with FetchXML, preview the pairs, then associate missing links. Disassociate is off by default; turning it on explains that extra target links in scope will be removed, and each target's count is confirmed before the run. Records must already exist in the target with the same IDs.
+- **Click the title to open the command palette.** The "Dyno" label sits in the center of the title bar and opens a wider command palette attached below it, the same as Ctrl+P.
+- **Early Bound Generator.** A new tool that writes Dataverse logical names into a folder in your source code, one C# file per table: a static class with the table's logical name, a `Fields` class with a constant for every column (file and image columns included), and an enum for every choice, status, and multi-select choice column. The files have no SDK types or `using` lines, so they compile in any plug-in, custom workflow, or console project (C# 7.3 and later). The folder is the project: choose it again, or pick it from the recent list, and the tables that already have a file are ticked. **Generate** regenerates them with any new columns and choices, adds files for newly ticked tables, and never deletes or overwrites a file it did not write. Names and choice labels come only from English, so every developer generates the same files.
+- **Find in tab (Ctrl+F).** Ctrl+F opens a find bar under the tabs. As you type, Dyno highlights every match in the active tab, ignoring case, and shows how many it found ("2 of 7"). Enter or F3 goes to the next match and Shift+Enter or Shift+F3 to the previous one. Typing never takes focus away from the find box. Escape closes the bar and clears the highlights. Switching tabs searches the new tab, and the count follows content that changes while the bar is open. Ctrl+F also opens the bar from inside a community tool, but text inside community tools and inside input boxes is not searched. Rows that a long table has not drawn yet are not searched either; use the tool's own filter for those.
+- **Custom controls on form fields.** The `form_apply` MCP tool can show a field with a custom control, such as the toggle or a code component (PCF), on the web, tablet and phone, and can put it back to its default control. Dyno reads the control's manifest to bind the field and check its properties. `inspect_ui` shows the custom control on each form field.
+- FetchXML Tester: click a result row to open the record in the browser, like FetchXML Builder.
+- **Open a view in FetchXML Builder or FetchXML Tester from a link.** Dyno handles `dyno://open` links that name a table, a FetchXML tool, and a view. FetchXML Builder selects the table and loads the view's columns and filters. FetchXML Tester puts the view's FetchXML in the editor. Neither tool runs the query until you ask. Today's `dyno://open?org=…&table=…` link still opens Attribute Explorer.
+
+### Fixed
+
+- **Fewer antivirus false alarms at startup.** Dyno no longer looks up your installed browsers and their profiles as soon as it starts. Antivirus behavior detection, such as Kaspersky's, can mistake reading browser files and starting `reg.exe` right after launch for malware ([#221](https://github.com/AbdallahNagy/Dyno/issues/221)). Dyno now looks them up the first time you open a record in a chosen browser or open the browser picker in a connection, which can take a moment longer that first time.
+- **Sign-in works behind antivirus and corporate proxies that inspect HTTPS.** On PCs where software such as Kaspersky, Zscaler, or Netskope checks encrypted traffic, every new connection and every tool failed with "network_error: Network request failed", even though browsers worked. Dyno now trusts the certificates installed in Windows, as browsers do.
+- **Clearing a search box keeps the cursor in it.** Clicking the **×** in any search box used to leave the cursor nowhere, so you had to click the box again before typing. Now you can type the next search right away.
 - **Workflow Activities Viewer lists only the processes that call the selected activity.** It no longer lists processes that use a different activity with the same class name from another assembly, or one whose class name only starts with the same text. Processes still match after the activity's assembly version changes.
 
 ### Changed
@@ -28,6 +64,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Translator: search for a solution when you apply.** In the Apply dialog, the "Unmanaged solution" picker is now a searchable list. Type part of a solution's display name or unique name to narrow it, use the arrow keys and Enter to choose one, and Escape to close the list.
 - **Notifications wait while you read them.** A notification no longer disappears while the mouse is over it or keyboard focus is inside it. When you move away, it stays for the rest of its time, and at least 2 more seconds.
 
 ## [2.3.0] - 2026-12-11
@@ -262,7 +299,8 @@ The first public beta, built for Windows.
 - **Data Migration.** Move data between Dataverse environments with a guided workflow.
 - **FetchXML Builder.** Build, run, and refine FetchXML queries.
 
-[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.1...HEAD
+[2.3.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.0...v2.1.1
