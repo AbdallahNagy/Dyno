@@ -1,15 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { desktopBridge } from "../../platform/desktopBridge";
 import { Field, Input } from "../../shared/ui";
-
-type ConnectionFormData = {
-  crmType: "online" | "onpremise";
-  authMode: "ad" | "ifd";
-  serverUrl: string;
-  username: string;
-  password: string;
-  domain: string;
-};
+import { validateConnectionForm, type ConnectionFormData } from "./connectionForm";
 
 const ConnectionWindow = () => {
   const [formData, setFormData] = useState<ConnectionFormData>({
@@ -21,6 +13,7 @@ const ConnectionWindow = () => {
     domain: "",
   });
   const [loading, setLoading] = useState(false);
+  const [triedConnect, setTriedConnect] = useState(false);
 
   // Opened from a dyno:// link for an org with no saved connection: fill in its URL.
   useEffect(() => {
@@ -44,10 +37,15 @@ const ConnectionWindow = () => {
     setError(null);
   };
 
+  const errors = validateConnectionForm(formData);
+  const shownErrors = triedConnect ? errors : {};
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setTriedConnect(true);
     setError(null);
+    if (Object.keys(errors).length > 0) return;
+    setLoading(true);
 
     const result = await desktopBridge.saveConnectionData(
       formData.crmType === "online"
@@ -104,7 +102,12 @@ const ConnectionWindow = () => {
           </div>
         </div>
 
-        <Field label="Server URL" id="serverUrl" hint={isOnline ? "A browser window will open for Microsoft login." : undefined}>
+        <Field
+          label="Server URL"
+          id="serverUrl"
+          hint={isOnline ? "A browser window will open for Microsoft login." : undefined}
+          error={shownErrors.serverUrl}
+        >
           <Input
             type="text"
             name="serverUrl"
@@ -145,7 +148,7 @@ const ConnectionWindow = () => {
               </div>
             </div>
 
-            <Field label="Username / Email" id="username">
+            <Field label="Username / Email" id="username" error={shownErrors.username}>
               <Input
                 type="text"
                 name="username"
@@ -155,7 +158,7 @@ const ConnectionWindow = () => {
               />
             </Field>
 
-            <Field label="Password" id="password">
+            <Field label="Password" id="password" error={shownErrors.password}>
               <Input
                 type="password"
                 name="password"
@@ -165,7 +168,7 @@ const ConnectionWindow = () => {
               />
             </Field>
 
-            <Field label="Domain" id="domain">
+            <Field label="Domain" id="domain" error={shownErrors.domain}>
               <Input
                 type="text"
                 name="domain"
