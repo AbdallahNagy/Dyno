@@ -193,7 +193,16 @@ export function createMcpService(deps: McpServiceDeps): McpService {
   return {
     recentActivity: (limit) => log.recent(limit),
     pendingApproval: () => gate.current(),
-    respondApproval: (id, allow) => gate.respond(id, allow),
+    respondApproval(id, allow) {
+      if (gate.current()?.id !== id) return;
+      gate.respond(id, allow);
+      // An answer can come from the dialog or from the notification; take the request down from both.
+      try {
+        approvalUi.dismiss(id);
+      } catch {
+        // The answer stands; a window that is gone shows nothing.
+      }
+    },
     failApprovals: () => gate.failAll("unavailable"),
     start: () => enqueue(doStart),
     stop: () => enqueue(doStop),
