@@ -51,8 +51,10 @@ import { registerCommunityToolIpc } from "./communityTools/toolIpc.js";
 import { createToolStore } from "./communityTools/toolStore.js";
 import { createConnectorSetup } from "./mcp/connectorSetup.js";
 import { appFolderName } from "./userDataFolder.js";
+import { APP_USER_MODEL_ID } from "./appIdentity.js";
 import { registerMcpIpc } from "./mcp/mcpIpc.js";
 import { createApprovalWindow } from "./mcp/approvalWindow.js";
+import { createApprovalNotifier, isApprovalLink, type ApprovalNotifier } from "./mcp/approvalNotification.js";
 import { createDevAutoAllow } from "./mcp/devAutoAllow.js";
 import { createMcpService } from "./mcp/mcpService.js";
 import { readSettings, writeSettings } from "./settings.js";
@@ -80,8 +82,15 @@ if (!isPrimaryInstance) app.quit();
 
 // Links that arrive before the main window and connections are ready wait here.
 let deepLinks: DeepLinkHandler | null = null;
+let approvalNotifier: ApprovalNotifier | null = null;
 const earlyDeepLinks: string[] = [];
 function receiveDeepLink(raw: string) {
+  // Approval links come from the buttons on an approval toast. One that arrives before the app is ready answers
+  // nothing: no request was on screen.
+  if (isApprovalLink(raw)) {
+    approvalNotifier?.handleLink(raw);
+    return;
+  }
   if (deepLinks) deepLinks.handle(raw);
   else earlyDeepLinks.push(raw);
 }
@@ -103,6 +112,9 @@ app.whenReady().then(async () => {
   if (!isPrimaryInstance) return;
   // Packaged builds register dyno:// for the current user. A development run must not take it over.
   if (app.isPackaged) app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
+  // Windows shows notifications only from an app whose ID matches its Start Menu shortcut. A development run has
+  // no shortcut of its own.
+  if (app.isPackaged && process.platform === "win32") app.setAppUserModelId(APP_USER_MODEL_ID);
 
   const theme = initializeTheme();
   const splashWindow = createStartupSplashWindow();
@@ -284,6 +296,19 @@ app.whenReady().then(async () => {
     },
   });
 
+  // Toast buttons reach Dyno through dyno:// links, which only packaged builds register. Elsewhere the notification
+  // describes the request and a click brings the window forward.
+  const notifier = createApprovalNotifier({
+    actions: process.platform === "win32" && app.isPackaged,
+    show: (options, onClick) => {
+      const notification = new Notification(options);
+      if (onClick) notification.on("click", onClick);
+      notification.show();
+      return { close: () => notification.close() };
+    },
+    respond: (id, allow) => mcpService.respondApproval(id, allow),
+  });
+  approvalNotifier = notifier;
   const mcpService = createMcpService({
     userDataPath: app.getPath("userData"),
     sidecar: sidecarHandle,
@@ -304,14 +329,7 @@ app.whenReady().then(async () => {
     autoAllows: createDevAutoAllow({ isPackaged: app.isPackaged }),
     approvalUi: createApprovalWindow({
       getWindow: () => mainWindow,
-      notify: (onClick) => {
-        const notification = new Notification({
-          title: "Dyno",
-          body: "An agent is waiting for your approval",
-        });
-        notification.on("click", onClick);
-        notification.show();
-      },
+      notify: (request, onClick) => notifier.notify(request, onClick),
       onUnavailable: () => mcpService.failApprovals(),
     }),
   });
