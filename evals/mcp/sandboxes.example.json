@@ -1,8 +1,7 @@
 {
   "sandboxes": [
-    { "name": "online", "kind": "online", "connection": "Contoso · Sandbox (online)" },
+    { "name": "online", "kind": "online", "connection": "Contoso · Sandbox (online)", "autoApprove": true, "exclusive": true },
     { "name": "onprem", "kind": "onpremise", "connection": "Contoso · Sandbox (on-premises)" }
   ],
-  "claudeCommand": "claude",
-  "claudeMcpConfig": "C:\\path\\to\\dyno-mcp.json"
+  "servers": []
 }

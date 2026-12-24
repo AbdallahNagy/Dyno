@@ -1,0 +1,18 @@
+{
+  "id": "read-sum-across-tables",
+  "description": "Joins two tables, filters on both and sums.",
+  "suite": "capability",
+  "tags": [
+    "read",
+    "records"
+  ],
+  "readOnly": true,
+  "prompt": "In {target}, what is the total number of hours of the Eval Tasks that are not done, for the project with code P-002? End your reply with a line \"ANSWER: <number>\".",
+  "checks": [],
+  "answer": [
+    {
+      "description": "the total",
+      "equals": "72"
+    }
+  ]
+}
