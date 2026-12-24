@@ -2,7 +2,7 @@
 
 A Chrome and Edge extension that adds a small pill bar to Dynamics 365 forms. Website: [dyno.abdallahnagy.com/lens](https://dyno.abdallahnagy.com/lens/).
 
-Store listings: Edge Add-ons and Chrome Web Store, coming soon. Until then, [build it](#build) and [load it unpacked](#load-it-in-the-browser).
+Get it from [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/dyno-lens/pchhjdbbohgblgafejfeamglgjcebdhk) or the [Chrome Web Store](https://chromewebstore.google.com/detail/dyno-lens/bokflbkpcblgjbgkhoomejobhiapmopo). To work on it, [build it](#build) and [load it unpacked](#load-it-in-the-browser).
 
 - **Names**: shows the logical name under each field, tab and section label. Click a name to copy it.
 - **God mode**: shows hidden tabs, sections and fields, unlocks read-only fields and makes every field optional. Switching it off restores everything without a reload.
