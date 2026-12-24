@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Xml.Linq;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
@@ -7,7 +8,11 @@ using Dyno.Api.Tools.Agent.Kernel;
 
 namespace Dyno.Api.Tools.Agent.Components.Inspect;
 
-public sealed record FormDescription(string Table, string Name, string Id, string Type, IReadOnlyList<FormTabItem> Tabs, IReadOnlyList<string> Header);
+public sealed record FormDescription(string Table, string Name, string Id, string Type, IReadOnlyList<FormTabItem> Tabs, IReadOnlyList<string> Header,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<FormSameName>? SameName = null);
+
+/// <summary>Another form of the table with the same name. Describe it by its id.</summary>
+public sealed record FormSameName(string Id, string Type);
 
 public sealed record FormTabItem(string Name, string? Label, bool Visible, IReadOnlyList<FormSectionItem> Sections);
 
@@ -88,12 +93,14 @@ public sealed class UiInspector(IAgentClient client, Capabilities capabilities)
 
     public async Task<FormDescription> DescribeFormAsync(string table, string name, CancellationToken ct)
     {
-        var query = new QueryExpression("systemform") { NoLock = true, TopCount = 2, ColumnSet = new ColumnSet("name", "type") };
+        var query = new QueryExpression("systemform") { NoLock = true, ColumnSet = new ColumnSet("name", "type") };
         query.Criteria.AddCondition("objecttypecode", ConditionOperator.Equal, table);
         if (Guid.TryParse(name, out var id)) query.Criteria.AddCondition("formid", ConditionOperator.Equal, id);
         else query.Criteria.AddCondition("name", ConditionOperator.Equal, name.Trim());
-        var found = (await client.RetrieveMultipleAsync(query, ct)).Entities.FirstOrDefault() ?? throw RowInspect.NotFound($"Form {table}/{name}");
-        var kind = (found.GetAttributeValue<OptionSetValue>("type")?.Value) switch { 7 => FormKind.QuickCreate, 6 => FormKind.QuickView, 11 => FormKind.Card, _ => FormKind.Main };
+        // A new table has a main, a quick view and a card form, all called Information, in no fixed order. The main form is the one people mean.
+        var matches = (await client.RetrieveMultipleAsync(query, ct)).Entities.OrderBy(f => (int)KindOf(f)).ToList();
+        var found = matches.FirstOrDefault() ?? throw RowInspect.NotFound($"Form {table}/{name}");
+        var kind = KindOf(found);
         var form = await FormPlanner.FindAsync(client, table, found.Id.ToString("D"), kind, ct);
         var language = await Labels.BaseLanguageAsync(client, ct);
         var doc = XDocument.Parse(form.GetAttributeValue<string>("formxml") ?? "<form/>");
@@ -119,9 +126,15 @@ public sealed class UiInspector(IAgentClient client, Capabilities capabilities)
                 section.Descendants("control").Where(c => (string?)c.Attribute("classid") is { } cls && cls.Equals(FormEditor.SubgridClassId, StringComparison.OrdinalIgnoreCase))
                     .Select(c => (string?)c.Attribute("id") ?? "").ToList())).ToList())).ToList();
         var header = doc.Root?.Element("header")?.Descendants("control").Select(c => ((string?)c.Attribute("datafieldname"))?.ToLowerInvariant()).OfType<string>().ToList() ?? [];
-        var typeName = kind switch { FormKind.QuickCreate => "quickCreate", FormKind.QuickView => "quickView", FormKind.Card => "card", _ => "main" };
-        return new FormDescription(table, form.GetAttributeValue<string>("name") ?? name, form.Id.ToString("D"), typeName, tabs, header);
+        var others = matches.Skip(1).Select(f => new FormSameName(f.Id.ToString("D"), TypeName(KindOf(f)))).ToList();
+        return new FormDescription(table, form.GetAttributeValue<string>("name") ?? name, form.Id.ToString("D"), TypeName(kind), tabs, header, others.Count > 0 ? others : null);
     }
+
+    private static FormKind KindOf(Entity form) =>
+        form.GetAttributeValue<OptionSetValue>("type")?.Value switch { 7 => FormKind.QuickCreate, 6 => FormKind.QuickView, 11 => FormKind.Card, _ => FormKind.Main };
+
+    private static string TypeName(FormKind kind) =>
+        kind switch { FormKind.QuickCreate => "quickCreate", FormKind.QuickView => "quickView", FormKind.Card => "card", _ => "main" };
 
     /// <summary>A view in view_apply's shape.</summary>
     public async Task<ViewApplySpec> DescribeViewAsync(string table, string name, CancellationToken ct)

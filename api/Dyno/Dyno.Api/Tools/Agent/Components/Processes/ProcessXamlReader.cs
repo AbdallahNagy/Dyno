@@ -521,6 +521,12 @@ public static partial class ProcessXamlReader
                 "Null" => "null",
                 "NotNull" => "notNull",
                 "In" => "in",
+                "Contains" => "contains",
+                "DoesNotContain" => "notContains",
+                "BeginsWith" => "beginsWith",
+                "DoesNotBeginWith" => "notBeginsWith",
+                "EndsWith" => "endsWith",
+                "DoesNotEndWith" => "notEndsWith",
                 var other => throw new Unreadable($"The condition uses operator {other}, which Dyno does not write yet."),
             };
             var operand = VbText.Brackets(Keyed(arguments, "Operand")?.Value.Trim());
@@ -547,7 +553,7 @@ public static partial class ProcessXamlReader
             condition["operator"] = op;
             switch (op)
             {
-                case "equals" or "notEquals" when parameters.Count == 1:
+                case not ("in" or "null" or "notNull") when parameters.Count == 1:
                     condition["value"] = parameters[0].ToJson();
                     break;
                 case "in" when parameters.Count > 0:

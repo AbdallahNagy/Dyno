@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **A dino lives above your active connection.** It walks, naps, chases its tail, and puts on a hard hat when the active connection is production. Click it to play **Dino Run**, a small game about a migration going wrong, in a window of its own: four levels, each with its own best score. If it is in your way, throw it out of the window, or right-click it and choose **Send away**. It stays away, also after a restart, and leaves a small egg above the connection; click the egg to bring it back. It settles down while you type, and with reduced motion turned on in Windows it only sleeps. The game never touches your connections or data.
+- **Text search in classic workflow conditions.** `process_apply` writes and reads contains, begins with, ends with and their negative forms.
+- **What a delete does to related rows.** `inspect_schema` kind relationship says whether deleting a row also deletes the rows that point to it, clears their lookup, or is refused.
 
 ### Changed
 
@@ -24,6 +26,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - `role_apply` skips a role's description with a warning on versions whose roles have none, instead of failing.
   - `customapi_apply`, `flow_apply`, and connection references in `config_apply` say in the plan that they are online only and name what to use instead. They used to plan normally, and Custom APIs then failed while saving.
 - **Add connection checks required fields.** The window requires a server URL, and a username and password for on-premises connections, before it connects. An on-premises connection also needs a domain, unless you sign in as `DOMAIN\user` or `user@domain`. Each empty field shows its own error.
+- **Dyno MCP warns before it cuts data.** `table_apply` planned a shorter maximum length for a text column as an ordinary change, which a connection can allow without asking. It now counts as destructive, so Dyno always asks and the plan says that longer values can be cut.
+- **Dyno MCP makes an existing column required.** Online, `table_apply` ended with "the environment still differs from the spec" and the required level never changed.
+- **Dyno MCP waits for long solution imports.** After 5 minutes `solution_import` answered "The Dyno sidecar could not be reached", while the import went on and finished.
+- **Dyno MCP can work on two environments at once.** A change to a table no longer waits for a change to the table with the same name in another environment.
+- `table_apply` creates duplicate detection rules together with a new table on-premises, and says how to turn duplicate detection on for a table that has it off.
+- `customapi_apply` creates a Custom API without a description. It gets the display name, since Dataverse requires one.
+- `inspect_ui` describes the main form when several forms share a name, and lists the others. A new table has three forms called Information, and it could return any of them.
 
 ## [2.3.1] - 2026-12-21
 

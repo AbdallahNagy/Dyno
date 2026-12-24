@@ -161,4 +161,24 @@ public sealed class SchemaInspectorTests
 
         Assert.Contains(message, result.Problem!.Message);
     }
+
+    [Theory]
+    [InlineData(LookupBehavior.Parental, "parental", "also deletes")]
+    [InlineData(LookupBehavior.RestrictDelete, "restrictDelete", "cannot be deleted while")]
+    [InlineData(LookupBehavior.Referential, "referential", "clears their new_accountid")]
+    public async Task A_relationship_says_what_deleting_a_row_does(LookupBehavior behavior, string name, string onDelete)
+    {
+        world.AddTable("account", "Account", "Accounts", primary: "name");
+        await world.ApplyAsync(new TableApplySpec
+        {
+            Solution = "Core",
+            Table = new TableDefinition { SchemaName = "new_Project", DisplayName = "Project", PluralName = "Projects" },
+            Columns = [new() { SchemaName = "new_AccountId", Type = ColumnType.Lookup, DisplayName = "Account", Target = "account", RelationshipBehavior = behavior }],
+        });
+
+        var relationship = (RelationshipItem)await Inspect("relationship", "new_account_new_project_accountid", "new_project");
+
+        Assert.Equal(name, relationship.Behavior);
+        Assert.Contains(onDelete, relationship.OnDelete);
+    }
 }
