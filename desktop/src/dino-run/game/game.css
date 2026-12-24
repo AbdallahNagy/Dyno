@@ -72,6 +72,9 @@ button.primary:hover {
   outline: 2px solid var(--accent-text);
   outline-offset: 1px;
 }
+.app.is-loading {
+  visibility: hidden;
+}
 .bar {
   display: flex;
   flex-wrap: wrap;

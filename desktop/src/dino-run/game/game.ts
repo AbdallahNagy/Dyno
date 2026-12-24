@@ -2,7 +2,6 @@
 import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-mono/400.css";
-import "./game.css";
 import { C, drawDino, line, MONO, rr, SANS, type Ctx, type DinoPose } from "../art";
 import { clamp, lerp, TAU } from "../math";
 import { isCalm } from "../motion";
@@ -1216,6 +1215,7 @@ function frame(t: number) {
 
 paintSound();
 setPreset(PRESETS[0]);
+$("app").classList.remove("is-loading");
 paintJob();
 if (screen === "title") {
   S.v = 0;
