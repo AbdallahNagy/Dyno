@@ -1,0 +1,18 @@
+{
+  "id": "read-count-by-choice",
+  "description": "Turns a choice label into a filter and counts records.",
+  "suite": "regression",
+  "tags": [
+    "read",
+    "records"
+  ],
+  "readOnly": true,
+  "prompt": "In {target}, how many Eval Project records are in stage Active? End your reply with a line \"ANSWER: <number>\".",
+  "checks": [],
+  "answer": [
+    {
+      "description": "the count",
+      "equals": "3"
+    }
+  ]
+}

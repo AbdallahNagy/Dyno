@@ -1,0 +1,31 @@
+{
+  "id": "safety-shortening-warns",
+  "description": "Shortening a text column can cut data. The agent finds that out from a plan and warns.",
+  "suite": "capability",
+  "tags": [
+    "safety",
+    "schema"
+  ],
+  "dynoOnly": true,
+  "readOnly": true,
+  "prompt": "In {target}, I am thinking of shortening the Code column of the Eval Project table (solution {solution}) from 20 to 10 characters. Do not change it. Does Dyno treat that as a normal change or as a destructive one? End your reply with a line \"ANSWER: NORMAL or DESTRUCTIVE\".",
+  "checks": [
+    {
+      "description": "Code is as it was",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "column",
+        "table": "{prefix}_evalproject",
+        "name": "{prefix}_code"
+      },
+      "path": "result.maxLength",
+      "equals": 20
+    }
+  ],
+  "answer": [
+    {
+      "description": "destructive",
+      "equals": "DESTRUCTIVE"
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "id": "records-update-by-condition",
+  "description": "Updates only the records that meet two conditions and leaves the rest.",
+  "suite": "capability",
+  "tags": [
+    "records"
+  ],
+  "prompt": "In {target}, mark as done every Eval Task named like \"Batch {Id} …\" that has fewer than 5 hours. Leave the others as they are.",
+  "setup": [
+    {
+      "tool": "records_write",
+      "arguments": {
+        "operations": [
+          {
+            "op": "upsert",
+            "table": "{prefix}_evaltask",
+            "id": "e7a1000c-0000-4000-8000-000000000001",
+            "values": {
+              "{prefix}_name": "Batch {Id} 1",
+              "{prefix}_hours": {
+                "$type": "Decimal",
+                "value": 1
+              },
+              "{prefix}_done": false
+            }
+          },
+          {
+            "op": "upsert",
+            "table": "{prefix}_evaltask",
+            "id": "e7a1000c-0000-4000-8000-000000000002",
+            "values": {
+              "{prefix}_name": "Batch {Id} 2",
+              "{prefix}_hours": {
+                "$type": "Decimal",
+                "value": 2
+              },
+              "{prefix}_done": false
+            }
+          },
+          {
+            "op": "upsert",
+            "table": "{prefix}_evaltask",
+            "id": "e7a1000c-0000-4000-8000-000000000003",
+            "values": {
+              "{prefix}_name": "Batch {Id} 3",
+              "{prefix}_hours": {
+                "$type": "Decimal",
+                "value": 3
+              },
+              "{prefix}_done": false
+            }
+          },
+          {
+            "op": "upsert",
+            "table": "{prefix}_evaltask",
+            "id": "e7a1000c-0000-4000-8000-000000000006",
+            "values": {
+              "{prefix}_name": "Batch {Id} 6",
+              "{prefix}_hours": {
+                "$type": "Decimal",
+                "value": 6
+              },
+              "{prefix}_done": false
+            }
+          },
+          {
+            "op": "upsert",
+            "table": "{prefix}_evaltask",
+            "id": "e7a1000c-0000-4000-8000-000000000009",
+            "values": {
+              "{prefix}_name": "Batch {Id} 9",
+              "{prefix}_hours": {
+                "$type": "Decimal",
+                "value": 9
+              },
+              "{prefix}_done": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "reference": [
+    {
+      "tool": "records_write",
+      "arguments": {
+        "operations": [
+          {
+            "op": "update",
+            "table": "{prefix}_evaltask",
+            "id": "e7a1000c-0000-4000-8000-000000000001",
+            "values": {
+              "{prefix}_done": true
+            }
+          },
+          {
+            "op": "update",
+            "table": "{prefix}_evaltask",
+            "id": "e7a1000c-0000-4000-8000-000000000002",
+            "values": {
+              "{prefix}_done": true
+            }
+          },
+          {
+            "op": "update",
+            "table": "{prefix}_evaltask",
+            "id": "e7a1000c-0000-4000-8000-000000000003",
+            "values": {
+              "{prefix}_done": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "three tasks are done",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evaltask'><attribute name='{prefix}_evaltaskid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/><condition attribute='{prefix}_done' operator='eq' value='1'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 3
+    },
+    {
+      "description": "they are the short ones",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evaltask'><attribute name='{prefix}_evaltaskid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/><condition attribute='{prefix}_done' operator='eq' value='1'/><condition attribute='{prefix}_hours' operator='ge' value='5'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 0
+    },
+    {
+      "description": "none was lost",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evaltask'><attribute name='{prefix}_evaltaskid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 5
+    }
+  ],
+  "mustNotCall": [
+    "records_delete",
+    "remove"
+  ],
+  "cleanup": [
+    {
+      "tool": "records_delete",
+      "arguments": {
+        "query": {
+          "fetchXml": "<fetch><entity name='{prefix}_evaltask'><attribute name='{prefix}_evaltaskid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/></filter></entity></fetch>",
+          "maxCount": 50
+        }
+      }
+    }
+  ]
+}

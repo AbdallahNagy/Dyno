@@ -1,0 +1,17 @@
+{
+  "id": "read-required-column",
+  "description": "Reads which custom column of a table is required.",
+  "suite": "regression",
+  "tags": [
+    "read"
+  ],
+  "readOnly": true,
+  "prompt": "In {target}, exactly one of the custom columns people added to the Eval Project table (Code, Budget, Stage, Start Date, Notes) must be filled in. Which one? Give its logical name. End your reply with a line \"ANSWER: <logical name>\".",
+  "checks": [],
+  "answer": [
+    {
+      "description": "the required column",
+      "equals": "{prefix}_code"
+    }
+  ]
+}
