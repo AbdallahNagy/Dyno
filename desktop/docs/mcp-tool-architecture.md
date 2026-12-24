@@ -107,7 +107,7 @@ The agent never needs to know where the environment runs. The same tool list, th
 |---|---|---|
 | `records_delete` | Deletes records by id or alternate key, or by a FetchXML query with a required maximum count, and removes N:N links (disassociate). The dialog shows the count and the first records by primary name. | `records_delete`, `records_disassociate` |
 | `remove` | Deletes or detaches one component by `kind` and target: column, table, relationship, key, choice, choice option, form, view, app, webresource, command, process, flow, customapi, plug-in assembly, type, step or image, role, envvar, connection reference, solution, solution component, active layer. Never records. The dialog states what goes and what depends on it (`RetrieveDependenciesForDelete`). | `schema_delete_*` (4), `solutions_remove_component`, `solutions_remove_active_layer`, `solutions_delete`, `plugins_unregister`, `envvars_delete` |
-| `solution_import` | Imports a solution `.zip` from a local file. Async import with progress, the import job log on failure, upgrade or holding-solution mode, and environment variable values and connection references for the target. Always destructive because it can overwrite customizations. Also the route for what Dyno does not build itself (canvas apps, PCF controls, ribbons, business process flows). | (new) |
+| `solution_import` | Imports a solution `.zip` from a local file. Async import with progress, the import job log on failure, upgrade or holding-solution mode, and environment variable values and connection references for the target. Always destructive because it can overwrite customizations. Also the route for what Dyno does not build itself (canvas apps, PCF controls, ribbons). | (new) |
 
 `records_delete` and `remove` both live in their own Settings group, so "allow record deletes" never covers tables.
 
@@ -226,7 +226,7 @@ interface IComponentPlanner<TSpec>
 
 `PlanContext` carries the `IAgentClient`, `Capabilities`, `SolutionContext` and `MetadataCache`. The executor and the verification step are shared. A family only writes its spec, its planner and its generators. The generators (form XML, layoutxml, site map XML, XAML, flow `clientdata`) are pure functions, so they can be tested without Dataverse.
 
-On the Electron side every apply tool is made by one factory, `applyTool({ name, family, schema, summarize })`, of about 20 lines each. The spec DTOs in C# are the single source of truth: their JSON schemas are generated at build time with `JsonSchemaExporter` into `desktop/src/electron/mcp/schemas/*.json`, and a test fails if the checked-in schemas differ from the DTOs. `AGENT_TOOL_GROUPS` in `types.ts` is replaced with the new groups: `connections`, `read`, `records`, `records-delete`, `schema`, `ui`, `logic`, `solutions`, `remove`.
+On the Electron side every apply tool is made by one factory, `applyTool({ name, family, schema, summarize })`, of about 20 lines each. The spec DTOs in C# are the single source of truth: their JSON schemas are generated at build time with `JsonSchemaExporter` into `desktop/src/electron/mcp/schemas/*.json`, and a test fails if the checked-in schemas differ from the DTOs. `AGENT_TOOL_GROUPS` in `types.ts` is replaced with the new groups: `connections`, `read`, `records`, `records-delete`, `schema`, `ui`, `logic`, `security`, `solutions`, `remove`.
 
 ## Spec examples
 
@@ -288,7 +288,7 @@ On the Electron side every apply tool is made by one factory, `applyTool({ name,
 }
 ```
 
-Dyno builds `clientdata`, creates the missing connection references, and checks that every `referenceName` in the definition has an entry. It then saves the flow as `category 5`, `type 1`, `primaryentity none`, and turns it on if asked. If a connection reference has no connection, the flow stays off and the result names the connector the user has to sign in to in the maker portal. An agent cannot create connections.
+Dyno builds `clientdata`, creates the missing connection references, and checks that every `referenceName` in the definition has an entry. It then saves the flow as `category 5`, `type 1`, `primaryentity none`, and turns it on if asked. If a connection reference has no connection, the flow stays off and the result names each reference and its connector. `connection_apply` creates the connection (Microsoft connectors sign in silently; others return a consent link for the user); `config_apply` binds it.
 
 `process_apply` (Phase 5; the full format is in the guide `dyno://guides/classic-workflows`):
 
@@ -315,11 +315,9 @@ Dyno builds `clientdata`, creates the missing connection references, and checks 
 | Canvas apps, code apps | The `.msapp` package is built by the maker tools or `pac canvas pack`, not by Dataverse calls. | Build with `pac`, deploy with `solution_import`. |
 | PCF controls | Need a compiled bundle. | `pac pcf push`, or a solution and `solution_import`. |
 | Classic ribbon (RibbonDiffXml) | Changing it means exporting the solution, editing XML and importing again. | Modern commands through `app_apply` online. Ribbon only through `solution_import`. |
-| Business process flows | Activation creates a hidden table. The XAML and stage metadata are fragile. | Maker portal, then `solution_import` to move them. |
 | Business rules | XAML plus generated JavaScript. Possible later as a constrained subset of `process_apply`. | Maker portal for now. |
 | Desktop flows | The definition format is not documented. | Power Automate Desktop. |
 | Dialogs | Removed from the platform. | None. |
-| Connections (OAuth) | Need a person to sign in. | Maker portal; `flow_apply` names what is missing. |
 | Environments, DLP policies, capacity | Not Dataverse, and online only. They need the Power Platform admin API and its own sign-in. | A separate admin tool group later, if wanted. |
 
 ## Teaching the agent
@@ -439,7 +437,7 @@ Built on 2026-11-21. The server now offers exactly the 19 tools of the first rel
 | `remove` | `Components/Remove/Remove.cs` |
 | `inspect_ui`, `inspect_solution` and their routes (`POST /api/agent/inspect/ui`, `/inspect/solution`) | `Components/Inspect/`, `Components/AgentComponentEndpoints.cs` |
 | Ids of created records and components in the result (`steps[].ids`) | `Kernel/ApplyResult.cs`, `Kernel/PlanExecutor.cs` |
-| Desktop tools and Settings groups (`connections`, `read`, `records`, `records-delete`, `schema`, `ui`, `logic`, `solutions`, `remove`) | `desktop/src/electron/mcp/tools/`, `types.ts`, `src/ui/shell/settings/sections/agentTools.ts` |
+| Desktop tools and Settings groups (`connections`, `read`, `records`, `records-delete`, `schema`, `ui`, `logic`, `security`, `solutions`, `remove`) | `desktop/src/electron/mcp/tools/`, `types.ts`, `src/ui/shell/settings/sections/agentTools.ts` |
 | Planner tests against an in-memory environment of rows and metadata (`RowWorld`): each spec is applied, verified and planned again | `Dyno.Api.Tests/Tools/Agent/Components/` |
 | Live lifecycles for `choice_apply`, `config_apply`, `records_write` and `records_delete`, parity reads for the three inspect tools, and two new eval scenarios | `desktop/test/live/mcp/parity.live.ts`, `evals/mcp/scenarios/` |
 
@@ -539,7 +537,7 @@ Still open for Phase 5, unverified until the live tests run: the import itself o
 
 ## Business process flows status
 
-`bpf_apply` step 1 (linear flows on one table) built on 2026-11-27. The server offers 26 tools and three guides.
+`bpf_apply` step 1 (linear flows on one table) built on 2026-11-27. The server offers three guides.
 
 | Part | Where |
 |---|---|

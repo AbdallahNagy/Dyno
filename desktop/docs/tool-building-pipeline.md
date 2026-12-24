@@ -64,7 +64,7 @@ Screens, empty and error states, and what not to build. This section is written 
 
 ### Agent tools
 
-Which agent tools the tool adds to the Dyno MCP server, so AI agents can do the same work without a screen. List each as `<group>_<verb>_<noun>` in one of the groups `connections`, `metadata`, `records`, `schema`, `solutions`, `plugins` or `envvars`, with its effect class (read, change or destructive) and the `/api/agent` route that backs it. Write `None.` when the tool adds none, such as a tool that only shows data agents can already read. Dyno decides the effect class, never the tool, and a destructive tool always asks the user. The developer implements what this section lists; see `desktop/docs/mcp-server.md`.
+Which agent tools the tool adds to the Dyno MCP server, so AI agents can do the same work without a screen. List each as `<group>_<verb>_<noun>` in one of the groups `connections`, `read`, `records`, `records-delete`, `schema`, `ui`, `logic`, `security`, `solutions` or `remove`, with its effect class (read, change or destructive) and the `/api/agent` route that backs it. Write `None.` when the tool adds none, such as a tool that only shows data agents can already read. Dyno decides the effect class, never the tool, and a destructive tool always asks the user. The developer implements what this section lists; see `desktop/docs/mcp-server.md`.
 
 ### Implementation notes and test evidence
 

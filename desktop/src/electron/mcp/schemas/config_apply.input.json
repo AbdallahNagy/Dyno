@@ -64,7 +64,7 @@
             "type": "string"
           },
           "connectionId": {
-            "description": "The connection to use (its name in the maker portal). An agent cannot create connections.",
+            "description": "The connection to use (its name in the maker portal).",
             "type": "string"
           },
           "description": {
