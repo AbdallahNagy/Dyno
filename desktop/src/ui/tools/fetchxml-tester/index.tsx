@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { useConnection, useTabConnection } from "../../shared/connections";
 import { useToolStatus } from "../../shared/status";
@@ -9,14 +9,13 @@ import { useRunFetch } from "./api/useRunFetch";
 import { QueryEditor } from "./components/QueryEditor";
 import { QueryLibrary } from "./components/QueryLibrary";
 import { ResultsPanel } from "./components/ResultsPanel";
-import { SaveQueryModal } from "./components/SaveQueryModal";
+import { QueryDetailsModal, type QueryDetailsValue } from "./components/QueryDetailsModal";
 import { buildExecuteRequest, emptyFetchMessage } from "./model/executeRequest";
 import { fetchErrorMessage } from "./model/fetchError";
 import { formatXml, XmlFormatError } from "./model/formatXml";
-import { filterQueries } from "./model/queryLibrary";
 import { resultSummary } from "./model/resultSummary";
 import { SAMPLE_FETCH_XML } from "./model/sampleQuery";
-import type { FetchResult } from "./model/types";
+import type { FetchResult, SavedQuery } from "./model/types";
 
 export default function FetchXmlTester() {
   return (
@@ -38,18 +37,14 @@ function FetchXmlTesterPage() {
   const [saveOpen, setSaveOpen] = useState(false);
   const [showQueryLibrary, setShowQueryLibrary] = useState(true);
   const [result, setResult] = useState<FetchResult | null>(null);
+  /** The library query last opened into the editor; Save offers to update it. */
+  const [loadedQueryId, setLoadedQueryId] = useState<string | null>(null);
   const { mutate: runFetch, isPending } = useRunFetch(connectionId || null);
 
   const hasQuery = fetchXml.trim().length > 0;
-  const visibleQueries = useMemo(
-    () => filterQueries(library.queries, {
-      connectionId: connectionId ?? "",
-      legacyName: connection?.legacyName,
-      allEnvironments,
-      search,
-    }),
-    [allEnvironments, connection?.legacyName, connectionId, library.queries, search],
-  );
+  const loadedQuery = loadedQueryId
+    ? library.library.queries.find((query) => query.id === loadedQueryId) ?? null
+    : null;
 
   const statusContent = isPending
     ? "Running FetchXML…"
@@ -91,37 +86,43 @@ function FetchXmlTesterPage() {
     }
   };
 
-  const handleSave = (description: string) => {
-    if (!connectionId) {
-      showToast("Select a connection before saving the query.", "error");
-      return;
+  const createCollection = (name: string): { ok: true; id: string } | { ok: false; error: string } => {
+    const created = library.addCollection(name);
+    if (!created.ok) return created;
+    return created.collection
+      ? { ok: true, id: created.collection.id }
+      : { ok: false, error: "The collection could not be created." };
+  };
+
+  const handleSave = (value: QueryDetailsValue, mode: "new" | "update"): string | null => {
+    if (!connectionId) return "Select a connection before saving the query.";
+
+    let collectionId = value.collectionId;
+    if (value.newCollectionName !== undefined) {
+      const created = createCollection(value.newCollectionName);
+      if (!created.ok) return created.error;
+      collectionId = created.id;
     }
 
     const saved = library.save({
       fetchXml,
-      description,
+      name: value.name,
+      description: value.description,
+      collectionId,
       connectionId,
       environment: connection?.displayName ?? connectionId,
-    });
-    if (!saved.ok) {
-      showToast(saved.error, "error");
-      return;
-    }
+    }, mode === "update" && loadedQuery ? loadedQuery.id : undefined);
+    if (!saved.ok) return saved.error;
 
+    setLoadedQueryId(saved.query.id);
     setSaveOpen(false);
-    showToast("Query saved.", "success");
+    showToast(mode === "update" ? "Query updated." : "Query saved.", "success");
+    return null;
   };
 
-  const handleDelete = (id: string) => {
-    if (!library.remove(id)) {
-      showToast("The query could not be deleted.", "error");
-    }
-  };
-
-  const handleReload = () => {
-    if (!library.reload()) {
-      showToast("The query library could not be reloaded.", "error");
-    }
+  const handleOpen = (query: SavedQuery) => {
+    setFetchXml(query.fetchXml);
+    setLoadedQueryId(query.id);
   };
 
   return (
@@ -187,24 +188,34 @@ function FetchXmlTesterPage() {
             <Separator className="mx-1 w-1 cursor-col-resize bg-raised transition-colors hover:bg-accent" />
             <Panel defaultSize="30%" minSize="18%" className="flex min-h-0 min-w-0 flex-col">
               <QueryLibrary
-                queries={visibleQueries}
+                library={library}
+                connectionId={connectionId ?? ""}
+                legacyName={connection?.legacyName}
                 search={search}
                 onSearchChange={setSearch}
                 allEnvironments={allEnvironments}
                 onAllEnvironmentsChange={setAllEnvironments}
-                onReload={handleReload}
-                onOpen={(query) => setFetchXml(query.fetchXml)}
-                onDelete={(query) => handleDelete(query.id)}
+                activeQueryId={loadedQuery?.id ?? null}
+                onOpen={handleOpen}
+                onCreateCollection={createCollection}
               />
             </Panel>
           </>
         ) : null}
       </Group>
 
-      <SaveQueryModal
+      <QueryDetailsModal
         open={saveOpen}
+        title="Save query"
+        initial={{
+          name: loadedQuery?.name ?? "",
+          description: loadedQuery?.description ?? "",
+          collectionId: loadedQuery?.collectionId ?? null,
+        }}
+        collections={library.library.collections}
+        updateTarget={loadedQuery?.name ?? null}
         onClose={() => setSaveOpen(false)}
-        onSave={handleSave}
+        onSubmit={handleSave}
       />
     </ToolSurface>
   );

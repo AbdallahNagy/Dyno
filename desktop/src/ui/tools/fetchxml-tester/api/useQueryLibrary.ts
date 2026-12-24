@@ -1,20 +1,32 @@
 import { useCallback, useEffect, useState } from "react";
+import { applyImport, type ClashResolution, type ImportPlan, type ImportSummary } from "../model/collectionFile";
 import {
+  createCollection,
+  deleteCollection,
   deleteQuery,
-  loadQueries,
+  loadLibrary,
+  moveQuery,
+  moveQueryToCollection,
   QUERY_LIBRARY_CHANGED_EVENT,
+  renameCollection,
   saveQuery,
-  writeQueries,
+  updateQueryDetails,
+  writeLibrary,
+  type LibraryResult,
+  type QueryDetails,
   type SaveQueryInput,
   type SaveQueryResult,
 } from "../model/queryLibrary";
-import type { SavedQuery } from "../model/types";
+import type { QueryCollection, QueryLibraryState } from "../model/types";
 
+const WRITE_FAILED = "The query library could not be saved.";
+
+/** The saved query library in localStorage, shared by every FetchXML Tester tab. */
 export function useQueryLibrary() {
-  const [queries, setQueries] = useState<SavedQuery[]>(() => loadQueries(localStorage));
+  const [library, setLibrary] = useState<QueryLibraryState>(() => loadLibrary(localStorage));
 
   const refresh = useCallback(() => {
-    setQueries(loadQueries(localStorage));
+    setLibrary(loadLibrary(localStorage));
   }, []);
 
   useEffect(() => {
@@ -26,30 +38,78 @@ export function useQueryLibrary() {
     };
   }, [refresh]);
 
-  const persist = useCallback((next: SavedQuery[]) => {
-    writeQueries(localStorage, next);
-    window.dispatchEvent(new Event(QUERY_LIBRARY_CHANGED_EVENT));
-  }, []);
-
-  const save = useCallback((input: SaveQueryInput): SaveQueryResult => {
-    const result = saveQuery(loadQueries(localStorage), input);
+  /** Applies a change to the stored library, so edits from another tab are not lost. */
+  const commit = useCallback(<T extends { ok: true; library: QueryLibraryState } | { ok: false; error: string }>(
+    change: (current: QueryLibraryState) => T,
+  ): T | { ok: false; error: string } => {
+    const result = change(loadLibrary(localStorage));
     if (!result.ok) return result;
     try {
-      persist(result.queries);
+      writeLibrary(localStorage, result.library);
     } catch {
-      return { ok: false, error: "The query library could not be saved." };
+      return { ok: false, error: WRITE_FAILED };
     }
+    window.dispatchEvent(new Event(QUERY_LIBRARY_CHANGED_EVENT));
     return result;
-  }, [persist]);
+  }, []);
 
-  const remove = useCallback((id: string) => {
-    try {
-      persist(deleteQuery(loadQueries(localStorage), id));
-      return true;
-    } catch {
-      return false;
-    }
-  }, [persist]);
+  const save = useCallback(
+    (input: SaveQueryInput, replaceId?: string): SaveQueryResult =>
+      commit((current) => saveQuery(current, input, { replaceId })),
+    [commit],
+  );
+
+  const updateDetails = useCallback(
+    (id: string, details: QueryDetails): LibraryResult =>
+      commit((current) => updateQueryDetails(current, id, details)),
+    [commit],
+  );
+
+  const remove = useCallback(
+    (id: string): LibraryResult => commit((current) => ({ ok: true, library: deleteQuery(current, id) })),
+    [commit],
+  );
+
+  const move = useCallback(
+    (id: string, targetId: string, position: "before" | "after"): LibraryResult =>
+      commit((current) => ({ ok: true, library: moveQuery(current, id, targetId, position) })),
+    [commit],
+  );
+
+  const moveToCollection = useCallback(
+    (id: string, collectionId: string | null): LibraryResult =>
+      commit((current) => ({ ok: true, library: moveQueryToCollection(current, id, collectionId) })),
+    [commit],
+  );
+
+  const addCollection = useCallback(
+    (name: string) => commit((current): LibraryResult & { collection?: QueryCollection } => (
+      createCollection(current, name)
+    )),
+    [commit],
+  );
+
+  const rename = useCallback(
+    (id: string, name: string): LibraryResult => commit((current) => renameCollection(current, id, name)),
+    [commit],
+  );
+
+  const removeCollection = useCallback(
+    (id: string): LibraryResult => commit((current) => ({ ok: true, library: deleteCollection(current, id) })),
+    [commit],
+  );
+
+  const importPlan = useCallback(
+    (
+      plan: ImportPlan,
+      resolutions: readonly ClashResolution[],
+    ): { ok: true; summary: ImportSummary } | { ok: false; error: string } => {
+      const applied = applyImport(loadLibrary(localStorage), plan, resolutions);
+      const result = commit(() => ({ ok: true as const, library: applied.library }));
+      return result.ok ? { ok: true, summary: applied.summary } : result;
+    },
+    [commit],
+  );
 
   const reload = useCallback(() => {
     try {
@@ -60,5 +120,19 @@ export function useQueryLibrary() {
     }
   }, [refresh]);
 
-  return { queries, save, remove, reload };
+  return {
+    library,
+    save,
+    updateDetails,
+    remove,
+    move,
+    moveToCollection,
+    addCollection,
+    renameCollection: rename,
+    removeCollection,
+    importPlan,
+    reload,
+  };
 }
+
+export type QueryLibraryApi = ReturnType<typeof useQueryLibrary>;
