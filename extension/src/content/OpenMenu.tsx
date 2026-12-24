@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import type { FormInfo, PageCommand, ViewInfo } from '../bridge/protocol'
 import { useDockFrame } from './Dock'
 import { openInFrame, watchLaunch } from './launch'
@@ -140,6 +140,12 @@ export function OpenMenu({ id, form, view, send, button, initialFocus, onClose }
 
   const onDisabledClick = (event: MouseEvent) => event.preventDefault()
 
+  // The pointer moves focus, so only one item is highlighted: the one under it.
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const item = (event.target as HTMLElement).closest<HTMLElement>('[role="menuitem"]')
+    item?.focus()
+  }
+
   const onDynoClick = (href: string | null) => (event: MouseEvent) => {
     event.preventDefault()
     if (!href || !ref.current) return
@@ -200,9 +206,8 @@ export function OpenMenu({ id, form, view, send, button, initialFocus, onClose }
         data-edge={dock.edge}
         style={{ left: box.left, top: box.top, width: box.width, maxHeight: box.maxHeight }}
         onKeyDown={onKeyDown}
+        onPointerMove={onPointerMove}
       >
-        {view && dynoItem('FetchXML Builder', builder, `FetchXML Builder on ${tableName}`)}
-        {view && dynoItem('FetchXML Tester', tester, `FetchXML Tester on ${tableName}`)}
         <a
           role="menuitem"
           className="menu-item"
@@ -219,6 +224,8 @@ export function OpenMenu({ id, form, view, send, button, initialFocus, onClose }
           </span>
           {maker && <ExternalIcon />}
         </a>
+        {view && dynoItem('FetchXML Builder', builder, `FetchXML Builder on ${tableName}`)}
+        {view && dynoItem('FetchXML Tester', tester, `FetchXML Tester on ${tableName}`)}
         {view
           ? dynoItem('Attribute Explorer', dyno, `Attribute Explorer on ${tableName}`)
           : dynoItem('Dyno', dyno, `Attribute Explorer on ${tableName}`)}

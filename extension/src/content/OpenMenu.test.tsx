@@ -51,6 +51,14 @@ describe('Open menu', () => {
     expect(item(/Dyno/).textContent).toContain('Attribute Explorer on account')
   })
 
+  it('moves focus to the item under the pointer, so only that item is highlighted', () => {
+    openMenu()
+    const [maker, dyno] = within(menu()).getAllByRole('menuitem')
+    expect(document.activeElement).toBe(maker)
+    fireEvent.pointerMove(dyno.querySelector('.menu-title')!)
+    expect(document.activeElement).toBe(dyno)
+  })
+
   it('focuses the first item and moves with the arrow keys, Home and End', () => {
     openMenu()
     const [maker, dyno] = within(menu()).getAllByRole('menuitem')
@@ -207,12 +215,12 @@ describe('Open menu on a view', () => {
     },
   }
 
-  it('lists FetchXML Builder, FetchXML Tester, Maker portal and Attribute Explorer', () => {
+  it('lists Maker portal, then FetchXML Builder, FetchXML Tester and Attribute Explorer', () => {
     openMenu(onView)
     const titles = within(menu())
       .getAllByRole('menuitem')
       .map((entry) => entry.querySelector('.menu-title')?.textContent)
-    expect(titles).toEqual(['FetchXML Builder', 'FetchXML Tester', 'Maker portal', 'Attribute Explorer'])
+    expect(titles).toEqual(['Maker portal', 'FetchXML Builder', 'FetchXML Tester', 'Attribute Explorer'])
     expect(item(/FetchXML Builder/).getAttribute('href')).toBe(
       `dyno://open?org=https%3A%2F%2Fcontoso.crm.dynamics.com&table=account&tool=fetchxml-builder&view=${viewId}&viewType=savedquery`,
     )
