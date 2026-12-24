@@ -4,6 +4,7 @@ import { usePrimaryAction } from "../../shared/keyboard";
 import { Button, Combobox, Field, Spinner, ToastProvider, ToolSurface, useToast, type ComboboxOption } from "../../shared/ui";
 import type { EntityInfo } from "../../shared/contracts/dataverse";
 import { useConnections, useTabConnection } from "../../shared/connections";
+import { useToolLaunch } from "../../shared/workspace";
 import type { EntityView, FetchResult } from "./model/types";
 import { FilterTree } from "./components/filter-builder/FilterTree";
 import { ResultsGrid } from "./components/ResultsGrid";
@@ -58,7 +59,7 @@ function FetchXmlBuilderPage() {
     selectedEntity?.logicalName ?? null,
     connectionId || null,
   );
-  const { data: relationships } = useEntityRelationships(
+  const { data: relationships, isLoading: relationshipsLoading, isError: relationshipsError } = useEntityRelationships(
     selectedEntity?.logicalName ?? null,
     connectionId || null,
   );
@@ -68,6 +69,13 @@ function FetchXmlBuilderPage() {
     error: viewsError,
   } = useEntityViews(selectedEntity?.logicalName ?? null, connectionId || null);
   const { mutate: runFetch, data: result, isPending, reset: resetResult } = useRunFetch(connectionId || null);
+  const launch = useToolLaunch();
+  const launchTable = launch.table ?? null;
+  const launchView = launch.view;
+  const appliedLaunchTable = useRef(false);
+  const appliedLaunchView = useRef(false);
+  const selectLaunchEntity = useRef<(entity: EntityInfo) => void>(() => undefined);
+  const selectLaunchView = useRef<(view: EntityView) => void>(() => undefined);
 
   const sortedTables = useMemo(
     () => [...(tables ?? [])].sort((a, b) => a.displayName.localeCompare(b.displayName)),
@@ -111,6 +119,7 @@ function FetchXmlBuilderPage() {
     clearRunState();
     setChosenColumns(null);
   };
+  selectLaunchEntity.current = (entity) => handleSelectEntity(entity);
 
   // A connection change keeps the query: the table and columns are checked
   // against the new environment once its tables and fields load.
@@ -227,6 +236,46 @@ function FetchXmlBuilderPage() {
       showToast(`Some of the view's filters could not be loaded: ${skipped.join("; ")}.`, "info");
     }
   };
+  selectLaunchView.current = handleSelectView;
+
+  useEffect(() => {
+    if (appliedLaunchTable.current || !launchTable || !tables) return;
+    appliedLaunchTable.current = true;
+    const entity = tables.find((table) => table.logicalName === launchTable) ?? null;
+    if (entity) selectLaunchEntity.current(entity);
+  }, [launchTable, tables]);
+
+  useEffect(() => {
+    if (appliedLaunchView.current || !launchView || !launchTable) return;
+    if (selectedEntity?.logicalName !== launchTable) return;
+    if (fieldsLoading || relationshipsLoading || viewsLoading) return;
+    if (!fields && !fieldsError) return;
+    if (!relationships && !relationshipsError) return;
+    if (!views && !viewsError) return;
+    appliedLaunchView.current = true;
+    const match = (views ?? []).find(
+      (view) => view.id.toLowerCase() === launchView.id.toLowerCase() && view.kind === launchView.kind,
+    );
+    if (!match) {
+      showToast("The view could not be found.", "info");
+      return;
+    }
+    selectLaunchView.current(match);
+  }, [
+    fields,
+    fieldsError,
+    fieldsLoading,
+    launchTable,
+    launchView,
+    relationships,
+    relationshipsError,
+    relationshipsLoading,
+    selectedEntity,
+    showToast,
+    views,
+    viewsError,
+    viewsLoading,
+  ]);
 
   const handleRemoveColumn = (column: string) => {
     applyColumns(columns.filter((name) => name !== column));

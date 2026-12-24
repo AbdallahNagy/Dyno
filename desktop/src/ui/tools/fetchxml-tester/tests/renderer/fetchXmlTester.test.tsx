@@ -41,7 +41,10 @@ function StatusItemsProbe() {
   );
 }
 
-function renderTool(bridgeOverrides: Record<string, unknown> = toolBridge) {
+function renderTool(
+  bridgeOverrides: Record<string, unknown> = toolBridge,
+  launch?: { table: string; view: { id: string; kind: "system" | "personal" } },
+) {
   return renderWithProviders(
     <ConnectionsProvider>
       <StatusBarProvider>
@@ -51,6 +54,7 @@ function renderTool(bridgeOverrides: Record<string, unknown> = toolBridge) {
             toolId: "fetchxml-tester",
             title: "FetchXML Tester",
             connectionId: connection.id,
+            launch,
           }}
           definition={fetchXmlTesterTool}
         />
@@ -247,5 +251,45 @@ describe("FetchXML Tester", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Delete account saved query" }));
     expect(screen.getByText("No matching queries")).toBeInTheDocument();
+  });
+
+  it("loads a launched view's FetchXML without running it", async () => {
+    const viewId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    httpServer.use(
+      http.get("http://localhost/api/metadata/entities/account/views", () =>
+        HttpResponse.json([
+          {
+            id: viewId,
+            name: "Active Accounts",
+            kind: "system",
+            isDefault: true,
+            columns: ["name"],
+            fetchXml: '<fetch><entity name="account"><attribute name="name" /></entity></fetch>',
+          },
+        ]),
+      ),
+    );
+
+    renderTool(toolBridge, { table: "account", view: { id: viewId, kind: "system" } });
+
+    await waitFor(() =>
+      expect(codeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }))).toBe(
+        ["<fetch>", '  <entity name="account">', '    <attribute name="name" />', "  </entity>", "</fetch>"].join("\n"),
+      ),
+    );
+    expect(screen.getByText("Run a query to see records.")).toBeInTheDocument();
+  });
+
+  it("keeps the sample query when the launched view is missing", async () => {
+    httpServer.use(http.get("http://localhost/api/metadata/entities/account/views", () => HttpResponse.json([])));
+
+    renderTool(toolBridge, {
+      table: "account",
+      view: { id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", kind: "personal" },
+    });
+
+    expect(await screen.findByText("The view could not be found.")).toBeInTheDocument();
+    expect(codeEditorValue(await screen.findByRole("textbox", { name: "FetchXML" }))).toBe(SAMPLE_FETCH_XML);
+    expect(screen.getByText("Run a query to see records.")).toBeInTheDocument();
   });
 });

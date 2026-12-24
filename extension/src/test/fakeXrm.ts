@@ -153,6 +153,18 @@ export function fakeForm(parts: {
   }
 }
 
+/** A window whose `Xrm.Utility.getPageContext()` reports this page, like a Dynamics 365 page. */
+export function fakePageContextWindow(
+  input: { pageType?: unknown; entityName?: unknown; viewId?: unknown; viewType?: unknown } | null = null,
+  options: { throws?: boolean } = {},
+): Window {
+  const getPageContext = () => {
+    if (options.throws) throw new Error('Page context is not ready.')
+    return input ? { input } : null
+  }
+  return { Xrm: { Utility: { getPageContext } } } as unknown as Window
+}
+
 /** A window whose `Xrm.Utility.getGlobalContext()` reports this org, like a Dynamics 365 page. */
 export function fakeOrgWindow(org: { clientUrl?: unknown; environmentId?: unknown; throws?: boolean } = {}): Window {
   const getGlobalContext = () => {
