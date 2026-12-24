@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - `form_apply` creates and updates dashboards, which the server refused because of an `IsUserDefined` attribute.
   - `role_apply` skips a role's description with a warning on versions whose roles have none, instead of failing.
   - `customapi_apply`, `flow_apply`, and connection references in `config_apply` say in the plan that they are online only and name what to use instead. They used to plan normally, and Custom APIs then failed while saving.
+- **Add connection checks required fields.** The window requires a server URL, and a username and password for on-premises connections, before it connects. An on-premises connection also needs a domain, unless you sign in as `DOMAIN\user` or `user@domain`. Each empty field shows its own error.
 
 ## [2.3.1] - 2026-12-21
 
