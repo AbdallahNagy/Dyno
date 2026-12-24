@@ -7,12 +7,10 @@
 interface Props {
   /** Font size of the word, in px. */
   size: number;
-  /** Show "Dynamics toolbox + MCP server" under the word. */
-  tagline?: boolean;
   class?: string;
 }
 
-const { size, tagline = false, class: className } = Astro.props;
+const { size, class: className } = Astro.props;
 ---
 
 <span class:list={["dyno-wordmark", className]}>
@@ -31,5 +29,4 @@ const { size, tagline = false, class: className } = Astro.props;
           stroke-linecap="round"
         /></svg></span>
   </span>
-  {tagline && <span class="dyno-tagline">Dynamics toolbox + MCP server</span>}
 </span>

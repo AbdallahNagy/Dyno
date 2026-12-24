@@ -1,6 +1,8 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Icon from "../components/Icon.astro";
+import appDark from "../assets/images/app-welcome-dark.png";
+import appLight from "../assets/images/app-welcome-light.png";
 
 const githubUrl = "https://github.com/AbdallahNagy/Dyno";
 const windowsDownloadUrl = `${githubUrl}/releases/latest/download/Dyno-Setup.exe`;
@@ -11,12 +13,30 @@ const windowsDownloadUrl = `${githubUrl}/releases/latest/download/Dyno-Setup.exe
   description="Download Dyno, the free open-source Windows toolkit for Dataverse, Dynamics 365, and Power Platform developers."
 >
   <section class="page-hero">
-    <p class="eyebrow">Download</p>
-    <h1>Download <br /> <span class="gradient-text">Dyno</span></h1>
+    <h1>Download Dyno</h1>
     <p class="lead">Get the latest Windows build of the open-source Dataverse developer toolkit.</p>
-    <div class="hero-actions centered-actions">
+    <div class="hero-actions">
       <a class="button primary" href={windowsDownloadUrl}>Download for Windows</a>
     </div>
+  </section>
+
+  <section class="section">
+    <figure class="product-panel">
+      <img
+        class="theme-light-only"
+        src={appLight.src}
+        width={appLight.width}
+        height={appLight.height}
+        alt="The Dyno app open on its welcome page, with the tools in the sidebar"
+      />
+      <img
+        class="theme-dark-only"
+        src={appDark.src}
+        width={appDark.width}
+        height={appDark.height}
+        alt="The Dyno app open on its welcome page, with the tools in the sidebar"
+      />
+    </figure>
   </section>
 
   <section class="section">

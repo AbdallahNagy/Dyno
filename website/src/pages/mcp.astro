@@ -1,0 +1,104 @@
+---
+// Keep the facts here in step with desktop/docs/mcp-server.md.
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Icon from "../components/Icon.astro";
+
+const docsUrl = "https://github.com/AbdallahNagy/Dyno/blob/main/desktop/docs/mcp-server.md";
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const localPath = (path: string) => `${basePath}${path}`;
+
+const safeguards = [
+  { title: "Reads never ask", detail: "Schema, forms, solutions, queries" },
+  { title: "Changes ask you first", detail: "Or trust a dev connection" },
+  { title: "Deletes always ask", detail: "No setting turns this off" },
+  { title: "Online and on-premises", detail: "The same tools on both" }
+];
+
+const clients = ["Claude Code", "Claude Desktop", "VS Code"];
+---
+
+<BaseLayout
+  title="Dyno MCP Server for Dataverse and Dynamics 365"
+  description="Let Claude Code, Claude Desktop or VS Code work on your Dataverse environments through Dyno. Reads run right away, changes show you the plan first, and deletes always ask. Online and on-premises."
+>
+  <section class="page-hero">
+    <h1>Your agent does the work. Guardrails included.</h1>
+    <p class="lead">
+      Claude Code, Claude Desktop and VS Code read and change your environments through Dyno, with
+      your sign-in and the connections you already saved. The server comes with Dyno, so there is
+      nothing else to install.
+    </p>
+    <div class="hero-actions">
+      <a class="button primary" href={localPath("/download/")}>Download Dyno</a>
+      <a class="text-link" href={docsUrl}>Read the docs</a>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="band-inner">
+      <div class="band-col">
+        <h2>Describe the outcome. Approve the plan. Done.</h2>
+        <ol class="steps">
+          <li>
+            <span class="step-number">1</span>
+            <div>
+              <h3>Turn on the server</h3>
+              <p>Settings › Agents (MCP) in Dyno. One switch, and it stays on your machine.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-number">2</span>
+            <div>
+              <h3>Connect your client</h3>
+              <p>No token in any config file. Dyno shows the setup for your client, ready to copy.</p>
+              <div class="client-names">{clients.map((client) => <span>{client}</span>)}</div>
+            </div>
+          </li>
+          <li>
+            <span class="step-number">3</span>
+            <div>
+              <h3>Ask for what you want</h3>
+              <p>Tables, columns, forms, views, plug-ins, flows, roles, solutions and records.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="band-col">
+        <figure class="approval" aria-label="Example: an agent asks for a change and Dyno shows the plan first">
+          <div class="chat-bubble">
+            <small>You, in Claude Code</small>
+            Add a Priority choice to Case with Low, Normal and High, and put it on the main form.
+          </div>
+          <div class="approval-card">
+            <div class="approval-title">
+              <Icon name="shield-check" />
+              Claude Code wants to change Contoso · Dev
+            </div>
+            <ol>
+              <li>Create the global choice <code>new_priority</code> with 3 options</li>
+              <li>Add the column <code>new_priority</code> to Case</li>
+              <li>Add the field to the Case main form, General tab</li>
+              <li>Publish Case</li>
+            </ol>
+            <p class="approval-note">Goes into an unmanaged solution. Nothing runs until you approve.</p>
+            <div class="approval-actions" aria-hidden="true">
+              <span class="approval-deny">Deny</span>
+              <span class="approval-approve">Approve 4 steps</span>
+            </div>
+          </div>
+        </figure>
+        <ul class="safeguards">
+          {
+            safeguards.map((item) => (
+              <li>
+                <strong>{item.title}</strong>
+                <span>{item.detail}</span>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

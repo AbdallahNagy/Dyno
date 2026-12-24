@@ -13,12 +13,10 @@ const localPath = (path: string) => `${basePath}${path}`;
 const site = Astro.site ?? new URL("https://dyno.abdallahnagy.com");
 const absoluteUrl = (path: string) => new URL(path, site).href;
 
-// Null until the listing is live. Then paste the store URL here and in extension/README.md.
-const storeLinks: { label: string; url: string | null }[] = [
-  { label: "Get it for Edge", url: null },
-  { label: "Get it for Chrome", url: null }
+const storeLinks = [
+  { label: "Get it for Edge", url: "https://microsoftedge.microsoft.com/addons/detail/dyno-lens/pchhjdbbohgblgafejfeamglgjcebdhk" },
+  { label: "Get it for Chrome", url: "https://chromewebstore.google.com/detail/dyno-lens/bokflbkpcblgjbgkhoomejobhiapmopo" }
 ];
-const listed = storeLinks.some((store) => store.url);
 
 const features = [
   {
@@ -78,15 +76,14 @@ const structuredData = [
   structuredData={structuredData}
 >
   <section class="page-hero">
-    <p class="eyebrow">Browser extension</p>
-    <h1>Dyno <span class="gradient-text">Lens</span></h1>
+    <h1>Dyno Lens</h1>
     <p class="lead">
-      One small pill bar on Dynamics 365 forms. Logical names, god mode and every field's value,
+      A browser extension that adds one small pill bar to Dynamics 365 forms. Logical names, god mode and every field's value,
       right where you're working, and one click to the maker portal or Dyno.
     </p>
-    <div class="hero-actions centered-actions">
-      <a class="button primary" href="#install">Install</a>
-      <a class="button secondary" href={`${githubUrl}/tree/main/extension`}>View on GitHub</a>
+    <div class="hero-actions">
+      {storeLinks.map((store) => <a class="button primary" href={store.url}>{store.label}</a>)}
+      <a class="text-link" href={`${githubUrl}/tree/main/extension`}>View on GitHub</a>
     </div>
     <p class="fine-print">Free and open source, for Microsoft Edge and Google Chrome.</p>
   </section>
@@ -103,7 +100,6 @@ const structuredData = [
   </section>
 
   <section class="section">
-    <p class="eyebrow">What it does</p>
     <h2>Four buttons. Nothing else on the page.</h2>
     <div class="lens-features">
       {
@@ -128,7 +124,6 @@ const structuredData = [
     <div class="band-inner">
       <div class="band-col">
         <div>
-          <p class="eyebrow">Privacy</p>
           <h2>It looks. It doesn't take.</h2>
           <p class="lead">
             Dyno Lens reads the form you have open and shows it back to you. Field values stay in
@@ -156,43 +151,11 @@ const structuredData = [
     <div class="download-info-grid">
       <article class="download-card">
         <span class="meta-label">Install</span>
-        <h3>{listed ? "Get it from your browser's store" : "Coming soon to the Edge and Chrome stores"}</h3>
+        <h3>Get it from your browser's store</h3>
+        <p>Then open a record in a model-driven app. The pill bar appears at the bottom of the form.</p>
         <div class="action-row">
-          {
-            storeLinks.map((store) =>
-              store.url ? (
-                <a class="button primary" href={store.url}>{store.label}</a>
-              ) : (
-                <span class="button secondary" aria-disabled="true">{store.label} · soon</span>
-              )
-            )
-          }
+          {storeLinks.map((store) => <a class="button primary" href={store.url}>{store.label}</a>)}
         </div>
-        {
-          !listed && (
-            <>
-              <p>Until then, build it from source and load it unpacked:</p>
-              <ol class="install-steps">
-                <li>
-                  <span>1</span>
-                  <p>Clone <a href={githubUrl}>the repository</a>, then run <code>npm install</code> and <code>npm run build</code> in <code>extension/</code>.</p>
-                </li>
-                <li>
-                  <span>2</span>
-                  <p>Open <code>edge://extensions</code> or <code>chrome://extensions</code> and turn on <strong>Developer mode</strong>.</p>
-                </li>
-                <li>
-                  <span>3</span>
-                  <p>Select <strong>Load unpacked</strong> and choose <code>extension/dist</code>.</p>
-                </li>
-                <li>
-                  <span>4</span>
-                  <p>Open a record in a model-driven app. The pill bar appears at the bottom of the form.</p>
-                </li>
-              </ol>
-            </>
-          )
-        }
       </article>
 
       <article class="download-card security-card">
@@ -241,10 +204,6 @@ const structuredData = [
   }
   .download-card a:not(.button) {
     color: var(--accent-text);
-  }
-  .button[aria-disabled="true"] {
-    opacity: 0.6;
-    cursor: default;
   }
   @media (max-width: 860px) {
     .lens-features {

@@ -1,7 +1,7 @@
 ---
 import { getEntry, type CollectionEntry } from "astro:content";
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import ToolIcon from "../../components/ToolIcon.astro";
+import ToolPicture from "../../components/ToolPicture.astro";
 import { RELEASED_TOOLS, toolPath, type PublicTool } from "../../lib/tools";
 
 // One page per released tool. A released tool without a Markdown file in
@@ -74,27 +74,29 @@ const structuredData = [
   structuredData={structuredData}
 >
   <section class="page-hero tool-hero">
-    <nav class="breadcrumbs" aria-label="Breadcrumb">
-      <a href={localPath("/")}>Home</a>
-      <span aria-hidden="true">/</span>
-      <a href={localPath("/tools/")}>Tools</a>
-      <span aria-hidden="true">/</span>
-      <span aria-current="page">{tool.title}</span>
-    </nav>
-    <ToolIcon id={tool.id} />
-    <h1>{tool.title}</h1>
-    <p class="lead">{tool.description}</p>
-    {
-      xrmToolBoxEquivalent && (
-        <p class="tool-equivalent">
-          A modern take on the XrmToolBox <strong>{xrmToolBoxEquivalent}</strong> workflow, built into Dyno.
-        </p>
-      )
-    }
-    <div class="hero-actions centered-actions">
-      <a class="button primary" href={localPath("/download")}>Download for Windows</a>
-      <a class="button secondary" href={githubUrl}>View on GitHub</a>
+    <div>
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href={localPath("/")}>Home</a>
+        <span aria-hidden="true">/</span>
+        <a href={localPath("/tools/")}>Tools</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{tool.title}</span>
+      </nav>
+      <h1>{tool.title}</h1>
+      <p class="lead">{tool.description}</p>
+      {
+        xrmToolBoxEquivalent && (
+          <p class="tool-equivalent">
+            A modern take on the XrmToolBox <strong>{xrmToolBoxEquivalent}</strong> workflow, built into Dyno.
+          </p>
+        )
+      }
+      <div class="hero-actions">
+        <a class="button primary" href={localPath("/download")}>Download for Windows</a>
+        <a class="button secondary" href={githubUrl}>View on GitHub</a>
+      </div>
     </div>
+    <ToolPicture id={tool.id} />
   </section>
 
   <section class="section">
@@ -112,21 +114,43 @@ const structuredData = [
   </section>
 
   <section class="section">
-    <div class="section-header">
-      <div>
-        <p class="eyebrow">More tools</p>
-        <h2>Also in Dyno</h2>
-      </div>
-    </div>
-    <div class="tool-grid">
+    <h2>Also in Dyno</h2>
+    <div class="picture-grid other-tools">
       {
         otherTools.map((other) => (
-          <a class="feature-card tool-card tool-link-card" href={localPath(toolPath(other.id))}>
+          <a href={localPath(toolPath(other.id))}>
+            <ToolPicture id={other.id} />
             <h3>{other.title}</h3>
-            <p>{other.description}</p>
+            <p>{other.summary}</p>
           </a>
         ))
       }
     </div>
   </section>
 </BaseLayout>
+
+<style>
+  .tool-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 32px 64px;
+    align-items: center;
+  }
+  .tool-hero h1 {
+    font-size: clamp(2.4rem, 5vw, 4.4rem);
+  }
+  .other-tools {
+    margin-top: 32px;
+  }
+  @media (max-width: 560px) {
+    .other-tools {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 28px 16px;
+    }
+  }
+  @media (max-width: 860px) {
+    .tool-hero {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

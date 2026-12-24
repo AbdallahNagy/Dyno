@@ -1,0 +1,23 @@
+---
+/** A tool's animated dot picture. Decorative: the tool's name is always next to it. */
+interface Props {
+  id: string;
+}
+---
+
+<canvas class="tool-picture" data-tool-picture={Astro.props.id} aria-hidden="true"></canvas>
+
+<script>
+  import { mountPictures } from "../scripts/toolPictures";
+
+  void mountPictures([...document.querySelectorAll<HTMLCanvasElement>("canvas[data-tool-picture]")]);
+</script>
+
+<style>
+  .tool-picture {
+    display: block;
+    width: 100%;
+    aspect-ratio: 45 / 26;
+    color: var(--fg-strong);
+  }
+</style>

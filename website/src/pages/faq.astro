@@ -1,0 +1,99 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const faqs = [
+  {
+    question: "What is Dyno?",
+    answer:
+      "Dyno is a free, open-source Windows desktop app with built-in tools for Microsoft Dataverse, Dynamics 365 Customer Engagement, and Power Platform developers. It covers FetchXML, plug-in registration, data migration, metadata, translations, and solution work in one workspace."
+  },
+  {
+    question: "What does the Dyno MCP server do?",
+    answer:
+      "It lets an AI agent such as Claude Code, Claude Desktop, or GitHub Copilot in VS Code read and change your Dataverse environments through Dyno, with your sign-in and the connections you already saved. Reads run right away, changes show you a plan and wait for your approval, and deletes always ask. It works with Dataverse online and on-premises."
+  },
+  {
+    question: "Is Dyno the same app as Power Tools?",
+    answer:
+      "Yes. Power Tools was renamed to Dyno. Updating keeps your saved connections and settings, and connection exports from Power Tools still import."
+  },
+  {
+    question: "Is Dyno an alternative to XrmToolBox?",
+    answer:
+      "Yes. Dyno rebuilds popular XrmToolBox plugin workflows, such as FetchXML Builder, Plugin Registration, Translator, and Solution Components Mover, as built-in tools with a modern interface. XrmToolBox has a much larger plugin catalog, and many developers use both."
+  },
+  {
+    question: "Is Dyno free?",
+    answer: "Yes. Dyno is free and open source under the MIT license. The source code is on GitHub."
+  },
+  {
+    question: "Does Dyno work with Dynamics 365 on-premises?",
+    answer:
+      "Yes. Dyno connects to Dataverse and Dynamics 365 online with Microsoft sign-in, and to on-premises deployments with Active Directory or IFD."
+  },
+  {
+    question: "Is my Dataverse data sent anywhere?",
+    answer:
+      "No. Dyno runs on your machine and connects directly to your environments. The website does not host or process your Dataverse data."
+  }
+];
+
+const faqStructuredData = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faqs.map((faq) => ({
+    "@type": "Question",
+    name: faq.question,
+    acceptedAnswer: { "@type": "Answer", text: faq.answer }
+  }))
+};
+---
+
+<BaseLayout
+  title="Dyno FAQ: Dataverse Tools, MCP Server and XrmToolBox"
+  description="Answers about Dyno, the open-source Dataverse toolkit and MCP server: how it compares to XrmToolBox, on-premises support, AI agents, licensing, and where your data goes."
+  structuredData={[faqStructuredData]}
+>
+  <section class="page-hero">
+    <h1>Questions developers ask</h1>
+  </section>
+
+  <section class="section faq">
+    {
+      faqs.map((faq) => (
+        <article>
+          <h2>{faq.question}</h2>
+          <p>{faq.answer}</p>
+        </article>
+      ))
+    }
+  </section>
+</BaseLayout>
+
+<style>
+  .faq {
+    padding-top: 0;
+  }
+  .faq article {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 12px 48px;
+    border-top: 1px solid var(--line);
+    padding: 32px 0;
+  }
+  .faq h2 {
+    margin: 0;
+    font-size: 1.4rem;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+  }
+  .faq p {
+    max-width: 62ch;
+    margin: 0;
+  }
+  @media (max-width: 860px) {
+    .faq article {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

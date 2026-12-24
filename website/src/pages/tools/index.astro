@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import ToolIcon from "../../components/ToolIcon.astro";
+import ToolPicture from "../../components/ToolPicture.astro";
 import { RELEASED_TOOLS, toolPath } from "../../lib/tools";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -28,8 +28,7 @@ const itemListStructuredData = {
   structuredData={[itemListStructuredData]}
 >
   <section class="page-hero">
-    <p class="eyebrow">Tools</p>
-    <h1>Tools for <span class="gradient-text">Dataverse</span> developers</h1>
+    <h1>Tools for Dataverse developers</h1>
     <p class="lead">
       Dyno ships {RELEASED_TOOLS.length} built-in tools for Dataverse,
       Dynamics 365, and Power Platform work. Each one runs on your machine
@@ -38,19 +37,18 @@ const itemListStructuredData = {
   </section>
 
   <section class="section">
-    <div class="tool-grid">
+    <div class="picture-grid">
       {
         RELEASED_TOOLS.map((tool) => (
-          <a class="feature-card tool-card tool-link-card" href={`${basePath}${toolPath(tool.id)}`}>
-            <ToolIcon id={tool.id} />
+          <a href={`${basePath}${toolPath(tool.id)}`}>
+            <ToolPicture id={tool.id} />
             <h2>{tool.title}</h2>
             <p>{tool.description}</p>
-            <span class="tool-link-more">Learn more</span>
           </a>
         ))
       }
     </div>
-    <div class="action-row centered-actions">
+    <div class="action-row">
       <a class="button secondary" href={`${basePath}/request-tool/`}>Don't see what you need? Request a tool</a>
     </div>
   </section>

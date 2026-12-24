@@ -8,6 +8,8 @@ const pages = [
   "/",
   "/tools/",
   ...RELEASED_TOOLS.map((tool) => toolPath(tool.id)),
+  "/mcp/",
+  "/faq/",
   "/lens/",
   "/lens/privacy/",
   "/code-signing/",
