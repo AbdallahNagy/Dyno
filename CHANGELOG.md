@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **A dino lives above your active connection.** It walks, naps, chases its tail, and puts on a hard hat when the active connection is production. Click it to play **Dino Run**, a small game about a migration going wrong, in a window of its own: four levels, each with its own best score. If it is in your way, throw it out of the window, or right-click it and choose **Send away**. It stays away, also after a restart, and leaves a small egg above the connection; click the egg to bring it back. It settles down while you type, and with reduced motion turned on in Windows it only sleeps. The game never touches your connections or data.
+
 ### Changed
 
 - **`plugin_step_apply` keeps what you leave out of an existing step.** The MCP tool used to reset every property the spec did not mention: changing only `enabled` cleared the filtering columns, configuration, and description, and set the mode and rank back to their defaults. Now it changes only what you send. Send an empty list or empty text to clear a property.
