@@ -54,6 +54,7 @@ public sealed class CustomApiApplySpec : IApplySpec
     [Description("Default: the unique name.")]
     public string? DisplayName { get; init; }
 
+    [Description("Default: the display name.")]
     public string? Description { get; init; }
 
     [Description("Default global. Changing it recreates the API.")]
@@ -230,6 +231,8 @@ public sealed class CustomApiPlanner : IComponentPlanner<CustomApiApplySpec>
             ["uniquename"] = uniqueName,
             ["name"] = uniqueName,
             ["displayname"] = spec.DisplayName ?? uniqueName,
+            // Dataverse requires one.
+            ["description"] = string.IsNullOrWhiteSpace(spec.Description) ? spec.DisplayName ?? uniqueName : spec.Description,
             ["bindingtype"] = new OptionSetValue((int)(spec.Binding ?? CustomApiBinding.Global)),
             ["isfunction"] = spec.IsFunction ?? false,
             ["isprivate"] = spec.IsPrivate ?? false,
@@ -237,7 +240,6 @@ public sealed class CustomApiPlanner : IComponentPlanner<CustomApiApplySpec>
             ["workflowsdkstepenabled"] = spec.WorkflowEnabled ?? false,
         };
         if (spec.BoundTable is { } bound) api["boundentitylogicalname"] = bound.Trim().ToLowerInvariant();
-        if (spec.Description is not null) api["description"] = spec.Description;
         if (spec.ExecutePrivilege is not null) api["executeprivilegename"] = spec.ExecutePrivilege;
         if (pluginType is { } type) api["plugintypeid"] = new EntityReference("plugintype", type);
         steps.Add(new PlanStep
