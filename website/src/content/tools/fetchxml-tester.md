@@ -8,6 +8,7 @@ features:
   - Run the query exactly as written
   - See the row count and whether more records exist
   - Show formatted values instead of raw values
+  - Click a result row to open the record in the browser
   - Save queries to a local library and search it later
 ---
 
