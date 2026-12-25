@@ -41,7 +41,10 @@ function resize() {
   fit = cv.width / VW;
   fs = clamp(VW / w, 0.9, 1.35);
 }
-new ResizeObserver(resize).observe(cv);
+new ResizeObserver(() => {
+  resize();
+  wake(); // resizing clears the canvas, also while paused
+}).observe(cv);
 resize();
 
 const BEST_KEY = "dyno.dinoRun.best";
@@ -313,6 +316,7 @@ function paintJob() {
 /* ---------- flow of the game ---------- */
 function show(name: Screen) {
   screen = name;
+  wake();
   screenAt = performance.now();
   for (const id of ["title", "crash", "paused", "results"]) $(id).hidden = id !== name;
 }
@@ -1182,8 +1186,15 @@ function drawHud(g: Ctx, dt: number) {
   V.toasts = V.toasts.filter(q => q.t < 2.6);
 }
 
-/* ---------- loop ---------- */
-let last = performance.now();
+/* ---------- loop: every frame, except while paused ---------- */
+let last = performance.now(),
+  queued = 0;
+/** Draws again after a pause, without counting the time in between. */
+function wake() {
+  if (queued) return;
+  last = performance.now();
+  queued = requestAnimationFrame(frame);
+}
 function advance(dt: number) {
   // physics in slices of 1/120 s or less, so the feel does not depend on the monitor
   if (screen === "play" || S.mode === "crash" || S.mode === "finish") {
@@ -1201,7 +1212,7 @@ function frame(t: number) {
   if (screen !== "paused") advance(dt);
   const vis = screen === "paused" ? 0 : dt;
   V.shake *= Math.exp(-dt * 11);
-  const a = isCalm() ? 0 : V.shake;
+  const a = isCalm() || screen === "paused" ? 0 : V.shake;
   G.setTransform(fit, 0, 0, fit, (Math.random() - 0.5) * a * fit, (Math.random() - 0.5) * a * fit);
   G.clearRect(-20, -20, VW + 40, VH + 40);
   drawWorld(G, vis);
@@ -1210,7 +1221,7 @@ function frame(t: number) {
   drawFx(G, vis);
   G.setTransform(fit, 0, 0, fit, 0, 0);
   drawHud(G, vis);
-  requestAnimationFrame(frame);
+  queued = screen === "paused" ? 0 : requestAnimationFrame(frame);
 }
 
 paintSound();
@@ -1221,8 +1232,5 @@ if (screen === "title") {
   S.v = 0;
   S.k = 0;
 }
-requestAnimationFrame(t => {
-  last = t;
-  frame(t);
-});
+wake();
 stage.focus({ preventScroll: true });
