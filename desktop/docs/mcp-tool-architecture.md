@@ -167,7 +167,7 @@ Dataverse has no transaction across metadata requests, and undoing a created col
 
 ### Concurrency
 
-- **Inside Dyno.** `EditLock` (`AgentEditLock.cs`) already serializes read-modify-write edits of one form or view by id. The kernel takes it for every component the plan touches, in a fixed order to avoid deadlocks, from the second plan until verification ends. Two agent calls on the same form wait for each other instead of one losing its edit.
+- **Inside Dyno.** `Locks` (`Locks.cs`) already serializes read-modify-write edits of one form or view by id. The kernel takes it for every component the plan touches, in a fixed order to avoid deadlocks, from the second plan until verification ends. Two agent calls on the same form wait for each other instead of one losing its edit.
 - **Outside Dyno** (the maker portal, another developer, a second Dyno instance). The second plan under the lock is compared with the approved hash; any change refuses the call. For forms, views, web resources and apps the write itself is conditional on the `versionnumber` read in that plan (`ConcurrencyBehavior.IfRowVersionMatches` where the table supports it, otherwise a re-read just before the write). A conflict is reported as `refused` or `partlyApplied` with the conflicting component named.
 - **Publish and import.** Dataverse refuses a publish while another publish or an import runs. The executor holds one publish lock per connection and retries the "customization lock" fault with backoff, within the call's timeout.
 
@@ -189,7 +189,7 @@ api/Dyno/Dyno.Api/Tools/Agent/
     PlanExecutor.cs      runs steps in order, attaches SolutionUniqueName, retry policy, stops at the first failure
     ApplyResult.cs       the result contract above
     Capabilities.cs      per-connection feature probe and cache (online and on-premises)
-    Locks.cs             EditLock for components, one publish lock per connection
+    Locks.cs             record locks for components, one publish lock per connection
     SolutionContext.cs   solution → publisher → prefix and option value prefix
     Labels.cs            labels in the organization's base language, plus extra languages when given
     Publisher.cs         one PublishXml per call for everything touched

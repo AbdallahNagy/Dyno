@@ -10,3 +10,4 @@ website/node_modules/
 
 # JetBrains IDE settings (Rider)
 .idea/
+*.DotSettings.user

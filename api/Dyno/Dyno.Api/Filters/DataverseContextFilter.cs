@@ -9,8 +9,6 @@ namespace Dyno.Api.Filters;
 /// </summary>
 public class DataverseContextFilter(IConnectionStore connectionStore) : IEndpointFilter
 {
-    public const string TokenKey = "DataverseToken";
-    public const string EnvUrlKey = "DataverseEnvUrl";
     public const string ConnectionContextKey = "DataverseConnectionContext";
 
     public async ValueTask<object?> InvokeAsync(
@@ -27,8 +25,6 @@ public class DataverseContextFilter(IConnectionStore connectionStore) : IEndpoin
 
         if (!string.IsNullOrEmpty(token) && !string.IsNullOrEmpty(envUrl))
         {
-            http.Items[TokenKey] = token;
-            http.Items[EnvUrlKey] = envUrl;
             http.Items[ConnectionContextKey] = new OnlineConnectionContext(envUrl, token);
 
             return await next(ctx);
@@ -42,7 +38,6 @@ public class DataverseContextFilter(IConnectionStore connectionStore) : IEndpoin
                 return Results.BadRequest($"Connection \"{connectionName}\" was not registered.");
 
             http.Items[ConnectionContextKey] = connection;
-            http.Items[EnvUrlKey] = connection.EnvironmentUrl;
 
             return await next(ctx);
         }

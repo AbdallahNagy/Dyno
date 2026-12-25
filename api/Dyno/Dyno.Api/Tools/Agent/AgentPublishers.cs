@@ -5,8 +5,6 @@ namespace Dyno.Api.Tools.Agent;
 
 public sealed record PublisherInfo(Guid Id, string UniqueName, string Prefix, int OptionValuePrefix, string FriendlyName = "");
 
-public sealed record PublisherDto(string UniqueName, string FriendlyName, string Prefix);
-
 /// <summary>Finds the publisher a new solution-aware component belongs to, and checks names against its prefix.</summary>
 public static class AgentPublishers
 {
@@ -44,12 +42,6 @@ public static class AgentPublishers
             .OrderBy(info => info.UniqueName, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
-
-    public static IReadOnlyList<PublisherDto> ToDtos(IEnumerable<PublisherInfo> publishers) =>
-        publishers
-            .Where(info => !IsMicrosoft(info))
-            .Select(info => new PublisherDto(info.UniqueName, info.FriendlyName, info.Prefix))
-            .ToList();
 
     /// <summary>
     /// The publisher comes from <paramref name="solution"/>, or from <paramref name="publisher"/>

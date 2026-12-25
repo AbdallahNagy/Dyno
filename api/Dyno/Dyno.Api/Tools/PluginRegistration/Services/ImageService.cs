@@ -11,7 +11,7 @@ public sealed class ImageService(IPluginRegistrationGateway gateway)
     public async Task<MutationResultDto> CreateAsync(ImageDraftDto draft, CancellationToken ct)
     {
         var (messageName, stage) = await RequireParentAsync(draft.StepId, ct);
-        var problems = ImageDraftValidator.Validate(draft, messageName, stage, isUpdate: false);
+        var problems = ImageDraftValidator.Validate(draft, messageName, stage);
         if (problems.Count > 0)
             throw RegistrationException.Validation(problems);
 
@@ -34,7 +34,7 @@ public sealed class ImageService(IPluginRegistrationGateway gateway)
         EnsureWritable(existing, "image_read_only", "Managed or system images cannot be changed.");
 
         var (messageName, stage) = await RequireParentAsync(draft.StepId, ct);
-        var problems = ImageDraftValidator.Validate(draft, messageName, stage, isUpdate: true);
+        var problems = ImageDraftValidator.Validate(draft, messageName, stage);
         if (problems.Count > 0)
             throw RegistrationException.Validation(problems);
 

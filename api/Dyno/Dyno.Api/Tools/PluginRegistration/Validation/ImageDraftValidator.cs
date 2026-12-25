@@ -7,8 +7,7 @@ public static class ImageDraftValidator
     public static IReadOnlyList<RegistrationProblem> Validate(
         ImageDraftDto draft,
         string stepMessageName,
-        int stepStage,
-        bool isUpdate)
+        int stepStage)
     {
         var problems = new List<RegistrationProblem>();
         if (string.IsNullOrWhiteSpace(draft.Name))
@@ -43,7 +42,6 @@ public static class ImageDraftValidator
             && draft.ImageType != RegistrationOptionValues.ImagePre)
             problems.Add(new("imageType", "pre_stage_image", "Pre-validation and Pre-operation steps only support pre-images."));
 
-        _ = isUpdate;
         return problems;
     }
 }

@@ -164,14 +164,10 @@ internal sealed class FixedClientSource(IAgentClient client) : IAgentClientSourc
 
 internal sealed class FakeInspector : IPluginAssemblyInspector
 {
-    public List<byte[]> Seen { get; } = [];
     public string Name { get; set; } = "Contoso.Plugins";
 
     public Task<AssemblyInspectionDto> InspectAsync(Stream assembly, string fileName, long length, CancellationToken cancellationToken)
     {
-        using var copy = new MemoryStream();
-        assembly.CopyTo(copy);
-        Seen.Add(copy.ToArray());
         return Task.FromResult(new AssemblyInspectionDto(
             fileName, length, "sha", new AssemblyIdentityInspectionDto(Name, "1.2.3.4", "neutral", "d2997b4d969e30c1"),
             "net462", "v4.0", [], [new PluginTypeInspectionDto("Contoso.Plugins.AccountPlugin")], []));

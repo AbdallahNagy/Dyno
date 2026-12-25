@@ -1,6 +1,0 @@
-@Dyno.Api_HostAddress = http://localhost:5202
-
-GET {{Dyno.Api_HostAddress}}/connect/
-Accept: application/json
-
-###
