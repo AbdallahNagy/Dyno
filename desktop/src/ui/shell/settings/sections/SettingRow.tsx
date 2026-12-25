@@ -7,23 +7,20 @@ interface SettingsGroupProps {
   title: string;
   hideTitle?: boolean;
   description?: ReactNode;
-  /** Sits to the right of the heading, such as a Refresh button. */
-  action?: ReactNode;
   children: ReactNode;
   className?: string;
 }
 
 /** Related settings under one heading, drawn as rows split by thin lines. */
-export function SettingsGroup({ title, hideTitle, description, action, children, className }: SettingsGroupProps) {
+export function SettingsGroup({ title, hideTitle, description, children, className }: SettingsGroupProps) {
   return (
     <section aria-label={title} className="flex flex-col gap-1">
-      {hideTitle && !description && !action ? null : (
+      {hideTitle && !description ? null : (
         <div className="flex items-end justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-0.5">
             {hideTitle ? null : <h4 className="text-sm font-semibold text-fg-strong">{title}</h4>}
             {description ? <p className="text-xs text-fg-muted">{description}</p> : null}
           </div>
-          {action ? <div className="shrink-0">{action}</div> : null}
         </div>
       )}
       <div className={cn("flex flex-col divide-y divide-line", className)}>

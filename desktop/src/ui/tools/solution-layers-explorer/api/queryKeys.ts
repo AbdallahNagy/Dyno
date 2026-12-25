@@ -1,5 +1,4 @@
 export const solutionLayersKeys = {
-  all: (connectionId: string) => ["solution-layers-explorer", connectionId] as const,
   componentTypes: (connectionId: string) =>
     ["solution-layers-explorer", connectionId, "component-types"] as const,
   tables: (connectionId: string) => ["solution-layers-explorer", connectionId, "tables"] as const,

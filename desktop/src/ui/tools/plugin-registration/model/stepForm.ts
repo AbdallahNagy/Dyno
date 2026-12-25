@@ -126,15 +126,6 @@ export function asyncAutoDeleteEnabled(mode: number): boolean {
   return mode === MODE_ASYNCHRONOUS;
 }
 
-export function filterLabel(filter: {
-  primaryEntity: string | null;
-  secondaryEntity: string | null;
-}): string {
-  const primary = isNoneEntity(filter.primaryEntity) ? "none" : filter.primaryEntity!;
-  const secondary = isNoneEntity(filter.secondaryEntity) ? "" : filter.secondaryEntity!;
-  return secondary ? `${primary} (${secondary})` : primary;
-}
-
 export function filtersForMessage(
   options: StepOptionsDto | undefined,
   messageId: string,

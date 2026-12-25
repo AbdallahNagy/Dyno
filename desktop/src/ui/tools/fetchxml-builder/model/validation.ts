@@ -77,7 +77,3 @@ export function validateTree(root: FilterGroup): ValidationError[] {
   walk(root);
   return errors;
 }
-
-export function isTreeValid(root: FilterGroup): boolean {
-  return validateTree(root).length === 0;
-}

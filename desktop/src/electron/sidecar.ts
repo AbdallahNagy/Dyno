@@ -89,10 +89,6 @@ export function stop(): void {
   killChild();
 }
 
-export function getHandle(): SidecarHandle | null {
-  return handle;
-}
-
 // ─── helpers ──────────────────────────────────────────────────────────────
 
 function killChild(): void {

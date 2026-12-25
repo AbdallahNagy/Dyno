@@ -19,9 +19,9 @@ import { TOOL_REGISTRY } from "../../src/ui/tools/registry";
 import { ConnectionsProvider } from "../../src/ui/shared/connections";
 import {
   StatusBarProvider,
-  useStatusBar,
   useToolStatus,
 } from "../../src/ui/shared/status";
+import { useStatusActions } from "../../src/ui/shared/status/useStatusActions";
 import { renderWithProviders } from "../support/render";
 import { legacyConnection } from "../support/desktopBridge";
 
@@ -50,7 +50,7 @@ function TabState() {
 }
 
 function StatusPublisher({ id, children }: { id: string; children: ReactNode }) {
-  const { clearStatus, setStatus } = useStatusBar();
+  const { clearStatus, setStatus } = useStatusActions();
 
   useEffect(() => {
     setStatus(id, children);

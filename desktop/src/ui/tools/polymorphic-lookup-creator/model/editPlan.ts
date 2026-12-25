@@ -171,12 +171,6 @@ export function editOperationOrder(plan: EditPlan): Array<"add" | "delete" | "up
   ];
 }
 
-export function managedLabel(isManaged: boolean | null): string {
-  if (isManaged === true) return "Managed";
-  if (isManaged === false) return "Unmanaged";
-  return "Unknown";
-}
-
 export function lookupSignature(entity: PolymorphicEntity, lookup: LookupColumn): string {
   const relationships = entity.manyToOne
     .filter((item) => item.referencingAttribute === lookup.logicalName)
