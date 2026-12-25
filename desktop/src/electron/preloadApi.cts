@@ -166,6 +166,16 @@ export function createPreloadApi(ipcRenderer: PreloadIpcRenderer, argv: readonly
     setCrashReportsEnabled: (enabled: boolean) => ipcRenderer.invoke("app-settings-set-crash-reports", enabled),
     openSettingsFolder: (folder: string) => ipcRenderer.invoke("app-settings-open-folder", folder),
     chooseFolder: (title: string) => ipcRenderer.invoke("dialog-choose-folder", title),
+    openTextFile: (request: {
+      title?: string;
+      filters?: Array<{ name: string; extensions: string[] }>;
+    }) => ipcRenderer.invoke("dialog-open-text-file", request),
+    saveTextFile: (request: {
+      title?: string;
+      suggestedName: string;
+      content: string;
+      filters?: Array<{ name: string; extensions: string[] }>;
+    }) => ipcRenderer.invoke("dialog-save-text-file", request),
     onOpenAgents: (callback: () => void) => {
       const listener = () => callback();
       ipcRenderer.on("open-agents", listener);

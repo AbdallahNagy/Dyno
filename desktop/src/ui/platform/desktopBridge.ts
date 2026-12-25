@@ -205,6 +205,26 @@ export interface CommunityToolFileFilter {
 /** A file a community tool opened: its name and text, never its path. */
 export type CommunityToolOpenFileResult = { name: string; content: string } | { error: string };
 
+export interface TextFileFilter {
+  name: string;
+  extensions: string[];
+}
+
+export interface OpenTextFileRequest {
+  title?: string;
+  filters?: TextFileFilter[];
+}
+
+export interface SaveTextFileRequest {
+  title?: string;
+  suggestedName: string;
+  content: string;
+  filters?: TextFileFilter[];
+}
+
+/** A file a built-in tool opened: its name and text, never its path. */
+export type OpenTextFileResult = { name: string; content: string } | { error: string };
+
 /** A dyno:// link asked to open a tool. Mirrors DeepLinkRequest in src/electron/deepLink.ts. */
 export interface DeepLinkRequest {
   toolId: "attribute-explorer" | "fetchxml-builder" | "fetchxml-tester";
@@ -308,6 +328,10 @@ export interface DesktopBridge {
   openSettingsFolder(folder: SettingsFolder): Promise<void>;
   /** Asks for a folder. `null` when the user cancels. */
   chooseFolder(title: string): Promise<string | null>;
+  /** Asks for a file and reads it as text. `null` when the user cancels. */
+  openTextFile(request: OpenTextFileRequest): Promise<OpenTextFileResult | null>;
+  /** Asks where to save and writes the text. `false` when the user cancels. */
+  saveTextFile(request: SaveTextFileRequest): Promise<boolean>;
   /** An agent call needs the user's answer. */
   onMcpApprovalPresent(callback: (request: McpApprovalRequest) => void): () => void;
   /** An approval request was answered elsewhere or gave up; take its dialog down. */
@@ -401,6 +425,8 @@ export const desktopBridge: DesktopBridge = {
   setCrashReportsEnabled: (enabled) => bridge().setCrashReportsEnabled(enabled),
   openSettingsFolder: (folder) => bridge().openSettingsFolder(folder),
   chooseFolder: (title) => bridge().chooseFolder(title),
+  openTextFile: (request) => bridge().openTextFile(request),
+  saveTextFile: (request) => bridge().saveTextFile(request),
   onMcpApprovalPresent: (callback) => bridge().onMcpApprovalPresent(callback),
   onMcpApprovalDismiss: (callback) => bridge().onMcpApprovalDismiss(callback),
   respondMcpApproval: (id, allow) => bridge().respondMcpApproval(id, allow),

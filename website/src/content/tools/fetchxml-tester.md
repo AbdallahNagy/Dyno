@@ -9,7 +9,7 @@ features:
   - See the row count and whether more records exist
   - Show formatted values instead of raw values
   - Click a result row to open the record in the browser
-  - Save queries to a local library and search it later
+  - Save named queries into collections, keep a run order, and import or export them
 ---
 
 ## Run FetchXML exactly as written
@@ -24,7 +24,7 @@ Turn on **Show formatted values** to see option labels, lookup names, and format
 
 ## A library of your queries
 
-Save a query with a description and it goes into a local library on your machine. Search the library by table, description, query text, or environment, and load a saved query with a double click. You can see the queries for the current environment or for all of them.
+Save a query with a name and optional description. Group related queries into a collection, put them in the order you want to run them, and search by name, table, description, query text, collection, or environment. Export a collection or the whole library to a JSON file and import it on another machine. You can see the queries for the current environment or for all of them.
 
 ## When to use it
 

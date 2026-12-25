@@ -28,12 +28,27 @@ export interface EntityView {
   fetchXml: string;
 }
 
+export interface QueryCollection {
+  id: string;
+  name: string;
+}
+
 export interface SavedQuery {
   id: string;
+  name: string;
   table: string;
   description: string;
   environment: string;
   connectionId: string;
   fetchXml: string;
   savedAt: string;
+  /** `null` when the query is ungrouped. */
+  collectionId: string | null;
+  /** Position inside its collection, or among ungrouped queries. */
+  order: number;
+}
+
+export interface QueryLibrary {
+  collections: QueryCollection[];
+  queries: SavedQuery[];
 }
