@@ -98,6 +98,8 @@ describe("createPreloadApi", () => {
     ["setCrashReportsEnabled", [false], "app-settings-set-crash-reports", [false]],
     ["openSettingsFolder", ["data"], "app-settings-open-folder", ["data"]],
     ["chooseFolder", ["Choose"], "dialog-choose-folder", ["Choose"]],
+    ["openTextFile", [{ title: "Import", filters: [{ name: "JSON", extensions: ["json"] }] }], "dialog-open-text-file", [{ title: "Import", filters: [{ name: "JSON", extensions: ["json"] }] }]],
+    ["saveTextFile", [{ suggestedName: "library.json", content: "{}" }], "dialog-save-text-file", [{ suggestedName: "library.json", content: "{}" }]],
     ["respondMcpApproval", ["req-1", true], "mcp-approval-respond", ["req-1", true]],
     ["getPendingMcpApproval", [], "mcp-approval-pending", []],
     ["takeAddConnectionPrefill", [], "take-add-connection-prefill", []],
@@ -337,6 +339,8 @@ describe("createPreloadApi", () => {
       "setCrashReportsEnabled",
       "openSettingsFolder",
       "chooseFolder",
+      "openTextFile",
+      "saveTextFile",
       "onOpenAgents",
     ]);
   });

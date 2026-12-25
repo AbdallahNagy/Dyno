@@ -229,8 +229,11 @@ describe("FetchXML Tester", () => {
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       expect(screen.getByRole("heading", { name: "Save query" })).toBeInTheDocument();
     });
-    fireEvent.change(screen.getByRole("textbox", { name: "Query description" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
       target: { value: "Named accounts" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Query description" }), {
+      target: { value: "Owner accounts" },
     });
     await waitFor(() => {
       const saveButtons = screen.getAllByRole("button", { name: "Save" });
@@ -241,16 +244,71 @@ describe("FetchXML Tester", () => {
     fireEvent.change(screen.getByPlaceholderText("Search saved queries"), {
       target: { value: "Named accounts" },
     });
-    expect(screen.getByText("account")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("account"));
+    expect(screen.getByText("Named accounts")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Named accounts"));
     setCodeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }), "<fetch><entity name=\"contact\" /></fetch>");
-    fireEvent.click(screen.getByText("account"));
+    fireEvent.click(screen.getByText("Named accounts"));
     expect(
       codeEditorValue(screen.getByRole("textbox", { name: "FetchXML" })),
     ).toContain("<!-- owner -->");
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete account saved query" }));
-    expect(screen.getByText("No matching queries")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete Named accounts" }));
+    expect(screen.getByText("No saved queries")).toBeInTheDocument();
+  });
+
+  it("keeps collection order and round-trips an exported library", async () => {
+    const savedFiles: string[] = [];
+    renderTool({
+      ...toolBridge,
+      saveTextFile: async (request: { content: string }) => {
+        savedFiles.push(request.content);
+        return true;
+      },
+      openTextFile: async () => ({ name: "library.json", content: savedFiles[0] ?? "" }),
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "New collection" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
+      target: { value: "Deployment" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByRole("region", { name: "Deployment" })).toBeInTheDocument();
+
+    const editor = screen.getByRole("textbox", { name: "FetchXML" });
+    setCodeEditorValue(editor, "<fetch><entity name=\"account\"><attribute name=\"name\" /></entity></fetch>");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Accounts" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Collection" }), { target: { value: screen.getByRole("option", { name: "Deployment" }).getAttribute("value") } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save" }).at(-1)!);
+    expect(await screen.findByText("Accounts")).toBeInTheDocument();
+
+    setCodeEditorValue(editor, "<fetch><entity name=\"contact\"><attribute name=\"fullname\" /></entity></fetch>");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Contacts" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Collection" }), { target: { value: screen.getByRole("option", { name: "Deployment" }).getAttribute("value") } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save" }).at(-1)!);
+    expect(await screen.findByText("Contacts")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Move Contacts up" }));
+    const deployment = screen.getByRole("region", { name: "Deployment" });
+    expect(within(deployment).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      expect.stringContaining("1Contacts"),
+      expect.stringContaining("2Accounts"),
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(await screen.findByText("Query library exported.")).toBeInTheDocument();
+    expect(savedFiles[0]).toContain("\"name\": \"Contacts\"");
+    expect(savedFiles[0]).not.toContain("connectionId");
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Contacts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Accounts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    const importDialog = await screen.findByRole("dialog", { name: "Import queries" });
+    fireEvent.click(within(importDialog).getByRole("button", { name: "Import" }));
+    expect(await screen.findByText("Queries imported.")).toBeInTheDocument();
+    expect(screen.getByText("Contacts")).toBeInTheDocument();
+    expect(screen.getByText("Accounts")).toBeInTheDocument();
   });
 
   it("loads a launched view's FetchXML without running it", async () => {

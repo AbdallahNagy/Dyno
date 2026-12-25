@@ -421,6 +421,12 @@ app.whenReady().then(async () => {
     ipcMain,
     getMainWindow: () => mainWindow,
     showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
+    showSaveDialog: (window, options) => dialog.showSaveDialog(window, options),
+    files: {
+      size: async (path) => (await stat(path)).size,
+      readText: (path) => readFile(path, "utf-8"),
+      writeText: (path, content) => writeFile(path, content, "utf-8"),
+    },
   });
 
   await connectionIpc.registerRestoredOnPremises();
