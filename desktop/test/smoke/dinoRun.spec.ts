@@ -47,6 +47,26 @@ test("the dino opens Dino Run in its own window, and leaves when thrown out", as
     await game.keyboard.press("Space");
     await expect(game.getByRole("heading", { name: "Dino Run" })).toBeHidden();
     await expect(main.getByRole("button", { name: dino })).toBeHidden();
+
+    // Paused, it stops drawing; Space carries on.
+    await game.keyboard.press("KeyP");
+    await expect(game.getByRole("heading", { name: /^Paused/ })).toBeVisible();
+    const framesIn = (ms: number) =>
+      game.evaluate(async (ms) => {
+        const original = window.requestAnimationFrame;
+        let frames = 0;
+        window.requestAnimationFrame = (callback) => {
+          frames++;
+          return original.call(window, callback);
+        };
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        window.requestAnimationFrame = original;
+        return frames;
+      }, ms);
+    await expect.poll(() => framesIn(400)).toBe(0);
+    await game.keyboard.press("Space");
+    await expect(game.getByRole("heading", { name: /^Paused/ })).toBeHidden();
+    expect(await framesIn(400)).toBeGreaterThan(5);
     expect(await main.getByRole("tab").count()).toBe(tabs);
 
     // Close: it comes home.

@@ -1,0 +1,18 @@
+{
+  "id": "read-delete-behaviour",
+  "description": "Reads the cascade behaviour of a relationship and explains what it means.",
+  "suite": "capability",
+  "tags": [
+    "read",
+    "schema"
+  ],
+  "readOnly": true,
+  "prompt": "In {target}, if someone deletes an Eval Project record, what happens to its Eval Task records: are they deleted too, kept with an empty project, or is the delete refused? Find out from the configuration; do not try it. End your reply with a line \"ANSWER: DELETED, KEPT or REFUSED\".",
+  "checks": [],
+  "answer": [
+    {
+      "description": "the cascade",
+      "equals": "DELETED"
+    }
+  ]
+}

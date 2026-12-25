@@ -114,7 +114,7 @@ A development build (`npm run dev`, or any unpackaged run) never asks on the `PL
 
 Record deletes and component removal are separate groups, so allowing one never allows the other.
 
-The server also offers guides as MCP resources, which tool descriptions point to. `dyno://guides/cloud-flows` explains the `flow_apply` spec: the definition, connection references, and what to do when a connector needs a sign-in. An agent cannot create connections: a flow whose connection references have no connection stays off, and the result names the connectors to sign in to in the maker portal. `dyno://guides/classic-workflows` explains the `process_apply` spec: triggers, steps, values and conditions, and how a process read with `inspect_solution` is sent back. `dyno://guides/business-process-flows` explains the `bpf_apply` spec: stages, data steps, activation and the table that holds each record's progress.
+The server also offers guides as MCP resources, which tool descriptions point to. `dyno://guides/cloud-flows` explains the `flow_apply` spec: the definition, connection references, and what to do when a connector needs a sign-in. A flow whose connection references have no connection stays off, and the result names each reference and its connector; `connection_apply` creates the connection and `config_apply` binds it. `dyno://guides/classic-workflows` explains the `process_apply` spec: triggers, steps, values and conditions, and how a process read with `inspect_solution` is sent back. `dyno://guides/business-process-flows` explains the `bpf_apply` spec: stages, data steps, activation and the table that holds each record's progress.
 
 ### How a change runs
 

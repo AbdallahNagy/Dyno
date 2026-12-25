@@ -30,7 +30,15 @@ let handle: SidecarHandle | null = null;
 let child: ChildProcess | null = null;
 let stopping = false;
 
+// The packaged executable starts in a few seconds. In development `dotnet run`
+// may still restore and compile the API before it starts listening, so allow
+// more time there (`npm run dev` prebuilds the API, but other launchers may not).
 const READY_TIMEOUT_MS = 30_000;
+const DEV_READY_TIMEOUT_MS = 180_000;
+
+export function readyTimeoutMs(dev: boolean = isDev()): number {
+  return dev ? DEV_READY_TIMEOUT_MS : READY_TIMEOUT_MS;
+}
 
 /** Resolves once the sidecar is bound and ready to accept requests. */
 export async function start(): Promise<SidecarHandle> {
@@ -64,13 +72,26 @@ export async function start(): Promise<SidecarHandle> {
     child = null;
   });
 
-  await waitForReady(child);
+  try {
+    await waitForReady(child, readyTimeoutMs());
+  } catch (err) {
+    // A failed start must not leave the process behind (for example a
+    // `dotnet run` that is still building after the timeout).
+    killChild();
+    throw err;
+  }
   handle = { baseUrl, secret };
   return handle;
 }
 
 /** Terminates the sidecar process. Safe to call multiple times. */
 export function stop(): void {
+  killChild();
+}
+
+// ─── helpers ──────────────────────────────────────────────────────────────
+
+function killChild(): void {
   stopping = true;
   if (!child || child.exitCode !== null) return;
   try {
@@ -79,8 +100,6 @@ export function stop(): void {
     console.error("[sidecar] kill failed:", err);
   }
 }
-
-// ─── helpers ──────────────────────────────────────────────────────────────
 
 function pickFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -146,7 +165,7 @@ function resolveSpawn(port: number, secret: string): {
   };
 }
 
-function waitForReady(proc: ChildProcess): Promise<void> {
+function waitForReady(proc: ChildProcess, timeoutMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
     let settled = false;
     const finish = (err?: Error) => {
@@ -156,10 +175,7 @@ function waitForReady(proc: ChildProcess): Promise<void> {
       if (err) reject(err); else resolve();
     };
 
-    const timer = setTimeout(
-      () => finish(new Error(`Sidecar did not become ready within ${READY_TIMEOUT_MS}ms.`)),
-      READY_TIMEOUT_MS
-    );
+    const timer = setTimeout(() => finish(new Error(readyTimeoutMessage(timeoutMs))), timeoutMs);
 
     let buffered = "";
     proc.stdout?.on("data", (chunk: Buffer) => {
@@ -171,4 +187,11 @@ function waitForReady(proc: ChildProcess): Promise<void> {
     );
     proc.once("error", finish);
   });
+}
+
+export function readyTimeoutMessage(timeoutMs: number, dev: boolean = isDev()): string {
+  const message = `Sidecar did not become ready within ${timeoutMs}ms.`;
+  return dev
+    ? `${message} The API may still have been building. Run \`npm run build:api:dev\` from desktop/, then start again.`
+    : message;
 }

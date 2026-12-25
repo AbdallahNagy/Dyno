@@ -51,16 +51,16 @@ jobs:
 
       - name: Check changelog
         run: |
-          node --test ../scripts/changelog.test.mjs ../scripts/refresh-update-info.test.mjs
+          node --test ../scripts/changelog.test.mjs ../scripts/refresh-update-info.test.mjs ../scripts/live/dyno-dev.test.mjs
           node ../scripts/changelog.mjs check
 
       - name: Install dependencies
         run: npm ci
 
       # The smoke test starts the sidecar with `dotnet run`. On a cold runner
-      # that compiles the API first, which can outlast the sidecar's 30 s
-      # ready timeout and leave the app stuck on its startup error dialog.
-      # Building here makes the smoke test's `dotnet run` an up-to-date check.
+      # that compiles the API first, which eats into the sidecar's ready
+      # timeout. Building here makes the smoke test's `dotnet run` an
+      # up-to-date check.
       - name: Build sidecar
         run: dotnet build ../api/Dyno/Dyno.Api/Dyno.Api.csproj
 

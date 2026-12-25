@@ -1,0 +1,231 @@
+{
+  "id": "build-small-app",
+  "description": "A whole request in plain words: a table, its form, a view and an app that work together.",
+  "suite": "capability",
+  "tags": [
+    "schema",
+    "ui",
+    "end-to-end"
+  ],
+  "prompt": "In {target}, in the solution {solution}, build a small app for tracking equipment inspections. I need a table Eval Inspection {Id} with the inspection date (date only, required), the inspector's name, a result (Pass, Fail or Follow-up) and the Eval Project it belongs to. Put all of these on its main form. Add a view Eval Failed {Id} that lists only the failed inspections. Finish with a model-driven app {prefix}_EvalInspect{Id} named Eval Inspections {Id} that has the table in its navigation.",
+  "reference": [
+    {
+      "tool": "table_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": {
+          "schemaName": "{prefix}_EvalInspection{Id}",
+          "displayName": "Eval Inspection {Id}",
+          "pluralName": "Eval Inspections {Id}"
+        },
+        "columns": [
+          {
+            "schemaName": "{prefix}_InspectionDate",
+            "type": "dateonly",
+            "displayName": "Inspection Date",
+            "requiredLevel": "required"
+          },
+          {
+            "schemaName": "{prefix}_Inspector",
+            "type": "text",
+            "displayName": "Inspector"
+          },
+          {
+            "schemaName": "{prefix}_Result",
+            "type": "choice",
+            "displayName": "Result",
+            "options": [
+              {
+                "label": "Pass",
+                "value": 100000000
+              },
+              {
+                "label": "Fail",
+                "value": 100000001
+              },
+              {
+                "label": "Follow-up",
+                "value": 100000002
+              }
+            ]
+          },
+          {
+            "schemaName": "{prefix}_ProjectId",
+            "type": "lookup",
+            "displayName": "Project",
+            "target": "{prefix}_evalproject"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "form_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": "{prefix}_evalinspection{id}",
+        "form": "Information",
+        "formType": "main",
+        "layout": {
+          "tabs": [
+            {
+              "name": "general",
+              "label": "General",
+              "sections": [
+                {
+                  "name": "main",
+                  "label": "Main",
+                  "fields": [
+                    "{prefix}_name",
+                    "{prefix}_inspectiondate",
+                    "{prefix}_inspector",
+                    "{prefix}_result",
+                    "{prefix}_projectid"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tool": "view_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": "{prefix}_evalinspection{id}",
+        "type": "public",
+        "name": "Eval Failed {Id}",
+        "columns": [
+          {
+            "name": "{prefix}_name"
+          }
+        ],
+        "filter": {
+          "conditions": [
+            {
+              "column": "{prefix}_result",
+              "operator": "eq",
+              "value": "100000001"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "tool": "app_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "uniqueName": "{prefix}_EvalInspect{Id}",
+        "name": "Eval Inspections {Id}",
+        "tables": [
+          {
+            "table": "{prefix}_evalinspection{id}"
+          }
+        ],
+        "siteMap": {
+          "areas": [
+            {
+              "title": "Main",
+              "groups": [
+                {
+                  "title": "Work",
+                  "subareas": [
+                    {
+                      "table": "{prefix}_evalinspection{id}"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the result has three options",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalinspection{id}"
+      },
+      "path": "result.columns[type=choice].options.length",
+      "equals": 3
+    },
+    {
+      "description": "the date is required",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalinspection{id}"
+      },
+      "path": "result.columns[type=dateonly].requiredLevel",
+      "equals": "required"
+    },
+    {
+      "description": "it links to Eval Project",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalinspection{id}"
+      },
+      "path": "result.columns[target={prefix}_evalproject].type",
+      "equals": "lookup"
+    },
+    {
+      "description": "the view filters",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "view",
+        "table": "{prefix}_evalinspection{id}",
+        "name": "Eval Failed {Id}"
+      },
+      "path": "result.filter.conditions.length",
+      "atLeast": 1
+    },
+    {
+      "description": "a main form shows the project",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='systemform'><attribute name='objecttypecode'/><filter><condition attribute='type' operator='eq' value='2'/><condition attribute='formxml' operator='like' value='%datafieldname=\"{prefix}_%project%'/></filter></entity></fetch>",
+        "pageSize": 500
+      },
+      "path": "records",
+      "matches": "{prefix}_evalinspection{id}"
+    },
+    {
+      "description": "the app has the table",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "sitemap",
+        "name": "{prefix}_EvalInspect{Id}"
+      },
+      "path": "result.sitemapxml",
+      "matches": "{prefix}_evalinspection{id}"
+    }
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "app",
+        "name": "{prefix}_EvalInspect{Id}"
+      }
+    },
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "sitemap",
+        "name": "{prefix}_EvalInspect{Id}"
+      }
+    },
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalinspection{id}"
+      }
+    }
+  ]
+}

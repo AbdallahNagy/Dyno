@@ -59,6 +59,10 @@ const GONE_KEY = "dyno.dino.gone";
 const TIPS_KEY = "dyno.dino.tips";
 /** The dino's own small canvas, and where its feet are on it. */
 const BOX = { width: 128, height: 100, x: 64, y: 78 };
+/** Pause between two everyday frames, in ms. With the wait for the next screen refresh that is about 30 a second. */
+const FRAME_GAP = 25;
+/** Too fast, or too close to the pointer, for that. */
+const EVERY_FRAME: Mode[] = ["held", "fly", "leap"];
 const AT_HOME: Mode[] = ["walk", "idle", "hop", "chase", "sniff", "sleep"];
 const DINO_LABEL = "Dyno dino. Enter plays Dino Run, Delete sends it away.";
 const EGG_LABEL = "Bring the dino back";
@@ -153,6 +157,8 @@ export function startDino(source: ConnectionSource | undefined): void {
   const floor = () => window.innerHeight - STATUS_BAR;
   const nest = () => ({ x: home().x1 + 6, y: home().y });
   const isHome = () => AT_HOME.includes(mode);
+  /** Nobody is looking: Dyno is not the window in use, there is no connection, or somebody is typing. */
+  const isQuiet = () => connection === "none" || performance.now() < quietUntil || !document.hasFocus();
 
   function measure(now: number) {
     if (now - measuredAt < 100) return;
@@ -194,7 +200,7 @@ export function startDino(source: ConnectionSource | undefined): void {
   /* ---------- what it does when nobody bothers it: mostly nap ---------- */
   function nextIdea() {
     const { x0, x1 } = home();
-    if (isCalm() || connection === "none" || performance.now() < quietUntil) return enter("sleep", 12);
+    if (isCalm() || isQuiet()) return enter("sleep", 12);
     if (++ideas > 6) {
       ideas = 0;
       return enter("sleep", 25 + Math.random() * 45);
@@ -376,6 +382,10 @@ export function startDino(source: ConnectionSource | undefined): void {
     },
     { capture: true, passive: true },
   );
+  // Off to another app: nap until Dyno is back in use. Focus moving into a frame inside Dyno also blurs the window.
+  window.addEventListener("blur", () => {
+    if (isHome() && mode !== "sleep" && !document.hasFocus()) enter("sleep", 12);
+  });
   // The game does not outlive Dyno's own window.
   window.addEventListener("pagehide", () => game?.close());
 
@@ -524,7 +534,7 @@ export function startDino(source: ConnectionSource | undefined): void {
         }
         break;
       case "sleep":
-        if (!isCalm() && connection !== "none" && performance.now() > quietUntil && t > wait) {
+        if (!isCalm() && !isQuiet() && t > wait) {
           ideas = 0;
           enter("hop", 0.8);
         }
@@ -755,14 +765,14 @@ export function startDino(source: ConnectionSource | undefined): void {
     }
   }
 
-  /* ---------- the loop: every frame while something moves, a few times a second otherwise ---------- */
+  /* ---------- the loop: every frame in your hands or in flight, about 30 a second otherwise, a few at rest ---------- */
   let last = performance.now(),
     timer = 0,
     queued = 0;
   function frame(now: number) {
     queued = 0;
     const resting = (mode === "sleep" || mode === "gone" || mode === "game" || layer.hidden) && !bits.length && sayLeft <= 0;
-    const dt = Math.min(resting ? 0.5 : 0.034, Math.max(0, now - last) / 1000);
+    const dt = Math.min(resting ? 0.5 : 0.05, Math.max(0, now - last) / 1000);
     last = now;
     measure(now);
     // No open sidebar, no dino. In flight it may finish its trip.
@@ -773,8 +783,9 @@ export function startDino(source: ConnectionSource | undefined): void {
       place(dt);
       if (!pet.hidden) drawPet(bodyContext as Ctx, now, dt);
     }
-    if (resting) timer = window.setTimeout(wake, mode === "sleep" && !layer.hidden ? 90 : 300);
-    else wake();
+    if (queued) return; // something just changed, and the next frame is on its way
+    if (EVERY_FRAME.includes(mode)) return wake();
+    timer = window.setTimeout(wake, !resting ? FRAME_GAP : mode === "sleep" && !layer.hidden ? 90 : 300);
   }
   function wake() {
     window.clearTimeout(timer);

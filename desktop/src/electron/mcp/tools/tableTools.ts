@@ -28,7 +28,7 @@ export const inspectSchema: AgentTool = {
   group: "read",
   title: "Inspect the schema",
   description:
-    "Read-only. Describes one table, column, relationship, key, global choice or role by name, or lists them with a filter. A table or column comes back in the shape table_apply takes, so you can change it and apply it. column, relationship and key need table.",
+    "Read-only. Describes one table, column, relationship, key, global choice or role by name, or lists them with a filter. A table or column comes back in the shape table_apply takes, so you can change it and apply it. column, relationship and key need table. A relationship also says what deleting a row does to the rows that point to it.",
   inputSchema: {
     type: "object",
     properties: {

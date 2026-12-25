@@ -16,7 +16,10 @@ export function useDeepLinks(openTool: (toolId: string, options?: OpenToolOption
     const take = () => {
       void desktopBridge.takeDeepLinkRequest().then((request) => {
         if (disposed || !request) return;
-        openToolRef.current(request.toolId, { connectionId: request.connectionId, launch: { table: request.table } });
+        openToolRef.current(request.toolId, {
+          connectionId: request.connectionId,
+          launch: request.view ? { table: request.table, view: request.view } : { table: request.table },
+        });
       });
     };
     const unsubscribe = desktopBridge.onDeepLinkRequest(take);

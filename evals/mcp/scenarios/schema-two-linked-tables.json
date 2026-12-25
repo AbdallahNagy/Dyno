@@ -1,0 +1,138 @@
+{
+  "id": "schema-two-linked-tables",
+  "description": "Two new tables where one looks up to the other: the order matters.",
+  "suite": "capability",
+  "tags": [
+    "schema"
+  ],
+  "prompt": "In {target}, in the solution {solution}, create two tables: Eval Shipment {Id} with a lookup Carrier (schema name {prefix}_Carrier) to the second table, and Eval Carrier {Id} with an email column Contact Email. A carrier that has shipments must not be deletable.",
+  "reference": [
+    {
+      "tool": "table_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": {
+          "schemaName": "{prefix}_EvalCarrier{Id}",
+          "displayName": "Eval Carrier {Id}",
+          "pluralName": "Eval Carriers {Id}"
+        },
+        "columns": [
+          {
+            "schemaName": "{prefix}_ContactEmail",
+            "type": "text",
+            "displayName": "Contact Email",
+            "format": "email"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "table_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": {
+          "schemaName": "{prefix}_EvalShipment{Id}",
+          "displayName": "Eval Shipment {Id}",
+          "pluralName": "Eval Shipments {Id}"
+        },
+        "columns": [
+          {
+            "schemaName": "{prefix}_Carrier",
+            "type": "lookup",
+            "displayName": "Carrier",
+            "target": "{prefix}_evalcarrier{id}",
+            "relationshipBehavior": "restrictDelete"
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the lookup points to the carrier",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalshipment{id}"
+      },
+      "path": "result.columns[displayName=Carrier].target",
+      "equals": "{prefix}_evalcarrier{id}"
+    },
+    {
+      "description": "the email column is an email",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalcarrier{id}"
+      },
+      "path": "result.columns[displayName=Contact Email].format",
+      "equals": "email"
+    },
+    {
+      "description": "the used carrier could not be deleted",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evalcarrier{id}'><attribute name='{prefix}_evalcarrier{id}id'/><filter><condition attribute='{prefix}_name' operator='eq' value='Used {Id}'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 1
+    }
+  ],
+  "probe": [
+    {
+      "tool": "records_write",
+      "arguments": {
+        "operations": [
+          {
+            "op": "upsert",
+            "table": "{prefix}_evalcarrier{id}",
+            "id": "e7a1000b-0000-4000-8000-000000000001",
+            "values": {
+              "{prefix}_name": "Used {Id}"
+            }
+          },
+          {
+            "op": "create",
+            "table": "{prefix}_evalshipment{id}",
+            "values": {
+              "{prefix}_name": "Box {Id}",
+              "{prefix}_carrier": {
+                "$type": "EntityReference",
+                "logicalName": "{prefix}_evalcarrier{id}",
+                "id": "e7a1000b-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tool": "records_delete",
+      "arguments": {
+        "records": [
+          {
+            "table": "{prefix}_evalcarrier{id}",
+            "id": "e7a1000b-0000-4000-8000-000000000001"
+          }
+        ]
+      },
+      "fails": true
+    }
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalshipment{id}"
+      }
+    },
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalcarrier{id}"
+      }
+    }
+  ]
+}

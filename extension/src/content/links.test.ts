@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { FormInfo } from '../bridge/protocol'
-import { dynoUrl, makerPortalUrl } from './links'
+import type { FormInfo, ViewInfo } from '../bridge/protocol'
+import { dynoUrl, dynoViewUrl, makerPortalUrl, makerPortalViewsUrl } from './links'
 
 const env = '69434523-cfd5-ebdb-9400-9950ed8b4841'
 const tableId = '5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7'
+const viewId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
 const online: FormInfo = { entityName: 'dyt_rental', org: { url: 'https://contoso.crm4.dynamics.com', environmentId: env }, tableId, tableLookup: 'done' }
+const view: ViewInfo = { ...online, viewId, viewType: 'savedquery' }
 
 describe('makerPortalUrl', () => {
   it('opens the table in the Default Solution', () => {
@@ -38,5 +40,37 @@ describe('dynoUrl', () => {
 
   it('needs the org URL', () => {
     expect(dynoUrl({ ...online, org: null })).toBeNull()
+  })
+})
+
+describe('makerPortalViewsUrl', () => {
+  it('opens the table Views list in the Default Solution', () => {
+    expect(makerPortalViewsUrl(online)).toBe(
+      `https://make.powerapps.com/environments/${env}/solutions/fd140aaf-4df4-11dd-bd17-0019b9312238/entities/${tableId}/views`,
+    )
+  })
+
+  it('is null on-premises, like the table link', () => {
+    expect(makerPortalViewsUrl({ ...online, org: { url: 'https://crm.contoso.com', environmentId: null } })).toBeNull()
+  })
+})
+
+describe('dynoViewUrl', () => {
+  it('opens FetchXML Builder or FetchXML Tester on the view', () => {
+    const builder = new URL(dynoViewUrl(view, 'fetchxml-builder')!)
+    expect(Object.fromEntries(builder.searchParams)).toEqual({
+      org: 'https://contoso.crm4.dynamics.com',
+      table: 'dyt_rental',
+      tool: 'fetchxml-builder',
+      view: viewId,
+      viewType: 'savedquery',
+    })
+    const tester = new URL(dynoViewUrl({ ...view, viewType: 'userquery' }, 'fetchxml-tester')!)
+    expect(tester.searchParams.get('tool')).toBe('fetchxml-tester')
+    expect(tester.searchParams.get('viewType')).toBe('userquery')
+  })
+
+  it('needs the org URL', () => {
+    expect(dynoViewUrl({ ...view, org: null }, 'fetchxml-builder')).toBeNull()
   })
 })

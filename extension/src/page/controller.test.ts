@@ -3,14 +3,17 @@ import { isToContent, type FieldInfo, type LensState } from '../bridge/protocol'
 import { fakeAttribute, fakeControl, fakeForm, type FakeAttribute } from '../test/fakeXrm'
 import { startController, type Controller } from './controller'
 import { fakeDom } from '../test/fakeDom'
-import type { FormContext } from './xrm'
+import type { DetectedView, FormContext } from './xrm'
 
 let controller: Controller | null = null
 const ENV = '6f2e1a0b-1c2d-4e5f-8a9b-0c1d2e3f4a5b'
 const TABLE = '5de4cdc8-3ff4-421f-ad8f-4419b0f2bfb7'
+const VIEW = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+const OTHER_VIEW = 'ffffffff-1111-2222-3333-444444444444'
 
-function start(initialForm: FormContext | null) {
+function start(initialForm: FormContext | null, initialView: DetectedView | null = null) {
   let form = initialForm
+  let view = initialView
   const posted: LensState[] = []
   const fieldLists: FieldInfo[][] = []
   const win = window
@@ -20,13 +23,14 @@ function start(initialForm: FormContext | null) {
     else fieldLists.push(data.fields)
   })
   const dom = fakeDom()
-  controller = startController({ win, getForm: () => form, dom, intervalMs: 60_000 })
+  controller = startController({ win, getForm: () => form, getView: () => view, dom, intervalMs: 60_000 })
   return {
     controller,
     dom,
     posted,
     fieldLists,
     setForm: (next: FormContext | null) => (form = next),
+    setView: (next: DetectedView | null) => (view = next),
   }
 }
 
@@ -40,6 +44,60 @@ describe('startController', () => {
   it('reports no form on a page without one', () => {
     const { posted } = start(null)
     expect(posted.at(-1)?.form).toBeNull()
+    expect(posted.at(-1)?.view).toBeNull()
+  })
+
+  it('reports the open view when no form is open', () => {
+    const { posted } = start(null, { entityName: 'account', viewId: VIEW, viewType: 'savedquery' })
+    expect(posted.at(-1)?.form).toBeNull()
+    expect(posted.at(-1)?.view).toEqual({
+      entityName: 'account',
+      org: null,
+      tableId: null,
+      tableLookup: 'idle',
+      viewId: VIEW,
+      viewType: 'savedquery',
+    })
+  })
+
+  it('resets when the user switches view, opens a record, or goes back', () => {
+    const { controller, setForm, setView } = start(null, { entityName: 'account', viewId: VIEW, viewType: 'savedquery' })
+    expect(controller.state().view?.viewId).toBe(VIEW)
+
+    setView({ entityName: 'account', viewId: OTHER_VIEW, viewType: 'userquery' })
+    controller.tick()
+    expect(controller.state().view).toMatchObject({ viewId: OTHER_VIEW, viewType: 'userquery' })
+    expect(controller.state().form).toBeNull()
+
+    setForm(fakeForm({ entityName: 'account', id: '{A}' }))
+    setView(null)
+    controller.tick()
+    expect(controller.state().form).toMatchObject({ entityName: 'account' })
+    expect(controller.state().view).toBeNull()
+
+    setForm(null)
+    setView({ entityName: 'account', viewId: VIEW, viewType: 'savedquery' })
+    controller.tick()
+    expect(controller.state().form).toBeNull()
+    expect(controller.state().view).toMatchObject({ viewId: VIEW, viewType: 'savedquery' })
+  })
+
+  it('looks up the table id for the open view', async () => {
+    const org = { url: 'https://contoso.crm.dynamics.com', environmentId: ENV }
+    vi.spyOn(window, 'postMessage').mockImplementation(() => undefined)
+    const getTableId = vi.fn(async () => TABLE)
+    controller = startController({
+      win: window,
+      getForm: () => null,
+      getView: () => ({ entityName: 'account', viewId: VIEW, viewType: 'savedquery' }),
+      getOrg: () => org,
+      getTableId,
+      dom: fakeDom(),
+      intervalMs: 60_000,
+    })
+    controller.handle({ type: 'find-table-id' })
+    await vi.waitFor(() => expect(controller?.state().view).toMatchObject({ tableId: TABLE, tableLookup: 'done' }))
+    expect(getTableId).toHaveBeenCalledWith('https://contoso.crm.dynamics.com', 'account')
   })
 
   it('reports the open form and answers hello', () => {

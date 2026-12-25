@@ -121,7 +121,7 @@ vi.mock("../../src/electron/storage.js", () => ({
   loadState: loadStateMock,
   saveState: saveStateMock,
 }));
-vi.mock("../../src/electron/utils.js", () => ({ isDev: () => false }));
+vi.mock("../../src/electron/utils.js", () => ({ isDev: () => false, devServerUrl: () => "http://localhost:5123" }));
 vi.mock("../../src/electron/theme.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/electron/theme.js")>()),
   initializeTheme: () => "system",

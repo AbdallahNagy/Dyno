@@ -12,11 +12,12 @@ namespace Dyno.Api.Tests.Tools.Agent.Components;
 public sealed class DuplicateRuleTests
 {
     private readonly RowWorld world = new();
+    private readonly EntityMetadata project;
     private readonly ApplyFamily<TableApplySpec> family = new(TablePlanner.Family, SchemaWorld.Planner());
 
     public DuplicateRuleTests()
     {
-        world.Schema.AddTable("new_Project");
+        project = world.Schema.AddTable("new_Project");
         world.Schema.AddColumn("new_project", new StringAttributeMetadata { SchemaName = "new_Email", MaxLength = 100 });
         world.Schema.AddColumn("new_project", new StringAttributeMetadata { SchemaName = "new_Code", MaxLength = 20 });
         world.Schema.AddTable("contact", "Contact", "Contacts", primary: "fullname");
@@ -160,5 +161,36 @@ public sealed class DuplicateRuleTests
 
         Assert.Equal(5, plan.Steps.Count(s => s.Kind == PlanStepKind.Run));
         Assert.Contains("more than 5 published duplicate rules", Assert.Single(plan.Steps, s => s.Kind == PlanStepKind.Blocked).Reason);
+    }
+
+    [Fact]
+    public async Task A_rule_on_a_table_with_duplicate_detection_off_is_blocked_unless_the_spec_turns_it_on()
+    {
+        project.IsDuplicateDetectionEnabled = new BooleanManagedProperty(false);
+
+        var blocked = Assert.Single((await PlanAsync(Spec(SameEmail()))).Steps);
+        Assert.Equal(PlanStepKind.Blocked, blocked.Kind);
+        Assert.Contains("Set duplicateDetection to true", blocked.Reason);
+
+        var on = await PlanAsync(new TableApplySpec
+        {
+            Solution = "Core",
+            Table = new TableDefinition { SchemaName = "new_Project", DuplicateDetection = true },
+            DuplicateRules = [SameEmail()],
+        });
+        Assert.Equal(["updateTable", "createDuplicateRule"], on.Steps.Select(s => s.Op));
+    }
+
+    [Fact]
+    public async Task A_new_table_with_duplicate_rules_gets_duplicate_detection()
+    {
+        var plan = await PlanAsync(new TableApplySpec
+        {
+            Solution = "Core",
+            Table = new TableDefinition { SchemaName = "new_Site", DisplayName = "Site", PluralName = "Sites" },
+            DuplicateRules = [new() { Name = "Same name", Conditions = [new() { Column = "new_name" }] }],
+        });
+
+        Assert.Contains("duplicate detection on", plan.Steps[0].Detail);
     }
 }

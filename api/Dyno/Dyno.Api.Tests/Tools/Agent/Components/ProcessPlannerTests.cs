@@ -356,4 +356,29 @@ public sealed class ProcessPlannerTests
         using var reader = new StreamReader(zip.GetEntry(name)!.Open());
         return reader.ReadToEnd();
     }
+
+    [Theory]
+    [InlineData("contains", "Contains")]
+    [InlineData("notContains", "DoesNotContain")]
+    [InlineData("beginsWith", "BeginsWith")]
+    [InlineData("notBeginsWith", "DoesNotBeginWith")]
+    [InlineData("endsWith", "EndsWith")]
+    [InlineData("notEndsWith", "DoesNotEndWith")]
+    public async Task A_condition_searches_text_and_a_second_run_plans_nothing(string op, string written)
+    {
+        var steps = $$"""[ { "if": { "condition": { "column": "new_name", "operator": "{{op}}", "value": "Phase" }, "then": [ { "stop": { "status": "succeeded" } } ] } } ]""";
+
+        Assert.Equal(ApplyOutcome.Applied, (await world.ApplyAsync(Family, Spec(steps))).Outcome);
+        Assert.Contains($">{written}<", Process.GetAttributeValue<string>("xaml"));
+        Assert.Empty((await PlanAsync(Spec(steps))).Steps);
+    }
+
+    [Fact]
+    public async Task A_text_search_on_a_column_that_is_not_text_is_refused()
+    {
+        var steps = """[ { "if": { "condition": { "column": "new_status", "operator": "contains", "value": 1 }, "then": [ { "stop": { "status": "succeeded" } } ] } } ]""";
+
+        var error = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec(steps)));
+        Assert.Contains("text only", error.Message);
+    }
 }

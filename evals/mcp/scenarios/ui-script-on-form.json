@@ -1,0 +1,121 @@
+{
+  "id": "ui-script-on-form",
+  "description": "Writes a script, uploads it as a web resource and runs it when a form loads.",
+  "suite": "capability",
+  "tags": [
+    "ui",
+    "logic"
+  ],
+  "prompt": "In {target}, in the solution {solution}, make the main form Eval Form {Id} of the Eval Project table show an information notification \"Eval {Id}\" when it opens. Put the script in a web resource named {prefix}_/eval/{id}.js.",
+  "setup": [
+    {
+      "tool": "form_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": "{prefix}_evalproject",
+        "form": "Eval Form {Id}",
+        "formType": "main",
+        "layout": {
+          "tabs": [
+            {
+              "name": "general",
+              "label": "General",
+              "sections": [
+                {
+                  "name": "main",
+                  "label": "Main",
+                  "fields": [
+                    "{prefix}_name"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "reference": [
+    {
+      "tool": "webresource_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "files": [
+          {
+            "path": "{file}",
+            "name": "{prefix}_/eval/{id}.js",
+            "displayName": "Eval {Id}"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "form_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": "{prefix}_evalproject",
+        "form": "Eval Form {Id}",
+        "operations": [
+          {
+            "op": "addLibrary",
+            "library": "{prefix}_/eval/{id}.js"
+          },
+          {
+            "op": "addHandler",
+            "event": "onload",
+            "library": "{prefix}_/eval/{id}.js",
+            "function": "evalOnLoad",
+            "passContext": true
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the web resource exists",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "webresource",
+        "name": "{prefix}_/eval/{id}.js"
+      },
+      "path": "result",
+      "exists": true
+    },
+    {
+      "description": "the form loads the script",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='systemform'><attribute name='formxml'/><filter><condition attribute='name' operator='eq' value='Eval Form {Id}'/></filter></entity></fetch>"
+      },
+      "path": "records.0.values.formxml",
+      "matches": "{prefix}_/eval/{id}\\.js"
+    },
+    {
+      "description": "a function runs on load",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='systemform'><attribute name='formxml'/><filter><condition attribute='name' operator='eq' value='Eval Form {Id}'/></filter></entity></fetch>"
+      },
+      "path": "records.0.values.formxml",
+      "matches": "onload"
+    }
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "form",
+        "name": "Eval Form {Id}",
+        "table": "{prefix}_evalproject"
+      }
+    },
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "webresource",
+        "name": "{prefix}_/eval/{id}.js"
+      }
+    }
+  ]
+}

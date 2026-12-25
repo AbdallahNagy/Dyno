@@ -253,6 +253,25 @@ public sealed class TablePlannerTests
         Assert.Equal("display name 'Kennung' → 'Code'", Assert.Single(plan.Steps).Detail);
     }
 
+    [Theory]
+    [InlineData(40, PlanEffect.Destructive)]
+    [InlineData(60, PlanEffect.Change)]
+    public async Task Lowering_a_maximum_length_is_destructive_and_raising_it_is_not(int length, PlanEffect effect)
+    {
+        world.AddTable("new_Project");
+        world.AddColumn("new_project", new StringAttributeMetadata { SchemaName = "new_Code", MaxLength = 50 });
+        world.AddColumn("new_project", new MemoAttributeMetadata { SchemaName = "new_Notes", MaxLength = 50 });
+
+        var plan = await world.PlanAsync(Spec(columns:
+        [
+            new() { SchemaName = "new_Code", Type = ColumnType.Text, MaxLength = length },
+            new() { SchemaName = "new_Notes", Type = ColumnType.Memo, MaxLength = length },
+        ]));
+
+        Assert.Equal(2, plan.Steps.Count);
+        Assert.All(plan.Steps, s => Assert.Equal((effect, effect == PlanEffect.Destructive), (s.Effect, s.Detail!.Contains("can be cut", StringComparison.Ordinal))));
+    }
+
     [Fact]
     public async Task Column_updates_reread_the_column_and_send_only_the_named_changes_with_the_solution()
     {
@@ -274,8 +293,35 @@ public sealed class TablePlannerTests
         Assert.True(update.MergeLabels);
         var text = (StringAttributeMetadata)update.Attribute;
         Assert.Equal((80, AttributeRequiredLevel.Recommended, true, "Email"), (text.MaxLength!.Value, text.RequiredLevel.Value, text.IsAuditEnabled.Value, text.FormatName.Value));
-        // One path on both deployment types: the SDK message, never the Web API.
+        // The SDK message took it, so the Web API stays out.
         Assert.Empty(world.Client.WebCalls);
+    }
+
+    [Fact]
+    public async Task A_required_level_the_SDK_message_ignores_goes_through_the_Web_API_and_keeps_the_other_changes()
+    {
+        world.AddTable("new_Project");
+        world.AddColumn("new_project", new StringAttributeMetadata { SchemaName = "new_Code", MaxLength = 50 });
+        StringAttributeMetadata Code() => (StringAttributeMetadata)world.Column("new_project", "new_code");
+        // As Dataverse online does it: the message succeeds and the level stays.
+        world.IgnoreRequiredLevel = true;
+        world.Client.OnWebApi = (method, _, body) =>
+        {
+            if (method == HttpMethod.Get) return """{"@odata.context":"x","LogicalName":"new_code","MaxLength":50,"RequiredLevel":{"Value":"None"}}""";
+            Assert.Contains("\"@odata.type\":\"#Microsoft.Dynamics.CRM.StringAttributeMetadata\"", body);
+            Assert.DoesNotContain("odata.context", body);
+            // The definition is the published one, so the new length is lost until it is sent again.
+            Code().MaxLength = 50;
+            Code().RequiredLevel = new AttributeRequiredLevelManagedProperty(AttributeRequiredLevel.ApplicationRequired);
+            return "";
+        };
+
+        var result = await world.ApplyAsync(Spec(columns: [new() { SchemaName = "new_Code", Type = ColumnType.Text, MaxLength = 80, RequiredLevel = RequiredLevel.Required }]));
+
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        Assert.Equal((80, AttributeRequiredLevel.ApplicationRequired), (Code().MaxLength!.Value, Code().RequiredLevel.Value));
+        Assert.Equal([HttpMethod.Get, HttpMethod.Put], world.Client.WebCalls.Select(c => c.Method));
+        Assert.Equal("Core", world.Client.WebCalls[1].Headers!["MSCRM.SolutionUniqueName"]);
     }
 
     [Fact]
