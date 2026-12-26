@@ -4,6 +4,8 @@ import type { ConnectionInfo } from "./types";
 
 export interface ConnectionsContextValue {
   connections: ConnectionInfo[];
+  /** False until the saved connections are read, so an empty list is not taken for "none saved". */
+  isConnectionListLoaded: boolean;
   activeConnectionId: string | null;
   isActiveConnectionLoaded: boolean;
   createConnectionWindow: () => Promise<void>;

@@ -31,21 +31,15 @@ describe("public tool catalog", () => {
     }
   });
 
-  it("is what the welcome page and website render", () => {
-    const welcome = readFileSync(
-      resolve(repoRoot, "desktop/src/ui/tools/welcome/index.tsx"),
-      "utf8",
-    );
+  it("is what the website renders", () => {
     const website = readFileSync(
       resolve(repoRoot, "website/src/pages/index.astro"),
       "utf8",
     );
 
-    expect(welcome).toContain("PUBLIC_TOOLS");
     expect(website).toContain("RELEASED_TOOLS");
 
     for (const tool of PUBLIC_TOOLS) {
-      expect(welcome).not.toContain(`title: "${tool.title}"`);
       expect(website).not.toContain(`<h3>${tool.title}</h3>`);
     }
   });

@@ -3,9 +3,9 @@ export interface PublicTool {
   title: string;
   description: string;
   /**
-   * A short line, at most 48 characters, for the tool tiles on the welcome page
-   * and the website home page. Keeping it short keeps every tile the same size;
-   * the full description stays on the tool's page.
+   * A short line, at most 48 characters, for the tool tiles on the website
+   * home page. Keeping it short keeps every tile the same size; the full
+   * description stays on the tool's page.
    */
   summary: string;
   /**
@@ -17,9 +17,8 @@ export interface PublicTool {
 }
 
 /**
- * Activity-bar tools shown on the welcome page and the website.
+ * Activity-bar tools shown on the website.
  * Keep the same order as ACTIVITY_BAR_TOOLS in registry.tsx.
- * Welcome is not listed here.
  */
 export const PUBLIC_TOOLS: readonly PublicTool[] = [
   {

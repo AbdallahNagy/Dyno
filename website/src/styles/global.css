@@ -2,8 +2,8 @@
  * Dyno website palette.
  *
  * Mirrors the desktop app tokens in desktop/src/ui/styles/theme.css:
- * cool slate neutrals, with the blue of the logo (VS Code's blue) as the one accent, as on
- * the app's welcome page (the app's brand-* tokens). Token names match the app
+ * cool slate neutrals, with the blue of the logo (VS Code's blue) as the one accent, as in
+ * the app (its brand-* tokens). Token names match the app
  * roles (canvas, surface, raised, line, fg, accent...). Dark is the default, as
  * in the app; the header toggle sets data-theme="light" on <html> and remembers
  * the choice.
@@ -44,7 +44,7 @@
   /* The rounded face of the "dyno" wordmark. Brand moments only, never body text. */
   --font-brand: "Nunito", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
 
-  /* Derived brand tints, the welcome page's bg-brand/15, brand/10 glow and border-brand/40 */
+  /* Derived brand tints */
   --accent-soft: color-mix(in srgb, var(--brand) 15%, transparent);
   --accent-glow: color-mix(in srgb, var(--brand) 10%, transparent);
   --accent-border: color-mix(in srgb, var(--brand) 40%, transparent);
@@ -302,7 +302,7 @@ a {
   background: var(--accent-hover);
 }
 
-/* Centered like the app's welcome page, with the screenshot below */
+/* Centered, with the screenshot below */
 .hero {
   display: grid;
   justify-items: center;
@@ -328,7 +328,7 @@ a {
   justify-content: center;
 }
 
-/* Section label, as on the app's welcome page */
+/* Section label */
 .eyebrow {
   margin: 0 0 6px;
   color: var(--accent-text);
@@ -338,7 +338,7 @@ a {
   text-transform: uppercase;
 }
 
-/* Pill badge for news, as in the welcome hero */
+/* Pill badge for news */
 .pill {
   display: inline-flex;
   align-items: center;
@@ -1124,10 +1124,10 @@ h3 {
 }
 
 /*
- * Home page, laid out like the app's welcome page: the wordmark hero with the
+ * Home page: the wordmark hero with the
  * ring picture, the two pillars, the agent walkthrough, then the tools.
  */
-/* The welcome page's hero glow, behind the ring */
+/* The hero glow, behind the ring */
 .home-hero-glow {
   background: radial-gradient(
     ellipse 55% 65% at 80% 35%,

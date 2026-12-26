@@ -20,14 +20,17 @@ test("finds text in the active tab only, while typing keeps focus in the input",
       .poll(() => electronApp?.windows().some((window) => window.url() === mainWindowUrl), { timeout: 60_000 })
       .toBe(true);
     const page = electronApp.windows().find((window) => window.url() === mainWindowUrl)!;
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30_000 });
-
-    // The sidebar lists FetchXML tools too, and the find bar's input holds the word. Neither may count.
-    const word = "FetchXML";
-    const inPane = await page.evaluate((text) => {
-      const pane = document.querySelector<HTMLElement>('[data-tab-pane="welcome"]');
-      return (pane?.innerText.toLowerCase().split(text.toLowerCase()).length ?? 1) - 1;
-    }, word);
+    await expect(page.getByRole("group", { name: "Shortcuts" })).toBeVisible({ timeout: 30_000 });
+    // Two tabs with the same words: the one in the background must not count, and neither must the find bar's input.
+    const builder = page.getByRole("button", { name: "Build, run, and refine FetchXML queries" });
+    await builder.click();
+    await builder.click();
+    await expect(page.getByRole("tab")).toHaveCount(2);
+    const activePane = page.locator("[data-tab-pane]:visible");
+    await expect(activePane).toHaveCount(1);
+    await expect(activePane).toContainText("Select a table to build filters.");
+    const word = "Filters";
+    const inPane = (await activePane.innerText()).toLowerCase().split(word.toLowerCase()).length - 1;
     expect(inPane).toBeGreaterThan(1);
 
     await page.keyboard.press("Control+f");

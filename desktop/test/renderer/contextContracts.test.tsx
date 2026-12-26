@@ -25,7 +25,7 @@ function TabState() {
   const { activeTabId, openTool, tabs } = useTabs();
   return (
     <>
-      <button type="button" onClick={() => openTool("welcome")}>Open welcome</button>
+      <button type="button" onClick={() => openTool("translator")}>Open Translator</button>
       <output aria-label="tab state">{activeTabId}:{tabs.length}</output>
     </>
   );
@@ -67,8 +67,8 @@ describe("renderer context contracts", () => {
       </>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Open welcome" }));
-    expect(screen.getByRole("status", { name: "tab state" })).toHaveTextContent("welcome:1");
+    fireEvent.click(screen.getByRole("button", { name: "Open Translator" }));
+    expect(screen.getByRole("status", { name: "tab state" })).toHaveTextContent(/^translator-\d+:1$/);
     fireEvent.click(screen.getByRole("button", { name: "Set status" }));
     expect(screen.getByRole("status", { name: "status state" })).toHaveTextContent("sync");
     expect(screen.getByRole("status", { name: "status items state" })).toHaveTextContent(

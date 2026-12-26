@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import TabBar from "../../src/ui/shell/tabs/TabBar";
 import { TabProvider } from "../../src/ui/shell/tabs/TabContext";
+import { useTabs } from "../../src/ui/shell/tabs/useTabs";
 import ToolHost from "../../src/ui/shell/tool-runtime/ToolHost";
 import { useToolRuntime } from "../../src/ui/shell/tool-runtime/useToolRuntime";
 import { defineTool } from "../../src/ui/tools/defineTool";
@@ -15,6 +16,11 @@ function RuntimeProbe() {
 
 function ThrowingTool(): never {
   throw new Error("tool render failed");
+}
+
+function OpenTranslator() {
+  const { openTool } = useTabs();
+  return <button type="button" onClick={() => openTool("translator")}>Open Translator</button>;
 }
 
 const runtimeProbeTool = defineTool({
@@ -98,24 +104,26 @@ describe("tool host", () => {
 
   it("routes registry-backed TabBar content through the error boundary", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const welcomeTool = TOOL_REGISTRY.welcome;
-    const previousComponent = welcomeTool.component;
-    welcomeTool.component = ThrowingTool;
+    const translatorTool = TOOL_REGISTRY.translator;
+    const previousComponent = translatorTool.component;
+    translatorTool.component = ThrowingTool;
 
     try {
       render(
         <TabProvider>
           <span>Shell remains available</span>
+          <OpenTranslator />
           <TabBar />
         </TabProvider>,
       );
+      fireEvent.click(screen.getByRole("button", { name: "Open Translator" }));
     } finally {
-      welcomeTool.component = previousComponent;
+      translatorTool.component = previousComponent;
     }
 
     expect(screen.getByText("Shell remains available")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Welcome encountered an unexpected error.",
+      "Translator encountered an unexpected error.",
     );
   });
 });

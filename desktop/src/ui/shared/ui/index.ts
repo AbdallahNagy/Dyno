@@ -8,6 +8,7 @@ export { cn } from "./cn";
 export { Combobox } from "./Combobox";
 export { filterComboboxOptions, type ComboboxOption } from "./comboboxFilter";
 export { DataTable } from "./DataTable";
+export { DynoMark } from "./DynoMark";
 export { EmptyState } from "./EmptyState";
 export { Field } from "./Field";
 export { Input, Select, Textarea } from "./Input";

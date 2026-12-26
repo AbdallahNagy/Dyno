@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **Dyno opens to a quiet start view.** The welcome page is gone. When no tab is open, you see the Dyno mark and the shortcuts for searching tools, showing or hiding the sidebar, and opening Settings. Each shortcut is also a button. Until you save a connection, **Add connection** is there too.
 - **`plugin_step_apply` keeps what you leave out of an existing step.** The MCP tool used to reset every property the spec did not mention: changing only `enabled` cleared the filtering columns, configuration, and description, and set the mode and rank back to their defaults. Now it changes only what you send. Send an empty list or empty text to clear a property.
 
 ### Fixed

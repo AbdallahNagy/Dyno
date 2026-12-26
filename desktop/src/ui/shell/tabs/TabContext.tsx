@@ -2,19 +2,18 @@ import { useReducer, type ReactNode } from "react";
 import type { TabData, ToolLaunch } from "./types";
 import { getActiveConnectionSnapshot } from "../../shared/connections/activeConnectionSnapshot";
 import {
+  EMPTY_TAB_STATE,
   activateTab,
   addTab as addTabToState,
   closeAllTabs as closeAllTabsInState,
   closeOtherTabs as closeOtherTabsInState,
   closeTab as closeTabInState,
-  createInitialTabState,
   moveTab as moveTabInState,
   openToolTab,
   setTabConnection as setTabConnectionInState,
   type TabState,
 } from "./tabState";
 import type { ToolDefinition } from "../../tools/defineTool";
-import { TOOL_REGISTRY } from "../../tools/registry";
 import { useToolRegistry } from "../community-tools/useToolRegistry";
 import { TabProviderContext, type OpenToolOptions } from "./TabProviderContext";
 
@@ -33,8 +32,6 @@ type TabAction =
   | { type: "activate-tab"; tabId: string }
   | { type: "move-tab"; tabId: string; toIndex: number }
   | { type: "set-connection"; tabId: string; connectionId: string | null };
-
-const initialTabState = createInitialTabState(TOOL_REGISTRY.welcome);
 
 function tabReducer(state: TabState, action: TabAction): TabState {
   switch (action.type) {
@@ -66,7 +63,7 @@ function tabReducer(state: TabState, action: TabAction): TabState {
 export const TabProvider = ({ children }: { children: ReactNode }) => {
   const [{ tabs, activeTabId }, dispatch] = useReducer(
     tabReducer,
-    initialTabState,
+    EMPTY_TAB_STATE,
   );
 
   const { toolsById } = useToolRegistry();

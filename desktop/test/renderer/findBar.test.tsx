@@ -41,17 +41,17 @@ async function renderShell() {
       </TabProvider>
     </PrimaryActionProvider>,
   );
-  await screen.findByRole("navigation", { name: "Tools" });
+  fireEvent.click(await screen.findByRole("button", { name: /^Browse every table/ }));
   return view;
 }
 
-const welcomePane = () => document.querySelector<HTMLElement>('[data-tab-pane="welcome"]')!;
+const firstPane = () => document.querySelector<HTMLElement>('[data-tab-pane^="attribute-explorer"]')!;
 const findInput = () => screen.getByRole("textbox", { name: "Find in tab" }) as HTMLInputElement;
 const status = () => within(screen.getByRole("search", { name: "Find in tab" })).getByRole("status");
 const activeText = () => highlights.get(FIND_ACTIVE_HIGHLIGHT)?.ranges[0]?.startContainer.parentElement?.id;
 
-/** Adds three matches for "zebra" to the welcome tab. */
-function addZebras(pane = welcomePane()) {
+/** Adds three matches for "zebra" to the first tab. */
+function addZebras(pane = firstPane()) {
   const block = document.createElement("div");
   block.innerHTML = `<p id="z1">Zebra crossing</p><p id="z2">zebra</p><p id="z3">ZEBRA</p>`;
   pane.appendChild(block);

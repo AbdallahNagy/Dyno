@@ -17,8 +17,6 @@
   /* Type. IBM Plex is bundled (src/ui/styles/fonts.ts); the fallbacks cover first paint. */
   --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
-  /* The rounded face of the "dyno" wordmark. Brand moments only, never UI text. */
-  --font-brand: "Nunito", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
 
   /* Fixed scale for a dense desktop UI: 11 / 12 / 13 / 15 / 18. Body text is text-sm. */
   --text-2xs: 0.6875rem;
@@ -54,7 +52,7 @@
   --color-accent-text: #4daafc;
   --color-accent-soft: color-mix(in srgb, var(--color-accent-text) 14%, transparent);
 
-  /* Brand: the logo's ring and the blue piece that completes it. Welcome and other brand moments only. */
+  /* Brand: the logo's ring and the blue piece that completes it. Brand moments only. */
   --color-brand-ring: #f3f4ec;
   --color-brand: #0078d4;
   --color-brand-hover: #026ec1;
@@ -115,7 +113,7 @@
   --color-accent-fg: #ffffff;
   --color-accent-text: #4daafc;
 
-  /* Brand: the logo's ring and the blue piece that completes it. Welcome and other brand moments only. */
+  /* Brand: the logo's ring and the blue piece that completes it. Brand moments only. */
   --color-brand-ring: #f3f4ec;
   --color-brand: #0078d4;
   --color-brand-hover: #026ec1;
@@ -156,7 +154,7 @@
   --color-accent-fg: #ffffff;
   --color-accent-text: #005fb8;
 
-  /* Brand: the logo's ring and the blue piece that completes it. Welcome and other brand moments only. */
+  /* Brand: the logo's ring and the blue piece that completes it. Brand moments only. */
   --color-brand-ring: #121316;
   --color-brand: #005fb8;
   --color-brand-hover: #0258a8;
@@ -204,7 +202,7 @@
   --color-accent-fg: #ffffff;
   --color-accent-text: #d97757;
 
-  /* Brand: the logo's ring and the blue piece that completes it. Welcome and other brand moments only. */
+  /* Brand: the logo's ring and the blue piece that completes it. Brand moments only. */
   --color-brand-ring: #faf9f5;
   --color-brand: #0078d4;
   --color-brand-hover: #026ec1;
