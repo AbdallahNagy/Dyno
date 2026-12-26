@@ -11,6 +11,7 @@ export interface AppSettingsState {
   setTheme(theme: ThemePreference): Promise<void>;
   setUsageStats(enabled: boolean): Promise<void>;
   setCrashReports(enabled: boolean): Promise<void>;
+  setBetaUpdates(enabled: boolean): Promise<void>;
   openFolder(folder: SettingsFolder): Promise<void>;
 }
 
@@ -61,6 +62,7 @@ export function useAppSettings(active: boolean): AppSettingsState {
   const setTheme = useCallback((theme: ThemePreference) => run(() => desktopBridge.setThemePreference(theme)), [run]);
   const setUsageStats = useCallback((enabled: boolean) => run(() => desktopBridge.setUsageStatsEnabled(enabled)), [run]);
   const setCrashReports = useCallback((enabled: boolean) => run(() => desktopBridge.setCrashReportsEnabled(enabled)), [run]);
+  const setBetaUpdates = useCallback((enabled: boolean) => run(() => desktopBridge.setBetaUpdatesEnabled(enabled)), [run]);
   const openFolder = useCallback(async (folder: SettingsFolder) => {
     try {
       await desktopBridge.openSettingsFolder(folder);
@@ -70,5 +72,5 @@ export function useAppSettings(active: boolean): AppSettingsState {
     }
   }, []);
 
-  return { settings, busy, error, setTheme, setUsageStats, setCrashReports, openFolder };
+  return { settings, busy, error, setTheme, setUsageStats, setCrashReports, setBetaUpdates, openFolder };
 }

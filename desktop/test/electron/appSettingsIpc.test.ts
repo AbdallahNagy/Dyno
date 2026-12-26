@@ -9,6 +9,7 @@ function setup(openPathResult = "") {
   let theme: "system" | "dark" | "light" | "dark-orange" = "system";
   let usageStats = true;
   let crashReports = true;
+  let betaUpdates = false;
   const deps = {
     apply: vi.fn(),
     refreshMenu: vi.fn(),
@@ -23,6 +24,7 @@ function setup(openPathResult = "") {
     theme: { load: () => theme, apply: deps.apply, save: (next) => (theme = next) },
     usageStats: { load: () => usageStats, save: (next) => (usageStats = next) },
     crashReports: { load: () => crashReports, save: (next) => (crashReports = next) },
+    betaUpdates: { load: () => betaUpdates, save: (next) => (betaUpdates = next) },
     refreshMenu: deps.refreshMenu,
     folderPath: deps.folderPath,
     openPath: deps.openPath,
@@ -40,6 +42,7 @@ describe("app settings IPC", () => {
       crashReports: true,
       version: "1.3.0",
       updatesEnabled: true,
+      betaUpdates: false,
     });
   });
 
@@ -71,6 +74,13 @@ describe("app settings IPC", () => {
     expect(deps.refreshMenu).toHaveBeenCalledTimes(2);
     await expect(call("app-settings-set-usage-stats", mainContents, "no")).rejects.toThrow(/true or false/);
     await expect(call("app-settings-set-crash-reports", mainContents, 1)).rejects.toThrow(/true or false/);
+  });
+
+  it("switches beta updates and validates the value", async () => {
+    const { call, mainContents } = setup();
+    expect(await call("app-settings-set-beta-updates", mainContents, true)).toMatchObject({ betaUpdates: true });
+    await expect(call("app-settings-set-beta-updates", mainContents, "yes")).rejects.toThrow(/true or false/);
+    expect(await call("app-settings-get", mainContents)).toMatchObject({ betaUpdates: true });
   });
 
   it("opens only the known folders", async () => {

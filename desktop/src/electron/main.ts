@@ -43,6 +43,7 @@ import {
   windowBackgroundColor,
 } from "./theme.js";
 import { loadUsageStatsEnabled, saveUsageStatsEnabled, startUsageStats } from "./usageStats.js";
+import { loadBetaUpdatesEnabled, saveBetaUpdatesEnabled } from "./betaUpdates.js";
 import { loadCrashReportsEnabled, saveCrashReportsEnabled } from "./crashReports.js";
 import { registerAppSettingsIpc } from "./appSettingsIpc.js";
 import { registerDialogIpc } from "./dialogIpc.js";
@@ -408,6 +409,14 @@ app.whenReady().then(async () => {
     theme: { load: loadThemePreference, apply: applyThemePreference, save: saveThemePreference },
     usageStats: { load: loadUsageStatsEnabled, save: saveUsageStatsEnabled },
     crashReports: { load: loadCrashReportsEnabled, save: saveCrashReportsEnabled },
+    betaUpdates: {
+      load: loadBetaUpdatesEnabled,
+      save: (enabled) => {
+        saveBetaUpdatesEnabled(enabled);
+        // The check reports through the update status, so Settings does not wait for it.
+        void updateController?.setBetaUpdates(enabled);
+      },
+    },
     refreshMenu: () => installApplicationMenu(loadThemePreference()),
     folderPath: (folder) =>
       folder === "data" ? app.getPath("userData") : join(app.getPath("userData"), "mcp-activity"),
@@ -473,6 +482,7 @@ app.whenReady().then(async () => {
       isPackaged: app.isPackaged,
       isDevelopment: isDev(),
       updater: autoUpdater,
+      betaUpdates: loadBetaUpdatesEnabled(),
       sendStatus: broadcastUpdateStatus,
     });
     // Same gate as updates: development runs never count as active installs.

@@ -1,0 +1,114 @@
+name: Release Beta
+
+# Builds the Windows installer from the chosen branch and publishes it as a
+# GitHub prerelease. Only apps with "Get beta updates" turned on are offered it.
+# See docs/releasing.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-beta
+  cancel-in-progress: false
+
+jobs:
+  beta:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: desktop
+        shell: pwsh
+
+    steps:
+      # Apps installed from a signed release refuse an unsigned update.
+      - name: Refuse unsigned betas once releases are signed
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        working-directory: .
+        run: throw "Releases are signed, but this workflow does not sign. Add signing here first. See docs/code-signing.md."
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Choose version and write notes
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $latest = gh release view --json tagName --jq .tagName
+          if ($LASTEXITCODE -ne 0) { throw "Could not read the latest release" }
+          $notes = Join-Path $env:RUNNER_TEMP "beta-notes.md"
+          $from = "$env:GITHUB_REF_NAME ($($env:GITHUB_SHA.Substring(0, 7)))"
+          $version = node ../scripts/changelog.mjs beta $latest $env:GITHUB_RUN_NUMBER --from $from --out $notes
+          if ($LASTEXITCODE -ne 0) { throw "Could not choose a beta version" }
+          npm version $version --no-git-tag-version
+          if ($LASTEXITCODE -ne 0) { throw "Could not set the version" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "notes=$notes" >> $env:GITHUB_OUTPUT
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build installer
+        env:
+          # Uploads renderer source maps to Sentry. See desktop/vite.config.ts.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm run dist:win
+
+      # The tag points at a new commit that holds the version bump. GitHub orders
+      # releases by commit date and the updater takes the first one, so tagging
+      # an older branch commit could hide the beta behind the latest release.
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          NOTES: ${{ steps.meta.outputs.notes }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = "v$env:VERSION"
+          if (-not (Select-String -Path dist/latest.yml -SimpleMatch "version: $env:VERSION" -Quiet)) {
+            throw "dist/latest.yml is not for $env:VERSION"
+          }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "Beta $env:VERSION"
+          git tag $tag
+          git push origin "refs/tags/$tag"
+          gh release create $tag dist/Dyno-Setup.exe dist/Dyno-Setup.exe.blockmap dist/latest.yml --verify-tag --prerelease --latest=false --title $env:VERSION --notes-file $env:NOTES
+
+      # GitHub's release feed lists 10 entries. If betas pushed the latest stable
+      # release out of it, stable users would see a beta's notes in the update
+      # dialog. Betas from before the latest release sit below it and stay.
+      - name: Delete older betas
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $prefix = "v" + ($env:VERSION -replace '\d+$', '')
+          $releases = gh release list --limit 100 --json tagName,isPrerelease | ConvertFrom-Json
+          $releases |
+            Where-Object { $_.isPrerelease -and $_.tagName -match ("^" + [regex]::Escape($prefix) + '\d+$') } |
+            Sort-Object { [int]$_.tagName.Substring($prefix.Length) } -Descending |
+            Select-Object -Skip 5 |
+            ForEach-Object { gh release delete $_.tagName --cleanup-tag --yes }

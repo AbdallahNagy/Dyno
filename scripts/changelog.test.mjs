@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
+  betaNotes,
+  betaVersion,
   compareVersions,
   cutRelease,
   nextVersion,
@@ -48,6 +50,30 @@ test("parses releases and link definitions", () => {
   assert.equal(releases[1].body, "### Fixed\n\n- A bug.");
   assert.ok(!releases[2].body.includes("example.com"));
   assert.equal(links["1.1.0"], "https://example.com/compare/v1.1.0-beta.1...v1.1.0");
+});
+
+test("numbers a beta after the latest release and below the next one", () => {
+  const beta = betaVersion("v2.3.1", "7", "2.3.1");
+  assert.equal(beta, "2.3.2-beta.7");
+  assert.ok(compareVersions(beta, "2.3.1") > 0);
+  assert.ok(compareVersions(beta, "2.3.2") < 0);
+  assert.ok(compareVersions(beta, betaVersion("v2.3.1", "10", "2.3.1")) < 0);
+  // A branch that is behind main still builds a beta above the latest release.
+  assert.equal(betaVersion("v2.3.1", "8", "2.2.0"), "2.3.2-beta.8");
+});
+
+test("refuses a beta while a release is being published, or from a bad version", () => {
+  assert.throws(() => betaVersion("v2.3.1", "7", "2.4.0"), /Wait until 2\.4\.0 is published/);
+  assert.throws(() => betaVersion("v2.3.1-beta.1", "7", "2.3.1"), /not a stable release/);
+  assert.throws(() => betaVersion("v2.3.1", "x", "2.3.1"), /not a build number/);
+});
+
+test("writes beta notes from the unreleased changes", () => {
+  assert.equal(
+    betaNotes(valid, "1.1.1-beta.2", "main (abc1234)"),
+    "# Dyno 1.1.1-beta.2\n\nBeta build from main (abc1234). It can have bugs.\n\n### Added\n\n- Something new.\n",
+  );
+  assert.match(betaNotes("## [Unreleased]\n", "1.1.1-beta.2"), /No release notes yet\./);
 });
 
 test("extracts release notes with a title", () => {

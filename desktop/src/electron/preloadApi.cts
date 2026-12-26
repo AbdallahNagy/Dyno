@@ -164,6 +164,7 @@ export function createPreloadApi(ipcRenderer: PreloadIpcRenderer, argv: readonly
     setThemePreference: (theme: string) => ipcRenderer.invoke("app-settings-set-theme", theme),
     setUsageStatsEnabled: (enabled: boolean) => ipcRenderer.invoke("app-settings-set-usage-stats", enabled),
     setCrashReportsEnabled: (enabled: boolean) => ipcRenderer.invoke("app-settings-set-crash-reports", enabled),
+    setBetaUpdatesEnabled: (enabled: boolean) => ipcRenderer.invoke("app-settings-set-beta-updates", enabled),
     openSettingsFolder: (folder: string) => ipcRenderer.invoke("app-settings-open-folder", folder),
     chooseFolder: (title: string) => ipcRenderer.invoke("dialog-choose-folder", title),
     onOpenAgents: (callback: () => void) => {

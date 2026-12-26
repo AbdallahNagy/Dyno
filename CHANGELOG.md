@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Beta updates.** Turn on **Get beta updates** in **Settings > Updates & About** to try new features before they are released. It is off by default. When you turn it off, Dyno keeps your version until a newer stable release is out.
 - **A dino lives above your active connection.** It walks, naps, chases its tail, and puts on a hard hat when the active connection is production. Click it to play **Dino Run**, a small game about a migration going wrong, in a window of its own: four levels, each with its own best score. If it is in your way, throw it out of the window, or right-click it and choose **Send away**. It stays away, also after a restart, and leaves a small egg above the connection; click the egg to bring it back. It settles down while you type or work in another app, and with reduced motion turned on in Windows it only sleeps. The game never touches your connections or data.
 - **Text search in classic workflow conditions.** `process_apply` writes and reads contains, begins with, ends with and their negative forms.
 - **What a delete does to related rows.** `inspect_schema` kind relationship says whether deleting a row also deletes the rows that point to it, clears their lookup, or is refused.

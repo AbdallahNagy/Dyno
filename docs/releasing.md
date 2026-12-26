@@ -18,6 +18,22 @@ Add a line under `## [Unreleased]` for every change a desktop user would notice.
 
 Prepare Release fails if `[Unreleased]` is empty, so a release always has notes.
 
+## Publish a beta
+
+A beta lets you try a change in an installed Dyno before everyone gets it.
+
+1. In **Actions**, run **Release Beta** and pick the branch: `main`, or a feature branch that already contains the workflow.
+2. The workflow builds the installer and publishes it as a GitHub prerelease, with the branch's `[Unreleased]` notes. The version is the next patch after the latest release plus the run number, for example `2.3.2-beta.7`. It changes no file on the branch: the version bump exists only in the commit behind the tag.
+3. In Dyno, turn on **Settings > Updates & About > Get beta updates**. Dyno checks right away and offers the beta.
+
+Everyone else keeps getting stable releases, and so do the website and README download links, because GitHub's `releases/latest` skips prereleases. Any later stable release is higher than the beta and replaces it.
+
+- A beta uses the same data folder as the stable app. Do not publish one that changes saved data in a way the latest release cannot read.
+- Turning the switch off does not downgrade. To go back at once, install the latest release from the website.
+- The workflow keeps the 5 newest betas since the latest release and deletes older ones. GitHub's release feed lists only 10 entries, and the updater needs the latest stable release to be one of them to show its notes.
+- The workflow runs no tests. Check that CI passes on the branch first.
+- Betas are unsigned. The workflow refuses to run once `SIGNPATH_ORGANIZATION_ID` is set, because signed installs reject unsigned updates. Add signing to it then.
+
 ### One-time setup
 
 - Windows code signing through SignPath Foundation is set up separately. See [code-signing.md](code-signing.md).
