@@ -7,7 +7,7 @@ import { bridgeErrorMessage } from "../../community-tools/bridgeErrorMessage";
 import { useUpdate } from "../../layout/updateContext";
 import { RELEASES_URL, formatAppVersion } from "../../layout/updateStatus";
 import type { AppSettingsState } from "../useAppSettings";
-import { SettingRow, SettingsGroup } from "./SettingRow";
+import { SettingRow, SettingSwitchRow, SettingsGroup } from "./SettingRow";
 
 function describe(status: UpdateStatus): string {
   switch (status.state) {
@@ -53,6 +53,8 @@ export function UpdatesAboutSection({ app }: { app: AppSettingsState }) {
     checkedAt && status?.state === "idle"
       ? `You have the latest version. Checked at ${checkedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`
       : null;
+  const betaUpdates = app.settings?.betaUpdates ?? false;
+  const leavingBeta = !betaUpdates && (app.settings?.version.includes("-") ?? false);
   const busyChecking = checking || status?.state === "checking";
 
   return (
@@ -116,6 +118,17 @@ export function UpdatesAboutSection({ app }: { app: AppSettingsState }) {
                 <Alert tone="danger">{checkError}</Alert>
               </div>
             ) : null}
+            <SettingSwitchRow
+              label="Get beta updates"
+              description={
+                leavingBeta
+                  ? "You are on a beta. Dyno keeps this version until a newer stable release is out."
+                  : "Try new features before they are released. Betas can have bugs, and they use your saved connections and settings."
+              }
+              checked={betaUpdates}
+              disabled={app.busy || app.settings === null || status.state === "downloading"}
+              onChange={(next) => void app.setBetaUpdates(next)}
+            />
           </>
         ) : (
           <p className="py-3 text-sm text-fg-muted">Updates are not available here.</p>

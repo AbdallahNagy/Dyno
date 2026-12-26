@@ -147,6 +147,8 @@ export interface AppSettings {
   version: string;
   /** False in development builds, where checking for updates does nothing. */
   updatesEnabled: boolean;
+  /** Offer beta builds as well as stable releases. */
+  betaUpdates: boolean;
 }
 
 /** The MCP server's state for the Agents dialog. Mirrors McpStatusInfo in src/electron/mcp/mcpIpc.ts. */
@@ -304,6 +306,8 @@ export interface DesktopBridge {
   setThemePreference(theme: ThemePreference): Promise<AppSettings>;
   setUsageStatsEnabled(enabled: boolean): Promise<AppSettings>;
   setCrashReportsEnabled(enabled: boolean): Promise<AppSettings>;
+  /** Also starts a new update check. */
+  setBetaUpdatesEnabled(enabled: boolean): Promise<AppSettings>;
   /** Opens a fixed app folder in the file manager. */
   openSettingsFolder(folder: SettingsFolder): Promise<void>;
   /** Asks for a folder. `null` when the user cancels. */
@@ -399,6 +403,7 @@ export const desktopBridge: DesktopBridge = {
   setThemePreference: (theme) => bridge().setThemePreference(theme),
   setUsageStatsEnabled: (enabled) => bridge().setUsageStatsEnabled(enabled),
   setCrashReportsEnabled: (enabled) => bridge().setCrashReportsEnabled(enabled),
+  setBetaUpdatesEnabled: (enabled) => bridge().setBetaUpdatesEnabled(enabled),
   openSettingsFolder: (folder) => bridge().openSettingsFolder(folder),
   chooseFolder: (title) => bridge().chooseFolder(title),
   onMcpApprovalPresent: (callback) => bridge().onMcpApprovalPresent(callback),

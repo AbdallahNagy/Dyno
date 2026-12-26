@@ -31,6 +31,9 @@ type DownloadProgress = {
 
 export interface AutoUpdaterLike {
   autoDownload: boolean;
+  /** Also offer GitHub prereleases. electron-updater turns this on by itself in a beta build. */
+  allowPrerelease: boolean;
+  autoInstallOnAppQuit: boolean;
   on: (
     eventName:
       | "checking-for-update"
@@ -47,6 +50,8 @@ export interface AutoUpdaterLike {
 }
 
 export interface AutoUpdateController {
+  /** Switches between beta and stable updates, then checks again. */
+  setBetaUpdates: (enabled: boolean) => Promise<unknown>;
   checkForUpdates: () => Promise<unknown>;
   downloadUpdate: () => Promise<unknown>;
   quitAndInstall: () => void;
@@ -91,15 +96,18 @@ export function configureAutoUpdates({
   isPackaged,
   isDevelopment,
   updater,
+  betaUpdates,
   sendStatus,
 }: {
   isPackaged: boolean;
   isDevelopment: boolean;
   updater: AutoUpdaterLike;
+  betaUpdates: boolean;
   sendStatus: (status: UpdateStatus) => void;
 }): AutoUpdateController {
   if (!shouldCheckForUpdates({ isPackaged, isDevelopment })) {
     return {
+      setBetaUpdates: () => Promise.resolve(),
       checkForUpdates: () => Promise.resolve(),
       downloadUpdate: () => Promise.resolve(),
       quitAndInstall: () => {},
@@ -107,6 +115,7 @@ export function configureAutoUpdates({
   }
 
   updater.autoDownload = false;
+  updater.allowPrerelease = betaUpdates;
 
   // Download progress events carry no release info, so keep the details from
   // the last update-available event and repeat them in later statuses.
@@ -137,22 +146,39 @@ export function configureAutoUpdates({
     sendStatus({ state: "error", message: error.message });
   });
 
+  let lastCheck: Promise<unknown> = Promise.resolve();
+
   const checkForUpdates = () => {
     sendStatus({ state: "checking" });
-    return updater.checkForUpdates().catch((err) => {
+    lastCheck = updater.checkForUpdates().catch((err) => {
       console.error("Failed to check for updates:", err);
+      sendStatus({ state: "error", message: (err as Error).message });
+    });
+    return lastCheck;
+  };
+
+  const downloadUpdate = () => {
+    updater.autoInstallOnAppQuit = true;
+    return updater.downloadUpdate().catch((err) => {
+      console.error("Failed to download update:", err);
       sendStatus({ state: "error", message: (err as Error).message });
     });
   };
 
-  const downloadUpdate = () => updater.downloadUpdate().catch((err) => {
-    console.error("Failed to download update:", err);
-    sendStatus({ state: "error", message: (err as Error).message });
-  });
+  const setBetaUpdates = (enabled: boolean) => {
+    updater.allowPrerelease = enabled;
+    // A beta that is already downloaded would still install when Dyno quits.
+    if (!enabled && details.version?.includes("-")) {
+      updater.autoInstallOnAppQuit = false;
+    }
+    // electron-updater answers a second check with the one already running, which used the old setting.
+    return lastCheck.then(checkForUpdates);
+  };
 
   checkForUpdates();
 
   return {
+    setBetaUpdates,
     checkForUpdates,
     downloadUpdate,
     quitAndInstall: () => updater.quitAndInstall(),

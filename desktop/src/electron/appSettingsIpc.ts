@@ -13,6 +13,8 @@ export interface AppSettings {
   version: string;
   /** False in development and unpackaged builds, where the updater does nothing. */
   updatesEnabled: boolean;
+  /** Offer beta builds as well as stable releases. */
+  betaUpdates: boolean;
 }
 
 export interface AppSettingsIpcDeps {
@@ -23,6 +25,7 @@ export interface AppSettingsIpcDeps {
   theme: { load(): ThemePreference; apply(theme: ThemePreference): void; save(theme: ThemePreference): void };
   usageStats: { load(): boolean; save(enabled: boolean): void };
   crashReports: { load(): boolean; save(enabled: boolean): void };
+  betaUpdates: { load(): boolean; save(enabled: boolean): void };
   /** Rebuilds the application menu so its checkmarks match the saved preferences. */
   refreshMenu(): void;
   folderPath(folder: SettingsFolder): string;
@@ -46,6 +49,7 @@ export function registerAppSettingsIpc(deps: AppSettingsIpcDeps) {
     crashReports: deps.crashReports.load(),
     version: deps.version,
     updatesEnabled: deps.updatesEnabled,
+    betaUpdates: deps.betaUpdates.load(),
   });
 
   ipcMain.handle("app-settings-get", async (event) => {
@@ -75,6 +79,13 @@ export function registerAppSettingsIpc(deps: AppSettingsIpcDeps) {
     if (typeof enabled !== "boolean") throw new Error("Enabled must be true or false");
     deps.crashReports.save(enabled);
     deps.refreshMenu();
+    return read();
+  });
+
+  ipcMain.handle("app-settings-set-beta-updates", async (event, enabled: unknown) => {
+    assertMainWindow(event);
+    if (typeof enabled !== "boolean") throw new Error("Enabled must be true or false");
+    deps.betaUpdates.save(enabled);
     return read();
   });
 

@@ -18,6 +18,11 @@ test("electron builder publishes update metadata to GitHub releases", () => {
   ]);
 });
 
+test("beta builds write latest.yml, so an app that leaves the beta still finds stable updates", () => {
+  // Otherwise app-update.yml of a beta says "channel: beta", and stable releases have no beta.yml.
+  expect(builderConfig.detectUpdateChannel).toBe(false);
+});
+
 test("windows releases use the auto-updatable NSIS installer target", () => {
   expect(builderConfig.win.target).toEqual(["nsis"]);
   expect(builderConfig.win.artifactName).toBe("Dyno-Setup.${ext}");
@@ -70,6 +75,7 @@ test("packaged production builds check for updates without auto-downloading", ()
   configureAutoUpdates({
     isPackaged: true,
     isDevelopment: false,
+    betaUpdates: false,
     updater,
     sendStatus: (status) => statuses.push(status),
   });
@@ -104,6 +110,7 @@ test("manual update actions are no-ops outside packaged production builds", asyn
   const controller = configureAutoUpdates({
     isPackaged: false,
     isDevelopment: false,
+    betaUpdates: false,
     updater,
     sendStatus: () => {},
   });
@@ -143,6 +150,7 @@ test("release details stay on the status through download and install", () => {
   configureAutoUpdates({
     isPackaged: true,
     isDevelopment: false,
+    betaUpdates: false,
     updater,
     sendStatus: (status) => statuses.push(status),
   });
@@ -180,4 +188,62 @@ test("release details stay on the status through download and install", () => {
       releaseNotes: "<ul><li>Faster</li></ul>",
     },
   ]);
+});
+
+function betaSetup(betaUpdates) {
+  const events = new Map();
+  const statuses = [];
+  const checks = [];
+  const updater = {
+    autoDownload: true,
+    // What electron-updater sets by itself when the installed version is a beta.
+    allowPrerelease: true,
+    autoInstallOnAppQuit: true,
+    on: (eventName, callback) => events.set(eventName, callback),
+    checkForUpdates: () =>
+      new Promise((resolve, reject) => checks.push({ allowPrerelease: updater.allowPrerelease, resolve, reject })),
+    downloadUpdate: () => Promise.resolve(),
+    quitAndInstall: () => {},
+  };
+  const controller = configureAutoUpdates({
+    isPackaged: true,
+    isDevelopment: false,
+    updater,
+    betaUpdates,
+    sendStatus: (status) => statuses.push(status),
+  });
+  return { events, statuses, checks, updater, controller };
+}
+
+test("the saved beta choice applies from the first check, also in a beta build", () => {
+  expect(betaSetup(false).checks[0].allowPrerelease).toBe(false);
+  expect(betaSetup(true).checks[0].allowPrerelease).toBe(true);
+});
+
+test("switching betas checks again after a running check ends, even a failed one", async () => {
+  const { checks, updater, controller } = betaSetup(false);
+  const switched = controller.setBetaUpdates(true);
+  expect(updater.allowPrerelease).toBe(true);
+  await Promise.resolve();
+  expect(checks).toHaveLength(1);
+  checks[0].reject(new Error("offline"));
+  await expect.poll(() => checks.length).toBe(2);
+  expect(checks[1].allowPrerelease).toBe(true);
+  checks[1].resolve();
+  await switched;
+});
+
+test("a downloaded beta does not install on quit after betas are switched off", async () => {
+  const { events, checks, updater, controller } = betaSetup(true);
+  checks[0].resolve();
+  events.get("update-available")({ version: "2.3.2-beta.7" });
+  await controller.downloadUpdate();
+  events.get("update-downloaded")({ version: "2.3.2-beta.7" });
+  void controller.setBetaUpdates(false);
+  expect(updater.autoInstallOnAppQuit).toBe(false);
+
+  // The next download, such as a stable release, installs on quit again.
+  events.get("update-available")({ version: "2.3.2" });
+  await controller.downloadUpdate();
+  expect(updater.autoInstallOnAppQuit).toBe(true);
 });
