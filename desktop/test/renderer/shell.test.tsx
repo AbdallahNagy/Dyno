@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import ActivityBar from "../../src/ui/shell/layout/ActivityBar";
@@ -32,13 +32,10 @@ class TestResizeObserver {
 }
 
 function TabState() {
-  const { activeTabId, closeTab, openTool, tabs } = useTabs();
+  const { activeTabId, closeTab, tabs } = useTabs();
 
   return (
     <>
-      <button type="button" onClick={() => openTool("welcome")}>
-        Open Welcome
-      </button>
       <button type="button" onClick={() => closeTab(activeTabId)}>
         Close active tab
       </button>
@@ -146,7 +143,6 @@ describe("renderer shell", () => {
     expect(
       dataMigration.compareDocumentPosition(fetchXmlBuilder) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.queryByRole("button", { name: "Welcome" })).not.toBeInTheDocument();
     expect(TOOL_REGISTRY["metadata-explorer"]).toBeUndefined();
     expect(TOOL_REGISTRY["fetchxml-builder"].component.name).toBe("FetchXmlBuilder");
 
@@ -156,7 +152,7 @@ describe("renderer shell", () => {
     fireEvent.click(fetchXmlBuilder);
 
     expect(screen.getByRole("status", { name: "open tab titles" }).textContent).toBe(
-      "Welcome | FetchXML Builder | FetchXML Builder 2",
+      "FetchXML Builder | FetchXML Builder 2",
     );
     expect(screen.getByRole("status", { name: "active tab" }).textContent).toBe(
       "fetchxml-builder-202",
@@ -185,7 +181,7 @@ describe("renderer shell", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close active tab" }));
 
     expect(screen.getByRole("status", { name: "open tab titles" }).textContent).toBe(
-      "Welcome | FetchXML Builder",
+      "FetchXML Builder",
     );
     expect(screen.getByRole("status", { name: "active tab" }).textContent).toBe(
       "fetchxml-builder-301",
@@ -216,12 +212,12 @@ describe("renderer shell", () => {
     fireEvent.click(fetchXmlBuilder);
     const titles = () => screen.getByRole("status", { name: "open tab titles" }).textContent;
     expect(titles()).toBe(
-      "Welcome | FetchXML Builder | FetchXML Builder 2 | FetchXML Builder 3",
+      "FetchXML Builder | FetchXML Builder 2 | FetchXML Builder 3",
     );
 
     fireEvent.contextMenu(screen.getByLabelText("FetchXML Builder 3"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Close" }));
-    expect(titles()).toBe("Welcome | FetchXML Builder | FetchXML Builder 2");
+    expect(titles()).toBe("FetchXML Builder | FetchXML Builder 2");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
     fireEvent.contextMenu(screen.getByLabelText("FetchXML Builder"));
@@ -235,21 +231,6 @@ describe("renderer shell", () => {
     expect(screen.getByRole("menuitem", { name: "Close others" })).toBeDisabled();
     fireEvent.click(screen.getByRole("menuitem", { name: "Close all" }));
     expect(titles()).toBe("");
-  });
-
-  it("offers close actions but not a connection change on the Welcome tab", async () => {
-    renderWithProviders(
-      <ConnectionsProvider>
-        <TabProvider>
-          <TabBar />
-        </TabProvider>
-      </ConnectionsProvider>,
-    );
-
-    fireEvent.contextMenu(screen.getByLabelText("Welcome"));
-    expect(screen.queryByRole("menuitem", { name: "Change connection" })).not.toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Close" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Close all" })).toBeInTheDocument();
   });
 
   it("keeps instance IDs unique when two tools open in the same millisecond", async () => {
@@ -271,34 +252,8 @@ describe("renderer shell", () => {
     fireEvent.click(fetchXmlBuilder);
 
     expect(screen.getByRole("status", { name: "open tab IDs" })).toHaveTextContent(
-      "welcome | fetchxml-builder-303 | fetchxml-builder-303-2",
+      "fetchxml-builder-303 | fetchxml-builder-303-2",
     );
-  });
-
-  it("activates the existing singleton Welcome tab without adding another", async () => {
-    const now = vi.spyOn(Date, "now");
-
-    renderWithProviders(
-      <ConnectionsProvider>
-        <TabProvider>
-          <ActivityBar />
-          <TabState />
-        </TabProvider>
-      </ConnectionsProvider>,
-    );
-
-    now.mockReturnValue(401);
-    fireEvent.click(await screen.findByRole("button", { name: "data migration" }));
-    expect(screen.getByRole("status", { name: "active tab" }).textContent).toBe(
-      "data-migration-401",
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Open Welcome" }));
-
-    expect(screen.getByRole("status", { name: "open tab titles" }).textContent).toBe(
-      "Welcome | Data Migration",
-    );
-    expect(screen.getByRole("status", { name: "active tab" }).textContent).toBe("welcome");
   });
 
   it("lists tools with icon and name and filters them from the sidebar search", async () => {
@@ -365,14 +320,15 @@ describe("renderer shell", () => {
     expect(screen.getByRole("button", { name: "File" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Hide sidebar" }));
+    const titleBar = within(screen.getByTestId("title-bar"));
+    fireEvent.click(titleBar.getByRole("button", { name: "Hide sidebar" }));
 
     // Hidden collapses the sidebar to icons: tools, the connection, and Settings stay reachable.
     const rail = screen.getByRole("navigation", { name: "Tools" });
     expect(rail).toHaveAttribute("data-collapsed");
     expect(screen.queryByRole("searchbox", { name: "Search tools" })).not.toBeInTheDocument();
     expect(screen.queryByRole("separator", { name: "Resize sidebar" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show sidebar" })).toBeInTheDocument();
+    expect(titleBar.getByRole("button", { name: "Show sidebar" })).toBeInTheDocument();
     expect(rail).toContainElement(screen.getByRole("button", { name: "Not connected" }));
     expect(rail).toContainElement(screen.getByRole("button", { name: "Settings" }));
     const builder = screen.getByRole("button", { name: "Build, run, and refine FetchXML queries" });
@@ -383,7 +339,7 @@ describe("renderer shell", () => {
     expect(screen.getByRole("tab", { name: "FetchXML Builder" })).toHaveAttribute("aria-selected", "true");
     expect(builder).toHaveAttribute("aria-current", "true");
 
-    fireEvent.click(screen.getByRole("button", { name: "Show sidebar" }));
+    fireEvent.click(titleBar.getByRole("button", { name: "Show sidebar" }));
     expect(screen.getByRole("navigation", { name: "Tools" })).not.toHaveAttribute("data-collapsed");
     expect(screen.getByRole("searchbox", { name: "Search tools" })).toBeInTheDocument();
     expect(screen.getByRole("separator", { name: "Resize sidebar" })).toBeInTheDocument();
@@ -417,6 +373,8 @@ describe("renderer shell", () => {
     const fetchXmlBuilder = await screen.findByRole("button", {
       name: "Build, run, and refine FetchXML queries",
     });
+    now.mockReturnValue(320);
+    fireEvent.click(screen.getByRole("button", { name: "data migration" }));
     now.mockReturnValue(321);
     fireEvent.click(fetchXmlBuilder);
     now.mockReturnValue(322);
@@ -430,17 +388,17 @@ describe("renderer shell", () => {
     expect(active()).toBe("fetchxml-builder-321");
     expect(screen.getByRole("tab", { name: "FetchXML Builder" })).toHaveFocus();
     fireEvent.keyDown(screen.getByRole("tab", { name: "FetchXML Builder" }), { key: "Home" });
-    expect(active()).toBe("welcome");
+    expect(active()).toBe("data-migration-320");
 
     fireEvent.click(screen.getByRole("button", { name: "Close FetchXML Builder 2" }));
-    expect(titles()).toBe("Welcome | FetchXML Builder");
-    expect(active()).toBe("welcome");
+    expect(titles()).toBe("Data Migration | FetchXML Builder");
+    expect(active()).toBe("data-migration-320");
 
     fireEvent(
       screen.getByRole("tab", { name: "FetchXML Builder" }),
       new MouseEvent("auxclick", { bubbles: true, button: 1 }),
     );
-    expect(titles()).toBe("Welcome");
+    expect(titles()).toBe("Data Migration");
   });
 
   it("moves the active tab left and right with Ctrl+Shift+PageUp and PageDown", async () => {
@@ -451,19 +409,20 @@ describe("renderer shell", () => {
         <TabState />
       </TabProvider>,
     );
+    const builder = await screen.findByRole("button", { name: "Build, run, and refine FetchXML queries" });
+    now.mockReturnValue(330);
+    fireEvent.click(screen.getByRole("button", { name: "data migration" }));
     now.mockReturnValue(331);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Build, run, and refine FetchXML queries" }),
-    );
+    fireEvent.click(builder);
     const ids = () => screen.getByRole("status", { name: "open tab IDs" }).textContent;
-    expect(ids()).toBe("welcome | fetchxml-builder-331");
+    expect(ids()).toBe("data-migration-330 | fetchxml-builder-331");
 
     fireEvent.keyDown(document.body, { key: "PageUp", ctrlKey: true, shiftKey: true });
-    expect(ids()).toBe("fetchxml-builder-331 | welcome");
+    expect(ids()).toBe("fetchxml-builder-331 | data-migration-330");
     expect(screen.getByRole("status", { name: "active tab" }).textContent).toBe("fetchxml-builder-331");
 
     fireEvent.keyDown(document.body, { key: "PageDown", ctrlKey: true, shiftKey: true });
-    expect(ids()).toBe("welcome | fetchxml-builder-331");
+    expect(ids()).toBe("data-migration-330 | fetchxml-builder-331");
   });
 
   it("keeps tool content where it is in the page when tabs are reordered", async () => {
@@ -475,6 +434,8 @@ describe("renderer shell", () => {
       </TabProvider>,
     );
     const builder = await screen.findByRole("button", { name: "Build, run, and refine FetchXML queries" });
+    now.mockReturnValue(340);
+    fireEvent.click(screen.getByRole("button", { name: "data migration" }));
     now.mockReturnValue(341);
     fireEvent.click(builder);
     now.mockReturnValue(342);
@@ -487,7 +448,7 @@ describe("renderer shell", () => {
     fireEvent.keyDown(document.body, { key: "PageUp", ctrlKey: true, shiftKey: true });
     fireEvent.keyDown(document.body, { key: "PageUp", ctrlKey: true, shiftKey: true });
     expect(screen.getByRole("status", { name: "open tab IDs" }).textContent).toBe(
-      "fetchxml-builder-342 | welcome | fetchxml-builder-341",
+      "fetchxml-builder-342 | data-migration-340 | fetchxml-builder-341",
     );
 
     // Same elements, same order: a reorder that moved a pane would reload a community tool's frame.

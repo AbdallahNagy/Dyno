@@ -78,9 +78,8 @@ describe("tool registry", () => {
     );
   });
 
-  it("keeps Welcome singleton and projects the existing activity order", () => {
+  it("lists the built-in tools and projects the existing activity order", () => {
     expect(BUILT_IN_TOOLS.map((tool) => tool.id)).toEqual([
-      "welcome",
       "attribute-explorer",
       "bulk-data-updater",
       "bulk-workflow-execution",
@@ -114,7 +113,6 @@ describe("tool registry", () => {
       "translator",
       "workflow-activities-viewer",
     ]);
-    expect(TOOL_REGISTRY.welcome.allowMultipleInstances).toBe(false);
     expect(TOOL_REGISTRY["polymorphic-lookup-creator"].allowMultipleInstances).toBe(true);
     expect(TOOL_REGISTRY["workflow-activities-viewer"].allowMultipleInstances).toBe(true);
     expect(TOOL_REGISTRY["workflow-activities-viewer"].title).toBe("Workflow Activities Viewer");

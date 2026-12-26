@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import Layout from "../../src/ui/shell/layout/Layout";
@@ -71,7 +71,8 @@ function ShellHarness({
         }}
       />
       <button type="button">Local action</button>
-      <PrimaryActionScope instanceId="welcome">
+      <button type="button" onClick={() => openTool("attribute-explorer")}>Open first tab</button>
+      <PrimaryActionScope instanceId={activeTabId}>
         <Probe enabled={enabled} />
       </PrimaryActionScope>
       <CommandPalette
@@ -91,13 +92,15 @@ function ShellHarness({
 }
 
 function renderHarness(props?: { enabled?: boolean; modal?: boolean }) {
-  return renderWithProviders(
+  const view = renderWithProviders(
     <PrimaryActionProvider>
       <TabProvider>
         <ShellHarness {...props} />
       </TabProvider>
     </PrimaryActionProvider>,
   );
+  fireEvent.click(screen.getByText("Open first tab"));
+  return view;
 }
 
 describe("shell keyboard shortcuts", () => {
@@ -155,14 +158,14 @@ describe("shell keyboard shortcuts", () => {
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Open tool" }), { key: "Enter" });
 
     expect(screen.getByRole("status", { name: "open tab titles" })).toHaveTextContent(
-      "Welcome | Workflow Activities Viewer | FetchXML Tester",
+      "Attribute Explorer | Workflow Activities Viewer | FetchXML Tester",
     );
     expect(screen.getByRole("status", { name: "active tab" })).toHaveTextContent(
       "fetchxml-tester-501",
     );
 
     fireEvent.keyDown(document.body, { key: "Tab", ctrlKey: true });
-    expect(screen.getByRole("status", { name: "active tab" })).toHaveTextContent("welcome");
+    expect(screen.getByRole("status", { name: "active tab" })).toHaveTextContent("attribute-explorer");
 
     fireEvent.keyDown(document.body, { key: "Tab", ctrlKey: true, shiftKey: true });
     expect(screen.getByRole("status", { name: "active tab" })).toHaveTextContent(
@@ -176,7 +179,7 @@ describe("shell keyboard shortcuts", () => {
 
     fireEvent.keyDown(document.body, { key: "w", ctrlKey: true });
     expect(screen.getByRole("status", { name: "open tab titles" })).toHaveTextContent(
-      "Welcome | Workflow Activities Viewer",
+      "Attribute Explorer | Workflow Activities Viewer",
     );
     expect(screen.getByRole("status", { name: "active tab" })).toHaveTextContent(
       "workflow-activities-viewer-501",
@@ -223,7 +226,7 @@ describe("shell keyboard shortcuts", () => {
     fireEvent.keyDown(document.body, { key: "p", ctrlKey: true });
     fireEvent.keyDown(document.body, { key: "Enter" });
 
-    expect(screen.getByRole("status", { name: "active tab", hidden: true })).toHaveTextContent("welcome");
+    expect(screen.getByRole("status", { name: "active tab", hidden: true })).toHaveTextContent("attribute-explorer");
     expect(screen.getByRole("status", { name: "sidebar", hidden: true })).toHaveTextContent("visible");
     expect(screen.queryByRole("combobox", { name: "Open tool" })).not.toBeInTheDocument();
     expect(screen.getByRole("status", { name: "primary runs", hidden: true })).toHaveTextContent("0");
@@ -243,7 +246,7 @@ describe("shell keyboard shortcuts", () => {
     });
     expect(screen.getByText("No matching tools")).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Open tool" }), { key: "Enter" });
-    expect(screen.getByRole("status", { name: "active tab" })).toHaveTextContent("welcome");
+    expect(screen.getByRole("status", { name: "active tab" })).toHaveTextContent("attribute-explorer");
 
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(screen.queryByRole("combobox", { name: "Open tool" })).not.toBeInTheDocument();
@@ -264,7 +267,7 @@ describe("shell keyboard shortcuts", () => {
     fireEvent.keyDown(document.body, { key: "b", ctrlKey: true });
     expect(screen.getByRole("navigation", { name: "Tools" })).toHaveAttribute("data-collapsed");
     expect(screen.queryByRole("searchbox", { name: "Search tools" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show sidebar" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("title-bar")).getByRole("button", { name: "Show sidebar" })).toBeInTheDocument();
 
     fireEvent.keyDown(document.body, { key: "p", ctrlKey: true });
     expect(screen.getByRole("combobox", { name: "Open tool" })).toBeInTheDocument();

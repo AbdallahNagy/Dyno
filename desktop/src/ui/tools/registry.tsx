@@ -14,10 +14,8 @@ import { solutionLayersExplorerTool } from "./solution-layers-explorer/tool";
 import { translatorTool } from "./translator/tool";
 import { workflowActivitiesTool } from "./workflow-activities-viewer/tool";
 import { createToolRegistry } from "./defineTool";
-import { welcomeTool } from "./welcome/tool";
 
 export const BUILT_IN_TOOLS = [
-  welcomeTool,
   attributeExplorerTool,
   bulkDataUpdaterTool,
   bulkWorkflowExecutionTool,

@@ -2,7 +2,6 @@
 // tool cannot take one. The Electron build cannot import renderer modules; a test
 // keeps the two lists equal.
 export const BUILT_IN_TOOL_IDS: readonly string[] = [
-  "welcome",
   "attribute-explorer",
   "bulk-data-updater",
   "bulk-workflow-execution",

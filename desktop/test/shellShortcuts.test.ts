@@ -64,11 +64,11 @@ describe("shell shortcuts", () => {
   });
 
   it("cycles tabs forward, backward, and through an empty list", () => {
-    expect(cycleTabId(["welcome", "builder", "tester"], "builder", 1)).toBe("tester");
-    expect(cycleTabId(["welcome", "builder", "tester"], "tester", 1)).toBe("welcome");
-    expect(cycleTabId(["welcome", "builder", "tester"], "welcome", -1)).toBe("tester");
-    expect(cycleTabId(["welcome"], "welcome", 1)).toBe("welcome");
-    expect(cycleTabId([], "welcome", 1)).toBeNull();
+    expect(cycleTabId(["single", "builder", "tester"], "builder", 1)).toBe("tester");
+    expect(cycleTabId(["single", "builder", "tester"], "tester", 1)).toBe("single");
+    expect(cycleTabId(["single", "builder", "tester"], "single", -1)).toBe("tester");
+    expect(cycleTabId(["single"], "single", 1)).toBe("single");
+    expect(cycleTabId([], "single", 1)).toBeNull();
   });
 
   it("ignores a primary action that a control already handled", () => {

@@ -11,14 +11,8 @@ type ToolTabDefinition = Pick<
   "id" | "title" | "allowMultipleInstances"
 >;
 
-export function createInitialTabState(
-  tool: Pick<ToolDefinition, "id" | "title">,
-): TabState {
-  return {
-    tabs: [{ id: tool.id, toolId: tool.id, title: tool.title }],
-    activeTabId: tool.id,
-  };
-}
+/** No tab open: how the app starts, and what closing the last tab returns to. */
+export const EMPTY_TAB_STATE: TabState = { tabs: [], activeTabId: "" };
 
 function createInstanceId(
   toolId: string,
@@ -136,7 +130,7 @@ export function closeOtherTabs(state: TabState, tabId: string): TabState {
 }
 
 export function closeAllTabs(state: TabState): TabState {
-  return state.tabs.length === 0 ? state : { tabs: [], activeTabId: "" };
+  return state.tabs.length === 0 ? state : EMPTY_TAB_STATE;
 }
 
 /** Move a tab to `toIndex` in the strip (clamped). The active tab does not change. */

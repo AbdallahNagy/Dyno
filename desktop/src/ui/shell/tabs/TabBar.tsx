@@ -1,15 +1,13 @@
-import { memo, useContext, useEffect, useRef, useState } from "react";
-import { House } from "lucide-react";
+import { memo, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Tab from "./TabHeader";
 import { useTabDrag } from "./useTabDrag";
 import { isCommunityIcon } from "../layout/isCommunityIcon";
 import { ToolIcon } from "../layout/ToolIcon";
 import TabContextMenu from "./TabContextMenu";
-import EmptyWorkspace from "../layout/EmptyWorkspace";
 import { useTabs } from "./useTabs";
 import ToolHost from "../tool-runtime/ToolHost";
 import { useToolRegistry } from "../community-tools/useToolRegistry";
-import { EmptyState } from "../../shared/ui";
+import { cn, EmptyState } from "../../shared/ui";
 import type { TabData } from "./types";
 import { ConnectionsContext } from "../../shared/connections/ConnectionsContext";
 import { FindBar } from "../find/FindBar";
@@ -38,7 +36,13 @@ export interface TabBarFind {
 
 const FIND_CLOSED: TabBarFind = { open: false, focusRequest: 0, onClose: () => undefined };
 
-function TabBar({ find = FIND_CLOSED }: { find?: TabBarFind }) {
+interface TabBarProps {
+  find?: TabBarFind;
+  /** Shown in place of a tab's content when no tab is open. */
+  emptyWorkspace?: ReactNode;
+}
+
+function TabBar({ find = FIND_CLOSED, emptyWorkspace = null }: TabBarProps) {
   const {
     tabs,
     activeTabId,
@@ -121,7 +125,10 @@ function TabBar({ find = FIND_CLOSED }: { find?: TabBarFind }) {
         onClickCapture={swallowDragClick}
         onKeyDown={focusNeighborTab}
         // The inset line is the strip's bottom edge; the active tab covers it and joins the content below.
-        className="tab-strip relative flex min-w-0 shrink-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden bg-surface px-2 pt-1.5 shadow-[inset_0_-1px_0_var(--color-line)]"
+        className={cn(
+          "tab-strip relative flex min-w-0 shrink-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden bg-surface px-2 pt-1.5 shadow-[inset_0_-1px_0_var(--color-line)]",
+          tabs.length === 0 && "hidden",
+        )}
       >
         {tabs.map((tab) => {
           const tool = toolsById[tab.toolId];
@@ -134,8 +141,6 @@ function TabBar({ find = FIND_CLOSED }: { find?: TabBarFind }) {
               icon={
                 tool?.icon ? (
                   <ToolIcon src={tool.icon} untrusted={isCommunityIcon(tool)} className="h-4 w-4" />
-                ) : tab.toolId === "welcome" ? (
-                  <House size={14} className="shrink-0 opacity-80" aria-hidden="true" />
                 ) : null
               }
               connectionLabel={connection?.displayName ?? null}
@@ -158,7 +163,6 @@ function TabBar({ find = FIND_CLOSED }: { find?: TabBarFind }) {
           x={menu.x}
           y={menu.y}
           connectionId={menuTab.connectionId ?? null}
-          canChangeConnection={menuTab.toolId !== "welcome"}
           canCloseOthers={tabs.length > 1}
           onSelect={(connectionId) => setTabConnection(menu.tabId, connectionId)}
           onCloseTab={() => closeTab(menu.tabId)}
@@ -179,7 +183,7 @@ function TabBar({ find = FIND_CLOSED }: { find?: TabBarFind }) {
       />
       <div ref={contentRef} className="flex-1 flex flex-col min-h-0 overflow-hidden bg-canvas">
         {tabs.length === 0 ? (
-          <EmptyWorkspace />
+          emptyWorkspace
         ) : (
           panes.map((tab) => {
             const isActive = tab.id === activeTabId;

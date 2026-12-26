@@ -219,7 +219,7 @@ describe("community tools in the registry", () => {
 
     expect(await screen.findByText("This tool is no longer loaded")).toBeInTheDocument();
     expect(demoFrame()).toBeNull();
-    expect(Number(screen.getByLabelText("tab count").textContent)).toBeGreaterThan(1);
+    expect(screen.getByLabelText("tab count").textContent).toBe("1");
   });
 });
 

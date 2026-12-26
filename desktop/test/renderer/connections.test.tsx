@@ -59,7 +59,6 @@ function OpenToolProbe() {
       </button>
       <output aria-label="tab connections">
         {tabs
-          .filter((tab) => tab.toolId !== "welcome")
           .map((tab) => `${tab.toolId}:${tab.connectionId ?? "none"}`)
           .join("|")}
       </output>

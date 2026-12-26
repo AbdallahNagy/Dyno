@@ -59,13 +59,13 @@ The values are VS Code's own (Dark Modern and Light Modern). Text on an `accent`
 
 | Token | Dark | Light | Dark Orange | Use |
 |---|---|---|---|---|
-| `brand-ring` | `#f3f4ec` | `#121316` | `#faf9f5` | The logo's ring and the "dyno" wordmark |
+| `brand-ring` | `#f3f4ec` | `#121316` | `#faf9f5` | The logo's ring |
 | `brand` | `#0078d4` | `#005fb8` | `#0078d4` | The logo's blue piece; fill for brand buttons and dots |
 | `brand-hover` | `#026ec1` | `#0258a8` | `#026ec1` | Hover fill for anything using `brand` |
 | `brand-fg` | `#ffffff` | `#ffffff` | `#ffffff` | Text and icons on a `brand` fill |
 | `brand-text` | `#4daafc` | `#005fb8` | `#4daafc` | Brand-colored text and icons on `canvas` and `surface` |
 
-Brand tokens are for brand moments, such as the welcome page and the logo. In Dark and Light they equal the accent; Dark Orange keeps its clay accent and the blue logo. Tools and controls use `accent`, except switches, which use `control`. `font-brand` (Nunito) sets the wordmark only.
+Brand tokens are for brand moments, such as the logo. In Dark and Light they equal the accent; Dark Orange keeps its clay accent and the blue logo. Tools and controls use `accent`, except switches, which use `control`.
 
 ### Controls
 
@@ -172,7 +172,7 @@ Import from `src/ui/shared/ui`. Each one already uses the palette, so a tool onl
 | `text-base` | 15 / 22 | Panel headings, emphasis |
 | `text-lg` | 18 / 26 | Page and dialog titles |
 
-Larger sizes (`text-xl` and up) are only for the Welcome page.
+Do not use larger sizes (`text-xl` and up).
 
 ## Legacy names (removed)
 

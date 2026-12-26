@@ -13,18 +13,18 @@ export interface TabData {
   title: string;
   /**
    * Registry key resolved at render time to the tool component.
-   * Use "welcome" (or any other reserved id) for static, non-registry tabs.
+   * Static, non-registry tabs use an id of their own.
    */
   toolId: string;
   /**
    * Environment bound to this tab. Copied from the active connection when the
-   * tab opens. Welcome and other static tabs leave this unset.
+   * tab opens. Static tabs leave this unset.
    */
   connectionId?: string | null;
   /** What the tool was opened to show. Read once when the tool mounts. */
   launch?: ToolLaunch;
   /**
-   * Optional static content used for special tabs (e.g. Welcome) that are
+   * Optional static content used for special tabs that are
    * not backed by a tool in the registry.
    */
   content?: ReactNode;
