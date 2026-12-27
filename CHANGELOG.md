@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-27
+
 ### Added
 
 - **FetchXML Tester: named queries in ordered collections you can share.** Saved queries now have a name, shown first and searchable. Group them into collections, such as the steps of a deployment, and keep each collection in a deliberate run order: drag a query, or press Alt+Up and Alt+Down. Each query shows its step number. Select a query to edit it: **Update** saves your changes to it, and **Save as new** adds a copy. Click an empty part of the library, or **New query**, to clear the selection and start with an empty editor; Dyno asks first when you have unsaved changes. Export a collection, or the whole library, to a JSON file and import it on another machine with the order intact. The file holds no connection details, so imported queries show for every environment. Importing previews what will be added, skips invalid FetchXML with the reason, and asks whether to merge, keep both, or replace a collection whose name is taken. The library starts empty: queries saved in earlier versions are not carried over.
@@ -314,7 +316,8 @@ The first public beta, built for Windows.
 - **Data Migration.** Move data between Dataverse environments with a guided workflow.
 - **FetchXML Builder.** Build, run, and refine FetchXML queries.
 
-[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.1...v2.4.0
 [2.3.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.2.0...v2.3.0
