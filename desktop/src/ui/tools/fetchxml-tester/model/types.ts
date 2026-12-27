@@ -2,6 +2,8 @@ export interface FetchResult {
   records: Record<string, unknown>[];
   columns: string[];
   columnTypes: Record<string, string>;
+  /** Display names by column. A total or a linked column has none. */
+  columnLabels?: Record<string, string> | null;
   moreRecords: boolean;
   pagingCookie: string | null;
   totalEstimate: number | null;
@@ -16,6 +18,8 @@ export type FetchValueMode = "formatted" | "raw";
 export interface ExecuteFetchRequest {
   fetchXml: string;
   preserveFetchXml: true;
+  /** Return only the primary column, the ID and Created On of each record. */
+  keyColumnsOnly: true;
   valueMode: FetchValueMode;
 }
 

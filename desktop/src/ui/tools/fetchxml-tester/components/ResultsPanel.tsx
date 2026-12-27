@@ -49,7 +49,10 @@ export function ResultsPanel({ result, envUrl }: ResultsPanelProps) {
           </p>
         ) : (
           <DataTable
-            columns={result.columns.map((column) => ({ key: column, header: column }))}
+            columns={result.columns.map((column) => ({
+              key: column,
+              header: result.columnLabels?.[column] ?? column,
+            }))}
             rows={result.records}
             getRowKey={(_row, index) => String(index)}
             onRowClick={recordIds.size > 0 ? handleOpenRecord : undefined}

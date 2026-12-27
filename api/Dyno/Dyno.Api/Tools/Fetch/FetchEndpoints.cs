@@ -16,7 +16,8 @@ public static class FetchEndpoints
         group.MapPost("/execute", async (
             ExecuteFetchRequest req,
             HttpContext ctx,
-            DataverseClientFactory factory) =>
+            DataverseClientFactory factory,
+            CancellationToken ct) =>
         {
             var prepared = FetchXmlPreparation.Prepare(req);
             if (!prepared.IsValid)
@@ -26,14 +27,20 @@ public static class FetchEndpoints
 
             try
             {
-                var result = await svc.RetrieveMultipleAsync(new FetchExpression(prepared.FetchXml));
-                var projected = FetchResultProjector.Project(result.Entities, prepared.ValueMode);
+                var table = req.KeyColumnsOnly ? await FetchKeyColumns.LoadAsync(svc, prepared.FetchXml, ct) : null;
+                var plan = table is null ? null : FetchKeyColumns.Apply(prepared.FetchXml, table);
+
+                var result = await svc.RetrieveMultipleAsync(new FetchExpression(plan?.FetchXml ?? prepared.FetchXml), ct);
+                var projected = FetchResultProjector.Project(result.Entities, prepared.ValueMode, plan?.Columns);
 
                 return Results.Ok(new
                 {
                     records = projected.Records,
                     columns = projected.Columns,
                     columnTypes = projected.ColumnTypes,
+                    columnLabels = plan is null
+                        ? null
+                        : projected.Columns.Where(plan.Labels.ContainsKey).ToDictionary(key => key, key => plan.Labels[key]),
                     entityLogicalName = projected.EntityLogicalName,
                     recordIds = projected.RecordIds,
                     moreRecords = result.MoreRecords,

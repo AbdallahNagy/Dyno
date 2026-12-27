@@ -12,10 +12,14 @@ public sealed record FetchProjection(
 
 public static class FetchResultProjector
 {
-    public static FetchProjection Project(IEnumerable<Entity> entities, string valueMode)
+    /// <param name="only">Columns to return, in this order; null returns every column, sorted by name.</param>
+    public static FetchProjection Project(
+        IEnumerable<Entity> entities,
+        string valueMode,
+        IReadOnlyList<string>? only = null)
     {
         var list = entities as IList<Entity> ?? entities.ToList();
-        var columns = list
+        var columns = only ?? list
             .SelectMany(entity => entity.Attributes.Keys)
             .Distinct()
             .OrderBy(key => key)
@@ -32,7 +36,7 @@ public static class FetchResultProjector
             });
 
         var records = list
-            .Select(entity => MapRecord(entity, valueMode))
+            .Select(entity => only is null ? MapRecord(entity, valueMode) : MapColumns(entity, only, valueMode))
             .ToList();
 
         // Top-level so the record shape stays the same in every value mode.
@@ -70,6 +74,9 @@ public static class FetchResultProjector
             record[key] = MapTesterValue(entity, key, valueMode);
         return record;
     }
+
+    private static Dictionary<string, object?> MapColumns(Entity entity, IReadOnlyList<string> columns, string valueMode) =>
+        columns.ToDictionary(column => column, column => MapTesterValue(entity, column, valueMode));
 
     private static object? MapTesterValue(Entity entity, string key, string valueMode)
     {

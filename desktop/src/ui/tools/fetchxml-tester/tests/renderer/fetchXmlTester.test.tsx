@@ -86,15 +86,16 @@ describe("FetchXML Tester", () => {
     expect(screen.getByText("Run a query to see records.")).toBeInTheDocument();
   });
 
-  it("runs the editor text unchanged and shows one page of rows", async () => {
+  it("runs the editor text and shows one page of rows under display names", async () => {
     let requestBody: unknown;
     httpServer.use(
       http.post("http://localhost/api/fetch/execute", async ({ request }) => {
         requestBody = await request.json();
         return HttpResponse.json({
           records: [{ name: "Contoso" }],
-          columns: ["name"],
+          columns: ["name", "accountid", "createdon"],
           columnTypes: { name: "value" },
+          columnLabels: { name: "Account Name", accountid: "Account" },
           moreRecords: true,
           pagingCookie: "<cookie page=\"1\" />",
           totalEstimate: null,
@@ -106,9 +107,16 @@ describe("FetchXML Tester", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Execute" }));
 
     expect(await screen.findByText("Contoso")).toBeInTheDocument();
+    // A column without a display name keeps its logical name.
+    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+      "Account Name",
+      "Account",
+      "createdon",
+    ]);
     expect(requestBody).toEqual({
       fetchXml: SAMPLE_FETCH_XML,
       preserveFetchXml: true,
+      keyColumnsOnly: true,
       valueMode: "raw",
     });
     expect(screen.getByRole("status", { name: "tool statuses" })).toHaveTextContent(

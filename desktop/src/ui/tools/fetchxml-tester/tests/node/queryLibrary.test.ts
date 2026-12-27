@@ -483,6 +483,7 @@ describe("execute request", () => {
     expect(buildExecuteRequest(accountQuery, false)).toEqual({
       fetchXml: accountQuery,
       preserveFetchXml: true,
+      keyColumnsOnly: true,
       valueMode: "raw",
     });
     expect(buildExecuteRequest(accountQuery, true).valueMode).toBe("formatted");

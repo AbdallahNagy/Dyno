@@ -14,6 +14,7 @@ export function buildExecuteRequest(
   return {
     fetchXml,
     preserveFetchXml: true,
+    keyColumnsOnly: true,
     valueMode: showFormatted ? "formatted" : "raw",
   };
 }

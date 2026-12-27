@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **FetchXML Tester: named queries in ordered collections you can share.** Saved queries now have a name, shown first and searchable. Group them into collections, such as the steps of a deployment, and keep each collection in a deliberate run order: drag a query, use its up and down buttons, or press Alt+Up and Alt+Down. Each query shows its step number. **Save** always adds a new query. After you change a query you opened, a separate button updates that query by name. Export a collection, or the whole library, to a JSON file and import it on another machine with the order intact. The file holds no connection details, so imported queries show for every environment. Importing previews what will be added, skips invalid FetchXML with the reason, and asks whether to merge, keep both, or replace a collection whose name is taken. The library starts empty: queries saved in earlier versions are not carried over.
 
+### Changed
+
+- **FetchXML Tester shows three columns per record.** The results list the table's primary column, the record's ID, and Created On, whichever columns the query asks for, and the headers are display names such as "Created On" instead of `createdon`. The query's filters, joins, order, and paging run as you wrote them. Totals and distinct values that are not records keep their own columns.
+
 ## [2.4.0] - 2026-12-27
 
 ### Added

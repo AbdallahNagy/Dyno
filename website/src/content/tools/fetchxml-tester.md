@@ -1,11 +1,12 @@
 ---
 seoTitle: "FetchXML Tester: Run FetchXML Queries in Dataverse | Dyno"
-seoDescription: "Paste a FetchXML query, format it, run it against Dataverse exactly as written, and keep named queries in ordered, shareable collections. Free, open-source tool."
+seoDescription: "Paste a FetchXML query, format it, run it against Dataverse, and keep named queries in ordered, shareable collections. Free, open-source tool."
 xrmToolBoxEquivalent: "FetchXml Tester"
 features:
   - Paste or type raw FetchXML
   - Format the XML, comments included
-  - Run the query exactly as written
+  - Run the query's filters, joins, and order exactly as written
+  - See each record's primary column, ID, and created date
   - See the row count and whether more records exist
   - Show formatted values instead of raw values
   - Click a result row to open the record in the browser
@@ -14,11 +15,11 @@ features:
   - Export a collection to a file and import it on another machine
 ---
 
-## Run FetchXML exactly as written
+## Run FetchXML and see the records it finds
 
 FetchXML Tester is a fast way to run a FetchXML query against Dataverse or Dynamics 365. Paste the query, format it, and run it. The results appear in a grid with the row count and whether more records exist beyond the first page.
 
-Nothing rewrites your query. What you paste is what runs, which makes it ideal for checking FetchXML copied from code, a view, a report, or a flow.
+Your filters, joins, order, and paging run exactly as you wrote them, which makes it ideal for checking FetchXML copied from code, a view, a report, or a flow. For each record, the grid shows the primary column, the ID, and when it was created, under their display names. Totals and distinct values keep the columns your query defines.
 
 ## Raw or formatted values
 
