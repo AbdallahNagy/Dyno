@@ -45,10 +45,41 @@ public static class FetchEndpoints
                     recordIds = projected.RecordIds,
                     moreRecords = result.MoreRecords,
                     pagingCookie = result.PagingCookie,
-                    totalEstimate = result.TotalRecordCount >= 0 ? result.TotalRecordCount : (int?)null
+                    totalEstimate = result.TotalRecordCount >= 0 ? result.TotalRecordCount : (int?)null,
+                    // The tester counts the matches with /count when the page does not already tell.
+                    returnsRecords = plan?.Columns is not null,
+                    totalMatches = plan?.Columns is null
+                        ? null
+                        : FetchMatchCount.FromPage(plan.FetchXml, result.Entities.Count, result.MoreRecords)
                 });
             }
             catch (Exception ex)
+            {
+                return Results.BadRequest(new { error = DataverseErrorFormatter.Format(ex) });
+            }
+        });
+
+        group.MapPost("/count", async (
+            CountFetchRequest req,
+            HttpContext ctx,
+            DataverseClientFactory factory,
+            CancellationToken ct) =>
+        {
+            var prepared = FetchXmlPreparation.Prepare(new ExecuteFetchRequest(req.FetchXml, PreserveFetchXml: true));
+            if (!prepared.IsValid)
+                return Results.BadRequest(new { error = prepared.Error });
+
+            var svc = ctx.CreateDataverseClient(factory);
+
+            try
+            {
+                var table = await FetchKeyColumns.LoadAsync(svc, prepared.FetchXml, ct);
+                if (table?.PrimaryId is null || FetchKeyColumns.Apply(prepared.FetchXml, table).Columns is null)
+                    return Results.BadRequest(new { error = "Only a query that returns records can be counted." });
+
+                return Results.Ok(await FetchMatchCount.CountAsync(svc, prepared.FetchXml, table.PrimaryId, ct));
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 return Results.BadRequest(new { error = DataverseErrorFormatter.Format(ex) });
             }

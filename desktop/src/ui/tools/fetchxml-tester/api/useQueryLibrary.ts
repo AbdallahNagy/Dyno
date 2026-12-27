@@ -115,15 +115,6 @@ export function useQueryLibrary() {
     [commit],
   );
 
-  const reload = useCallback(() => {
-    try {
-      refresh();
-      return true;
-    } catch {
-      return false;
-    }
-  }, [refresh]);
-
   return {
     library,
     save,
@@ -136,7 +127,6 @@ export function useQueryLibrary() {
     renameCollection: rename,
     removeCollection,
     importPlan,
-    reload,
   };
 }
 

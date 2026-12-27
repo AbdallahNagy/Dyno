@@ -489,8 +489,23 @@ describe("execute request", () => {
     expect(buildExecuteRequest(accountQuery)).not.toHaveProperty("page");
   });
 
-  it("summarizes one page and reads the sidecar error", () => {
-    expect(resultSummary(3, true)).toBe("Number of rows returned: 3 (More records: true)");
+  it("summarizes fetched and matching records", () => {
+    const page = (rows: number, moreRecords = false, returnsRecords = true) => ({
+      records: Array.from({ length: rows }, () => ({})),
+      moreRecords,
+      returnsRecords,
+    });
+    expect(resultSummary(page(50, true), { total: 1246, more: false })).toBe("50 records fetched - 1,246 total matching records");
+    expect(resultSummary(page(1), { total: 1, more: false })).toBe("1 record fetched - 1 total matching record");
+    expect(resultSummary(page(0), { total: 0, more: false })).toBe("0 records fetched - 0 total matching records");
+    expect(resultSummary(page(5000, true), { total: 50000, more: true })).toBe("5,000 records fetched - more than 50,000 total matching records");
+    expect(resultSummary(page(50, true), "counting")).toBe("50 records fetched - counting total matching records…");
+    expect(resultSummary(page(50, true), "unknown")).toBe("50 records fetched - more records match");
+    expect(resultSummary(page(50), "unknown")).toBe("50 records fetched");
+    expect(resultSummary(page(2, false, false), "unknown")).toBe("2 rows fetched");
+  });
+
+  it("reads the sidecar error", () => {
     const error = new axios.AxiosError("Request failed");
     error.response = {
       data: { error: "0x80040216 The query is invalid." },

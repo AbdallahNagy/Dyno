@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TextAlignStart } from "lucide-react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { useConnection, useTabConnection } from "../../shared/connections";
 import { useToolLaunch } from "../../shared/workspace";
 import { useToolStatus } from "../../shared/status";
 import { usePrimaryAction } from "../../shared/keyboard";
-import { Button, Spinner, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
+import { Button, Spinner, ToastProvider, ToolSurface, Tooltip, useToast } from "../../shared/ui";
 import { useEntityViews } from "./api/useEntityViews";
+import { useMatchCount } from "./api/useMatchCount";
 import { useQueryLibrary } from "./api/useQueryLibrary";
 import { useRunFetch } from "./api/useRunFetch";
 import { ConfirmModal } from "./components/ConfirmModal";
@@ -19,7 +21,7 @@ import { formatXml, XmlFormatError } from "./model/formatXml";
 import { normalizeFetchXml, type QueryDetails } from "./model/queryLibrary";
 import { resultSummary } from "./model/resultSummary";
 import { SAMPLE_FETCH_XML } from "./model/sampleQuery";
-import type { FetchResult, SavedQuery } from "./model/types";
+import type { ExecutedQuery, SavedQuery } from "./model/types";
 
 export default function FetchXmlTester() {
   return (
@@ -38,8 +40,8 @@ function FetchXmlTesterPage() {
   const [search, setSearch] = useState("");
   const [allEnvironments, setAllEnvironments] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
-  const [showQueryLibrary, setShowQueryLibrary] = useState(true);
-  const [result, setResult] = useState<FetchResult | null>(null);
+  const [executed, setExecuted] = useState<ExecutedQuery | null>(null);
+  const matches = useMatchCount(executed);
   /** The query selected in the library: the editor edits it. With none selected, the editor holds a new query. */
   const [openQueryId, setOpenQueryId] = useState<string | null>(null);
   /** What to do once the user agrees to lose the changes to the selected query. */
@@ -81,12 +83,8 @@ function FetchXmlTesterPage() {
     [fetchXml, openFetchXml],
   );
 
-  const statusContent = isPending
-    ? "Running FetchXML…"
-    : result
-      ? resultSummary(result.records.length, result.moreRecords)
-      : null;
-  useToolStatus(statusContent);
+  const summary = executed ? resultSummary(executed.result, matches) : null;
+  useToolStatus(isPending ? "Running FetchXML…" : summary);
 
   const handleExecute = () => {
     const emptyMessage = emptyFetchMessage(fetchXml);
@@ -97,7 +95,7 @@ function FetchXmlTesterPage() {
     }
 
     runFetch(buildExecuteRequest(fetchXml), {
-      onSuccess: (next) => setResult(next),
+      onSuccess: (result) => setExecuted({ runId: crypto.randomUUID(), connectionId, fetchXml, result }),
       onError: (requestError) => showToast(fetchErrorMessage(requestError), "error"),
     });
   };
@@ -163,7 +161,7 @@ function FetchXmlTesterPage() {
     leaveQuery(() => {
       setFetchXml("");
       setOpenQueryId(null);
-      setResult(null);
+      setExecuted(null);
     });
   };
 
@@ -171,13 +169,6 @@ function FetchXmlTesterPage() {
     <ToolSurface className="gap-3">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" variant="secondary" onClick={handleFormat} disabled={isPending}>
-            Format
-          </Button>
-          <Button type="button" onClick={handleExecute} disabled={!executeEnabled}>
-            Execute
-          </Button>
-          {isPending ? <Spinner /> : null}
           {openQuery ? (
             <Button
               type="button"
@@ -198,54 +189,57 @@ function FetchXmlTesterPage() {
             {openQuery ? "Save as new" : "Save"}
           </Button>
         </div>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => setShowQueryLibrary((visible) => !visible)}
-        >
-          {showQueryLibrary ? "Hide query library" : "Show query library"}
-        </Button>
+        <div className="flex items-center gap-3">
+          {isPending ? <Spinner /> : null}
+          <Button type="button" onClick={handleExecute} disabled={!executeEnabled}>
+            Execute
+          </Button>
+        </div>
       </div>
 
-      <Group
-        key={showQueryLibrary ? "with-library" : "full-width"}
-        className="flex min-h-0 flex-1"
-      >
-        <Panel
-          defaultSize={showQueryLibrary ? "70%" : "100%"}
-          minSize="35%"
-          className="flex min-h-0 min-w-0 flex-col"
-        >
+      <Group className="flex min-h-0 flex-1">
+        <Panel defaultSize="70%" minSize="35%" className="flex min-h-0 min-w-0 flex-col">
           <Group orientation="vertical" className="flex min-h-0 flex-1">
             <Panel defaultSize="42%" minSize="22%" className="flex min-h-0 flex-col gap-2">
-              <div className="text-xs text-fg">FetchXML</div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs text-fg">FetchXML</div>
+                <Tooltip content="Indent the FetchXML">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="px-1.5"
+                    onClick={handleFormat}
+                    disabled={!hasQuery || isPending}
+                  >
+                    <TextAlignStart size={14} aria-hidden="true" />
+                    Format
+                  </Button>
+                </Tooltip>
+              </div>
               <QueryEditor value={fetchXml} onChange={setFetchXml} onExecute={handleExecute} />
             </Panel>
             <Separator className="my-1 h-1 cursor-row-resize bg-raised transition-colors hover:bg-accent" />
             <Panel minSize="25%" className="flex min-h-0 flex-col">
-              <ResultsPanel result={result} envUrl={connection?.envUrl ?? null} />
+              <ResultsPanel result={executed?.result ?? null} summary={summary} envUrl={connection?.envUrl ?? null} />
             </Panel>
           </Group>
         </Panel>
 
-        {showQueryLibrary ? (
-          <>
-            <Separator className="mx-1 w-1 cursor-col-resize bg-raised transition-colors hover:bg-accent" />
-            <Panel defaultSize="30%" minSize="18%" className="flex min-h-0 min-w-0 flex-col">
-              <QueryLibrary
-                library={library}
-                connectionId={connectionId ?? ""}
-                search={search}
-                onSearchChange={setSearch}
-                allEnvironments={allEnvironments}
-                onAllEnvironmentsChange={setAllEnvironments}
-                activeQueryId={openQuery?.id ?? null}
-                onOpen={handleOpen}
-                onNew={handleNew}
-              />
-            </Panel>
-          </>
-        ) : null}
+        <Separator className="mx-1 w-1 cursor-col-resize bg-raised transition-colors hover:bg-accent" />
+        <Panel defaultSize="30%" minSize="18%" className="flex min-h-0 min-w-0 flex-col">
+          <QueryLibrary
+            library={library}
+            connectionId={connectionId ?? ""}
+            search={search}
+            onSearchChange={setSearch}
+            allEnvironments={allEnvironments}
+            onAllEnvironmentsChange={setAllEnvironments}
+            activeQueryId={openQuery?.id ?? null}
+            onOpen={handleOpen}
+            onNew={handleNew}
+          />
+        </Panel>
       </Group>
 
       <QueryDetailsModal

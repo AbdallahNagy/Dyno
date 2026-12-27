@@ -7,7 +7,7 @@ features:
   - Format the XML, comments included
   - Run the query's filters, joins, and order exactly as written
   - See each record's primary column, ID, and created date
-  - See the row count and whether more records exist
+  - See how many records were fetched and how many match in total
   - See dates, choices, and lookups the way Dynamics shows them
   - Click a result row to open the record in the browser
   - Save named queries to a local library and search it later
@@ -17,7 +17,7 @@ features:
 
 ## Run FetchXML and see the records it finds
 
-FetchXML Tester is a fast way to run a FetchXML query against Dataverse or Dynamics 365. Paste the query, format it, and run it. The results appear in a grid with the row count and whether more records exist beyond the first page.
+FetchXML Tester is a fast way to run a FetchXML query against Dataverse or Dynamics 365. Paste the query, format it, and run it. The results appear in a grid, with the number of records fetched and the total number that match, such as "50 records fetched - 1,246 total matching records".
 
 Your filters, joins, order, and paging run exactly as you wrote them, which makes it ideal for checking FetchXML copied from code, a view, a report, or a flow. For each record, the grid shows the primary column, the ID, and when it was created, under their display names. Totals and distinct values keep the columns your query defines.
 

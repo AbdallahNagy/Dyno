@@ -12,7 +12,7 @@ namespace Dyno.Api.Tools.Fetch;
 public sealed record FetchTable(string? PrimaryId, string? PrimaryName, IReadOnlyDictionary<string, string> Labels);
 
 /// <param name="FetchXml">The query to run.</param>
-/// <param name="Columns">Result keys to show, in order; null shows every column the query returns.</param>
+/// <param name="Columns">Result keys to show, in order; null shows every column the query returns, whose rows are not records.</param>
 /// <param name="Labels">Column headers by result key. A key without one has no display name.</param>
 public sealed record FetchKeyColumnsPlan(
     string FetchXml,
@@ -103,7 +103,7 @@ public static class FetchKeyColumns
     private static XElement? Selected(XElement entity, string name) => entity.Elements("attribute").FirstOrDefault(
         attribute => string.Equals((string?)attribute.Attribute("name"), name, StringComparison.OrdinalIgnoreCase));
 
-    private static bool IsTrue(XAttribute? attribute) =>
+    internal static bool IsTrue(XAttribute? attribute) =>
         attribute is not null && (attribute.Value == "1" || attribute.Value.Equals("true", StringComparison.OrdinalIgnoreCase));
 
     private static string Label(AttributeMetadata attribute) =>

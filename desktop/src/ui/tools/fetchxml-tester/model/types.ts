@@ -11,7 +11,22 @@ export interface FetchResult {
   entityLogicalName?: string | null;
   /** One ID per record, in the same order; null when the row has no record (aggregates). */
   recordIds?: (string | null)[];
+  /** False when the rows are totals or distinct values. */
+  returnsRecords?: boolean;
+  /** Records the query matches in all, when this page already tells; otherwise they have to be counted. */
+  totalMatches?: number | null;
 }
+
+/** The last query that ran, and what it returned. */
+export interface ExecutedQuery {
+  runId: string;
+  connectionId: string;
+  fetchXml: string;
+  result: FetchResult;
+}
+
+/** Every record a query matches; `more` when counting stopped at `total`. */
+export type MatchCount = { total: number; more: boolean } | "counting" | "unknown";
 
 export interface ExecuteFetchRequest {
   fetchXml: string;

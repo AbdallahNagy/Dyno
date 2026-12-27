@@ -88,7 +88,15 @@ describe("FetchXML Tester", () => {
 
   it("runs the editor text and shows one page of rows under display names", async () => {
     let requestBody: unknown;
+    let countBody: unknown;
+    let answerCount = () => {};
+    const counted = new Promise<void>((resolve) => { answerCount = resolve; });
     httpServer.use(
+      http.post("http://localhost/api/fetch/count", async ({ request }) => {
+        countBody = await request.json();
+        await counted;
+        return HttpResponse.json({ total: 1246, more: false });
+      }),
       http.post("http://localhost/api/fetch/execute", async ({ request }) => {
         requestBody = await request.json();
         return HttpResponse.json({
@@ -99,6 +107,8 @@ describe("FetchXML Tester", () => {
           moreRecords: true,
           pagingCookie: "<cookie page=\"1\" />",
           totalEstimate: null,
+          returnsRecords: true,
+          totalMatches: null,
         });
       }),
     );
@@ -119,14 +129,38 @@ describe("FetchXML Tester", () => {
       keyColumnsOnly: true,
       valueMode: "formatted",
     });
+    // The rows show at once; the total follows when it is counted.
+    const results = within(screen.getByRole("region", { name: "Results" }));
+    expect(results.getByText("1 record fetched - counting total matching records…")).toBeInTheDocument();
+    answerCount();
+    expect(await results.findByText("1 record fetched - 1,246 total matching records")).toBeInTheDocument();
+    expect(countBody).toEqual({ fetchXml: SAMPLE_FETCH_XML });
     expect(screen.getByRole("status", { name: "tool statuses" })).toHaveTextContent(
-      "Number of rows returned: 1 (More records: true)",
+      "1 record fetched - 1,246 total matching records",
     );
-    expect(
-      within(screen.getByRole("region", { name: "Results" })).getByText(
-        "Results - Number of rows returned: 1 (More records: true)",
-      ),
-    ).toBeInTheDocument();
+  });
+
+  it("keeps the rows when the matching records cannot be counted", async () => {
+    httpServer.use(
+      http.post("http://localhost/api/fetch/execute", () => HttpResponse.json({
+        records: [{ name: "Contoso" }],
+        columns: ["name"],
+        columnTypes: { name: "value" },
+        moreRecords: true,
+        pagingCookie: null,
+        totalEstimate: null,
+        returnsRecords: true,
+        totalMatches: null,
+      })),
+      http.post("http://localhost/api/fetch/count", () => HttpResponse.json({ error: "Timed out." }, { status: 400 })),
+    );
+
+    renderTool();
+    fireEvent.click(await screen.findByRole("button", { name: "Execute" }));
+
+    const results = within(screen.getByRole("region", { name: "Results" }));
+    expect(await results.findByText("1 record fetched - more records match")).toBeInTheDocument();
+    expect(results.getByText("Contoso")).toBeInTheDocument();
   });
 
   it("shows an execute failure without replacing the last grid", async () => {
@@ -142,6 +176,8 @@ describe("FetchXML Tester", () => {
             moreRecords: false,
             pagingCookie: null,
             totalEstimate: null,
+            returnsRecords: true,
+            totalMatches: 1,
           });
         }
         return HttpResponse.json(
@@ -161,11 +197,11 @@ describe("FetchXML Tester", () => {
     expect(await screen.findByText("Invalid FetchXML: Root element must be <fetch>")).toBeInTheDocument();
     expect(screen.getByText("Contoso")).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "tool statuses" })).toHaveTextContent(
-      "Number of rows returned: 1 (More records: false)",
+      "1 record fetched - 1 total matching record",
     );
     expect(
       within(screen.getByRole("region", { name: "Results" })).getByText(
-        "Results - Number of rows returned: 1 (More records: false)",
+        "1 record fetched - 1 total matching record",
       ),
     ).toBeInTheDocument();
   });
@@ -202,17 +238,6 @@ describe("FetchXML Tester", () => {
       `https://dev.example.test/main.aspx?etn=account&pagetype=entityrecord&id=${recordId}`,
     ));
     expect(openUrlForConnection).toHaveBeenCalledTimes(1);
-  });
-
-  it("hides and shows the query library panel", async () => {
-    renderTool();
-    expect(await screen.findByRole("region", { name: "Query library" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Hide query library" }));
-    expect(screen.queryByRole("region", { name: "Query library" })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Show query library" }));
-    expect(screen.getByRole("region", { name: "Query library" })).toBeInTheDocument();
   });
 
   it("formats comments, saves a named query into a new collection, then updates it", async () => {
@@ -315,7 +340,7 @@ describe("FetchXML Tester", () => {
     expect(screen.getByRole("button", { name: "Update \"Contacts\"" })).toBeDisabled();
   });
 
-  it("reorders a collection with the keyboard and the move buttons, and keeps the order", async () => {
+  it("reorders a collection with the keyboard and keeps the order", async () => {
     localStorage.setItem(QUERY_LIBRARY_STORAGE_KEY, JSON.stringify(deploymentLibrary()));
     renderTool();
 
@@ -327,9 +352,10 @@ describe("FetchXML Tester", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "Step 1: Accounts" }), { key: "ArrowDown", altKey: true });
     expect(rowNames()).toEqual(["Step 1: Contacts", "Step 2: Accounts", "Step 3: Leads"]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Move Leads up" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 3: Leads" }), { key: "ArrowUp", altKey: true });
     expect(rowNames()).toEqual(["Step 1: Contacts", "Step 2: Leads", "Step 3: Accounts"]);
-    expect(screen.getByRole("button", { name: "Move Contacts up" })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Step 1: Contacts" }), { key: "ArrowUp", altKey: true });
+    expect(rowNames()).toEqual(["Step 1: Contacts", "Step 2: Leads", "Step 3: Accounts"]);
 
     const stored = JSON.parse(localStorage.getItem(QUERY_LIBRARY_STORAGE_KEY)!) as QueryLibraryState;
     expect([...stored.queries].sort((left, right) => left.order - right.order).map((query) => query.name))

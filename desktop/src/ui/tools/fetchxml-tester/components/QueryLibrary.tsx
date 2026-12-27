@@ -1,7 +1,5 @@
 import { useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import {
-  ArrowDown,
-  ArrowUp,
   ChevronDown,
   ChevronRight,
   Download,
@@ -9,7 +7,6 @@ import {
   FolderPlus,
   GripVertical,
   Pencil,
-  RefreshCw,
   Trash2,
   Upload,
   type LucideIcon,
@@ -211,19 +208,12 @@ export function QueryLibrary({
         <div className="flex-1 text-xs text-fg">Query library</div>
         <IconButton icon={FilePlus} label="New query" onClick={onNew} disabled={activeQueryId === null} />
         <IconButton icon={FolderPlus} label="New collection" onClick={() => setCollectionDialog({ kind: "create" })} />
-        <IconButton icon={Upload} label="Import queries" onClick={() => fileRef.current?.click()} />
+        <IconButton icon={Download} label="Import queries" onClick={() => fileRef.current?.click()} />
         <IconButton
-          icon={Download}
+          icon={Upload}
           label="Export library"
           onClick={() => exportCollection()}
           disabled={library.library.queries.length === 0 && library.library.collections.length === 0}
-        />
-        <IconButton
-          icon={RefreshCw}
-          label="Reload"
-          onClick={() => {
-            if (!library.reload()) showToast("The query library could not be reloaded.", "error");
-          }}
         />
         <input
           ref={fileRef}
@@ -503,17 +493,6 @@ function QueryRow({
         </span>
       </button>
       <div className="flex shrink-0 items-center opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100">
-        {step !== null ? (
-          <>
-            <IconButton icon={ArrowUp} label={`Move ${query.name} up`} onClick={onMoveUp} disabled={!canMoveUp} />
-            <IconButton
-              icon={ArrowDown}
-              label={`Move ${query.name} down`}
-              onClick={onMoveDown}
-              disabled={!canMoveDown}
-            />
-          </>
-        ) : null}
         <IconButton icon={Pencil} label={`Edit ${query.name}`} onClick={onEdit} />
         <IconButton icon={Trash2} label={`Delete ${query.name} saved query`} onClick={onDelete} />
       </div>
@@ -534,7 +513,7 @@ function CollectionActions({
 }) {
   return (
     <div className="flex shrink-0 items-center opacity-0 group-hover/header:opacity-100 group-focus-within/header:opacity-100">
-      <IconButton icon={Download} label={`Export ${collection.name}`} onClick={onExport} />
+      <IconButton icon={Upload} label={`Export ${collection.name}`} onClick={onExport} />
       <IconButton icon={Pencil} label={`Rename ${collection.name}`} onClick={() => onRename(collection)} />
       <IconButton icon={Trash2} label={`Delete ${collection.name} collection`} onClick={() => onDelete(collection)} />
     </div>

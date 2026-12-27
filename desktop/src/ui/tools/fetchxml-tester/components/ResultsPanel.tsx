@@ -1,19 +1,19 @@
 import { useMemo } from "react";
 import { buildDynamicsRecordUrl, useOpenInBrowser } from "../../../shared/connections";
 import { DataTable } from "../../../shared/ui";
-import { resultSummary } from "../model/resultSummary";
 import type { FetchResult } from "../model/types";
 
 type ResultRow = Record<string, unknown>;
 
 interface ResultsPanelProps {
   result: FetchResult | null;
+  /** The line above the grid, such as how many records were fetched. */
+  summary: string | null;
   envUrl: string | null;
 }
 
-export function ResultsPanel({ result, envUrl }: ResultsPanelProps) {
+export function ResultsPanel({ result, summary, envUrl }: ResultsPanelProps) {
   const openInBrowser = useOpenInBrowser();
-  const summary = result ? resultSummary(result.records.length, result.moreRecords) : null;
   const entityLogicalName = result?.entityLogicalName ?? null;
 
   // DataTable passes the clicked row but not its index, so map each row to its record ID.
@@ -36,7 +36,7 @@ export function ResultsPanel({ result, envUrl }: ResultsPanelProps) {
   return (
     <section aria-label="Results" className="flex h-full min-h-0 flex-1 flex-col gap-2">
       <div className="text-xs text-fg">
-        {summary ? `Results - ${summary}` : "Results"}
+        {summary ?? "Results"}
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {!result ? (
