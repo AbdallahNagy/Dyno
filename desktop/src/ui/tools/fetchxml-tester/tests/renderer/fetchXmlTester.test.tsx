@@ -251,17 +251,18 @@ describe("FetchXML Tester", () => {
     expect(within(collection).getByRole("button", { name: "Step 1: Named accounts" })).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Search saved queries"), { target: { value: "named" } });
-    setCodeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }), "<fetch><entity name=\"contact\" /></fetch>");
+    fireEvent.click(screen.getByRole("button", { name: "New query" }));
+    expect(codeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }))).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Step 1: Named accounts" }));
     expect(codeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }))).toContain("<!-- owner -->");
 
     // The opened query can be updated in place, once it has changed.
     const update = { name: "Update \"Named accounts\"" };
-    expect(screen.queryByRole("button", update)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", update)).toBeDisabled();
     setCodeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }), "<fetch><entity name=\"lead\" /></fetch>");
     fireEvent.click(screen.getByRole("button", update));
     expect(await screen.findByText("Updated \"Named accounts\".")).toBeInTheDocument();
-    expect(screen.queryByRole("button", update)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", update)).toBeDisabled();
 
     fireEvent.change(screen.getByPlaceholderText("Search saved queries"), { target: { value: "" } });
     const stored = JSON.parse(localStorage.getItem(QUERY_LIBRARY_STORAGE_KEY)!) as QueryLibraryState;
@@ -269,6 +270,54 @@ describe("FetchXML Tester", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Delete Named accounts saved query" }));
     expect(within(libraryGroup("Recognition Insight deployment")).getByText(/No queries yet/)).toBeInTheDocument();
+  });
+
+  it("starts a new, empty query when the user clicks away from the selected one", async () => {
+    localStorage.setItem(QUERY_LIBRARY_STORAGE_KEY, JSON.stringify(deploymentLibrary()));
+    renderTool();
+    const editorText = () => codeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }));
+    const beside = () => screen.getByRole("list", { name: "Collections" }).parentElement!;
+
+    // Nothing is selected yet, so clicking away leaves the text alone.
+    await screen.findByRole("button", { name: "Step 1: Accounts" });
+    fireEvent.click(beside());
+    expect(editorText()).toBe(SAMPLE_FETCH_XML);
+    expect(screen.getByRole("button", { name: "New query" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Step 1: Accounts" }));
+    expect(screen.getByRole("button", { name: "Save as new" })).toBeInTheDocument();
+    // Folding a collection is not clicking away.
+    fireEvent.click(within(libraryGroup("Deploy")).getByRole("button", { name: /^Deploy/ }));
+    expect(screen.getByRole("button", { name: "Update \"Accounts\"" })).toBeInTheDocument();
+    fireEvent.click(beside());
+    expect(editorText()).toBe("");
+    expect(screen.queryByRole("button", { name: /^Update/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("asks before leaving a selected query with unsaved changes", async () => {
+    localStorage.setItem(QUERY_LIBRARY_STORAGE_KEY, JSON.stringify(deploymentLibrary()));
+    renderTool();
+    const editorText = () => codeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }));
+    const changed = "<fetch><entity name=\"task\" /></fetch>";
+    fireEvent.click(await screen.findByRole("button", { name: "Step 1: Accounts" }));
+    setCodeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }), changed);
+
+    // Clicking the query being edited keeps the changes.
+    fireEvent.click(screen.getByRole("button", { name: "Step 1: Accounts" }));
+    expect(editorText()).toBe(changed);
+
+    fireEvent.click(screen.getByRole("button", { name: "New query" }));
+    const dialog = await screen.findByRole("dialog", { name: "Discard changes" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(editorText()).toBe(changed);
+
+    fireEvent.click(screen.getByRole("button", { name: "Step 2: Contacts" }));
+    const again = await screen.findByRole("dialog", { name: "Discard changes" });
+    fireEvent.click(within(again).getByRole("button", { name: "Discard changes" }));
+    expect(editorText()).toContain("contact");
+    expect(screen.getByRole("button", { name: "Update \"Contacts\"" })).toBeDisabled();
   });
 
   it("reorders a collection with the keyboard and the move buttons, and keeps the order", async () => {
@@ -421,9 +470,10 @@ describe("FetchXML Tester", () => {
 });
 
 async function openSaveDialog() {
-  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  return screen.findByRole("dialog", { name: "Save query" });
+  const save = { name: /^Save( as new)?$/ };
+  await waitFor(() => expect(screen.getByRole("button", save)).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", save));
+  return screen.findByRole("dialog", { name: /^Save (as new )?query$/ });
 }
 
 function libraryGroup(name: string) {

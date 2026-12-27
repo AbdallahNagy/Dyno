@@ -1,10 +1,11 @@
-import { useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react";
+import { useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
   ChevronRight,
   Download,
+  FilePlus,
   FolderPlus,
   GripVertical,
   Pencil,
@@ -40,9 +41,11 @@ interface QueryLibraryProps {
   onSearchChange: (value: string) => void;
   allEnvironments: boolean;
   onAllEnvironmentsChange: (value: boolean) => void;
-  /** The library query the editor holds, highlighted in the list. */
+  /** The selected query, which the editor edits. Null while the editor holds a new query. */
   activeQueryId: string | null;
   onOpen: (query: SavedQuery) => void;
+  /** Clears the selection and starts a new query. */
+  onNew: () => void;
 }
 
 type CollectionDialog =
@@ -63,6 +66,7 @@ export function QueryLibrary({
   onAllEnvironmentsChange,
   activeQueryId,
   onOpen,
+  onNew,
 }: QueryLibraryProps) {
   const { showToast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -194,12 +198,18 @@ export function QueryLibrary({
     if (id) report(library.moveToCollection(id, collectionId));
   };
 
+  /** A click beside the queries clears the selection. The New query button does the same from the keyboard. */
+  const clickAway = (event: MouseEvent) => {
+    if (!(event.target as Element).closest("button, [draggable]")) onNew();
+  };
+
   const emptyMessage = searching ? "No matching queries" : "No saved queries";
 
   return (
     <section aria-label="Query library" className="flex h-full min-h-0 flex-1 flex-col gap-2">
       <div className="flex items-center gap-1">
         <div className="flex-1 text-xs text-fg">Query library</div>
+        <IconButton icon={FilePlus} label="New query" onClick={onNew} disabled={activeQueryId === null} />
         <IconButton icon={FolderPlus} label="New collection" onClick={() => setCollectionDialog({ kind: "create" })} />
         <IconButton icon={Upload} label="Import queries" onClick={() => fileRef.current?.click()} />
         <IconButton
@@ -238,7 +248,7 @@ export function QueryLibrary({
         </label>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="min-h-0 flex-1 overflow-auto" onClick={clickAway}>
         {groups.length === 0 ? (
           <p className="px-2 py-6 text-center text-xs text-fg-muted">{emptyMessage}</p>
         ) : (

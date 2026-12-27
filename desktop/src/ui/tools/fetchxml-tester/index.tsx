@@ -8,6 +8,7 @@ import { Button, Checkbox, Spinner, ToastProvider, ToolSurface, useToast } from 
 import { useEntityViews } from "./api/useEntityViews";
 import { useQueryLibrary } from "./api/useQueryLibrary";
 import { useRunFetch } from "./api/useRunFetch";
+import { ConfirmModal } from "./components/ConfirmModal";
 import { QueryEditor } from "./components/QueryEditor";
 import { QueryLibrary } from "./components/QueryLibrary";
 import { ResultsPanel } from "./components/ResultsPanel";
@@ -40,8 +41,10 @@ function FetchXmlTesterPage() {
   const [saveOpen, setSaveOpen] = useState(false);
   const [showQueryLibrary, setShowQueryLibrary] = useState(true);
   const [result, setResult] = useState<FetchResult | null>(null);
-  /** The library query last opened or saved. Only its own Update button changes it; Save always adds a query. */
+  /** The query selected in the library: the editor edits it. With none selected, the editor holds a new query. */
   const [openQueryId, setOpenQueryId] = useState<string | null>(null);
+  /** What to do once the user agrees to lose the changes to the selected query. */
+  const [discardThen, setDiscardThen] = useState<{ run: () => void } | null>(null);
   const { mutate: runFetch, isPending } = useRunFetch(connectionId || null);
   const launch = useToolLaunch();
   const launchTable = launch.table ?? null;
@@ -142,9 +145,27 @@ function FetchXmlTesterPage() {
     showToast(updated.ok ? `Updated "${openQuery.name}".` : updated.error, updated.ok ? "success" : "error");
   };
 
+  /** Leaves the selected query, asking first when it has changes that were not saved. */
+  const leaveQuery = (run: () => void) => {
+    if (openQueryChanged) setDiscardThen({ run });
+    else run();
+  };
+
   const handleOpen = (query: SavedQuery) => {
-    setFetchXml(query.fetchXml);
-    setOpenQueryId(query.id);
+    if (query.id === openQuery?.id) return;
+    leaveQuery(() => {
+      setFetchXml(query.fetchXml);
+      setOpenQueryId(query.id);
+    });
+  };
+
+  const handleNew = () => {
+    if (!openQuery || isPending) return;
+    leaveQuery(() => {
+      setFetchXml("");
+      setOpenQueryId(null);
+      setResult(null);
+    });
   };
 
   return (
@@ -166,25 +187,25 @@ function FetchXmlTesterPage() {
             />
             Show formatted values
           </label>
+          {openQuery ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="max-w-72"
+              onClick={handleUpdate}
+              disabled={!openQueryChanged || !hasQuery || isPending}
+            >
+              <span className="truncate">Update &quot;{openQuery.name}&quot;</span>
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="secondary"
             onClick={() => setSaveOpen(true)}
             disabled={!hasQuery || isPending}
           >
-            Save
+            {openQuery ? "Save as new" : "Save"}
           </Button>
-          {openQuery && openQueryChanged && hasQuery ? (
-            <Button
-              type="button"
-              variant="secondary"
-              className="max-w-72"
-              onClick={handleUpdate}
-              disabled={isPending}
-            >
-              <span className="truncate">Update &quot;{openQuery.name}&quot;</span>
-            </Button>
-          ) : null}
         </div>
         <Button
           type="button"
@@ -229,6 +250,7 @@ function FetchXmlTesterPage() {
                 onAllEnvironmentsChange={setAllEnvironments}
                 activeQueryId={openQuery?.id ?? null}
                 onOpen={handleOpen}
+                onNew={handleNew}
               />
             </Panel>
           </>
@@ -237,12 +259,24 @@ function FetchXmlTesterPage() {
 
       <QueryDetailsModal
         open={saveOpen}
-        title="Save query"
+        title={openQuery ? "Save as new query" : "Save query"}
         initial={{ name: "", description: "", collectionId: null }}
         collections={library.library.collections}
         onClose={() => setSaveOpen(false)}
         onSubmit={handleSave}
       />
+      <ConfirmModal
+        open={discardThen !== null}
+        title="Discard changes"
+        confirmLabel="Discard changes"
+        onClose={() => setDiscardThen(null)}
+        onConfirm={() => {
+          discardThen?.run();
+          setDiscardThen(null);
+        }}
+      >
+        <p>Your changes to &quot;{openQuery?.name}&quot; are not saved.</p>
+      </ConfirmModal>
     </ToolSurface>
   );
 }
