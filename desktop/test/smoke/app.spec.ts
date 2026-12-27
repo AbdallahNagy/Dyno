@@ -47,6 +47,14 @@ test("launches the desktop app with an isolated profile and opens FetchXML Build
     await expect(mainWindow.getByRole("button", { name: "Close", exact: true })).toBeVisible();
     await expect(mainWindow.getByRole("searchbox", { name: "Search tools" })).toBeVisible();
 
+    // The first layout runs in the small hidden window. Maximizing it must not stretch the sidebar.
+    const isMaximized = () =>
+      electronApp?.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isMaximized()));
+    await expect.poll(isMaximized, { timeout: 15_000 }).toBe(true);
+    await expect
+      .poll(async () => Math.round((await mainWindow.getByTestId("shell-sidebar").boundingBox())?.width ?? 0))
+      .toBe(220);
+
     await mainWindow.getByRole("button", { name: "Open command palette" }).click();
     await expect(mainWindow.getByRole("dialog", { name: "Open tool" })).toBeVisible();
     await mainWindow.keyboard.press("Escape");

@@ -432,8 +432,6 @@ app.whenReady().then(async () => {
     showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
   });
 
-  await connectionIpc.registerRestoredOnPremises();
-
   const mainWindow = new BrowserWindow(getMainWindowOptions({
     webPreferences: {
       preload: getPreloadPath(),
@@ -465,14 +463,17 @@ app.whenReady().then(async () => {
   });
   for (const link of earlyDeepLinks.splice(0)) deepLinks.handle(link);
   mainWindow.on("closed", () => mcpService.failApprovals());
-  // Start only now: an approval asks in this window, and on-premises connections are registered with the sidecar.
-  // Started earlier, a call that needs approval met the window before it existed and held the queue for 5 minutes.
+  // Start only now: an approval asks in this window. Started earlier, a call that needs approval met the window
+  // before it existed and held the queue for 5 minutes.
   if (mcpSettings().enabled === true) void mcpService.start();
-  mainWindow.maximize();
   mainWindow.once("ready-to-show", () => {
     // Let the splash finish its logo animation before the app appears.
     void waitForStartupSplash(splashWindow).then(() => {
       if (mainWindow.isDestroyed()) return;
+      // On Windows, maximize() also shows a hidden window. Called before the first paint, it put the window behind
+      // whatever the user had switched to; Chromium does not paint a covered window, so ready-to-show never came
+      // and the splash stayed up.
+      mainWindow.maximize();
       mainWindow.show();
       if (!splashWindow.isDestroyed()) {
         splashWindow.close();

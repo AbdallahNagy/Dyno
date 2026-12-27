@@ -149,6 +149,8 @@ const ShellBody = () => {
                 defaultSize="220px"
                 minSize="180px"
                 maxSize="40%"
+                // Keep the width when the window resizes: the first layout runs before the window is maximized.
+                groupResizeBehavior="preserve-pixel-size"
                 className="min-h-0 min-w-0"
               >
                 <ActivityBar />
