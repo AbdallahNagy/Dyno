@@ -7,13 +7,11 @@ export function emptyFetchMessage(fetchXml: string): string | null {
   return fetchXml.trim().length === 0 ? EMPTY_FETCH_MESSAGE : null;
 }
 
-export function buildExecuteRequest(
-  fetchXml: string,
-  showFormatted: boolean,
-): ExecuteFetchRequest {
+export function buildExecuteRequest(fetchXml: string): ExecuteFetchRequest {
   return {
     fetchXml,
     preserveFetchXml: true,
-    valueMode: showFormatted ? "formatted" : "raw",
+    keyColumnsOnly: true,
+    valueMode: "formatted",
   };
 }

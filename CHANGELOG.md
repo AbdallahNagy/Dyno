@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **FetchXML Tester: named queries in ordered collections you can share.** Saved queries now have a name, shown first and searchable. Group them into collections, such as the steps of a deployment, and keep each collection in a deliberate run order: drag a query, or press Alt+Up and Alt+Down. Each query shows its step number. Select a query to edit it: **Update** saves your changes to it, and **Save as new** adds a copy. Click an empty part of the library, or **New query**, to clear the selection and start with an empty editor; Dyno asks first when you have unsaved changes. Export a collection, or the whole library, to a JSON file and import it on another machine with the order intact. The file holds no connection details, so imported queries show for every environment. Importing previews what will be added, skips invalid FetchXML with the reason, and asks whether to merge, keep both, or replace a collection whose name is taken. The library starts empty: queries saved in earlier versions are not carried over.
+
+### Changed
+
+- **FetchXML Tester shows how many records match.** The line above the results reads, for example, "50 records fetched - 1,246 total matching records", also when the query has a `top` or returns one page. The rows appear first and the total follows. Counting stops at 50,000 records.
+- **A simpler FetchXML Tester toolbar.** **Execute** is at the top right, **Format** is a small button above the editor, and the query library is always shown. The library's **Reload** button is gone because the library updates by itself.
+- **FetchXML Tester always shows formatted values.** Dates, choices, lookups, and money appear the way Dynamics 365 shows them, so the **Show formatted values** checkbox is gone.
+- **FetchXML Tester shows three columns per record.** The results list the table's primary column, the record's ID, and Created On, whichever columns the query asks for, and the headers are display names such as "Created On" instead of `createdon`. The query's filters, joins, order, and paging run as you wrote them. Totals and distinct values that are not records keep their own columns.
+
 ## [2.4.0] - 2026-12-27
 
 ### Added

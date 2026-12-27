@@ -1,3 +1,5 @@
+> **Changed 2026-12-27, by the owner's decision:** results show only the primary column, the record ID and Created On, under display names. The sidecar adds the missing ones to the query (`keyColumnsOnly`, `FetchKeyColumns.cs`). Totals and distinct values keep their own columns. Values are always formatted; the Show formatted values checkbox is gone. The summary line reads "50 records fetched - 1,246 total matching records"; the total comes from `POST /api/fetch/count` (`FetchMatchCount.cs`), which stops at 50,000. Execute sits at the top right, Format above the editor, and the library has no Reload, hide or move buttons. This replaces what the brief below says about verbatim execution, alphabetical attribute columns, the summary line and those buttons.
+
 ### Match
 
 - **Plugin:** FetchXml Tester, by MscrmTools
