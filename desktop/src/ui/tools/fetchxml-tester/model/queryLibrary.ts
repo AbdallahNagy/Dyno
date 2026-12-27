@@ -1,13 +1,8 @@
 import { formatXml, readPrimaryEntityName, XmlFormatError } from "./formatXml";
 import type { QueryCollection, QueryLibraryState, SavedQuery } from "./types";
 
-/** Schema version 2: named queries in ordered collections. */
 export const QUERY_LIBRARY_STORAGE_KEY = "dyno.fetchxml-tester.library";
-export const QUERY_LIBRARY_SCHEMA_VERSION = 2;
-/** Version 1: a flat array of queries. Read and migrated until the first save writes the new key. */
-export const FLAT_QUERY_LIBRARY_STORAGE_KEY = "dyno.fetchxml-tester.queries";
-/** Where Power Tools kept the flat library. Read when neither Dyno key exists. */
-export const LEGACY_QUERY_LIBRARY_STORAGE_KEY = "powertools.fetchxml-tester.queries";
+export const QUERY_LIBRARY_SCHEMA_VERSION = 1;
 export const QUERY_LIBRARY_CHANGED_EVENT = "dyno:fetchxml-tester-library-changed";
 
 export const QUERY_NAME_MAX_LENGTH = 100;
@@ -26,19 +21,18 @@ export type SaveQueryResult =
   | { ok: true; library: QueryLibraryState; query: SavedQuery }
   | { ok: false; error: string };
 
-export interface SaveQueryInput {
-  fetchXml: string;
-  name: string;
-  description: string;
-  collectionId: string | null;
-  connectionId: string;
-  environment: string;
-}
-
 export interface QueryDetails {
   name: string;
   description: string;
   collectionId: string | null;
+  /** Creates this collection for the query, instead of using `collectionId`. */
+  newCollectionName?: string;
+}
+
+export interface SaveQueryInput extends QueryDetails {
+  fetchXml: string;
+  connectionId: string;
+  environment: string;
 }
 
 export const EMPTY_LIBRARY: QueryLibraryState = { collections: [], queries: [] };
@@ -48,11 +42,7 @@ export const EMPTY_LIBRARY: QueryLibraryState = { collections: [], queries: [] }
 
 export function loadLibrary(store: QueryStore): QueryLibraryState {
   const raw = store.getItem(QUERY_LIBRARY_STORAGE_KEY);
-  if (raw !== null) return parseLibrary(raw);
-
-  const flat = store.getItem(FLAT_QUERY_LIBRARY_STORAGE_KEY)
-    ?? store.getItem(LEGACY_QUERY_LIBRARY_STORAGE_KEY);
-  return flat ? migrateFlatLibrary(flat) : EMPTY_LIBRARY;
+  return raw === null ? EMPTY_LIBRARY : parseLibrary(raw);
 }
 
 export function writeLibrary(store: QueryStore, library: QueryLibraryState): void {
@@ -86,27 +76,6 @@ function parseLibrary(raw: string): QueryLibraryState {
   }
 }
 
-/** Version 1 stored a flat array, newest first, with no names or collections. */
-function migrateFlatLibrary(raw: string): QueryLibraryState {
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return EMPTY_LIBRARY;
-    const queries = parsed
-      .map(readConnectionNameQuery)
-      .filter(isFlatQuery)
-      .sort(byNewest)
-      .map((query, index): SavedQuery => ({
-        ...query,
-        name: defaultQueryName(query.description, query.table),
-        collectionId: null,
-        order: index,
-      }));
-    return { collections: [], queries };
-  } catch {
-    return EMPTY_LIBRARY;
-  }
-}
-
 /** A name for a query that has none: the first line of its description, or its table. */
 export function defaultQueryName(description: string, table: string): string {
   const firstLine = description.split(/\r?\n/, 1)[0]?.trim() ?? "";
@@ -119,19 +88,22 @@ export function defaultQueryName(description: string, table: string): string {
 // ---------------------------------------------------------------------------
 // Queries
 
+/**
+ * Saves the editor's query. `replaceId` updates that query and `asNew` always
+ * adds one. Otherwise a query with the same FetchXML in the collection is updated.
+ */
 export function saveQuery(
-  library: QueryLibraryState,
+  current: QueryLibraryState,
   input: SaveQueryInput,
-  options: { id?: string; savedAt?: string; replaceId?: string } = {},
+  options: { id?: string; savedAt?: string; replaceId?: string; asNew?: boolean } = {},
 ): SaveQueryResult {
   const name = input.name.trim();
   if (!name) return { ok: false, error: "Enter a name for the query." };
-  if (input.collectionId && !findCollection(library, input.collectionId)) {
-    return { ok: false, error: "The collection no longer exists." };
-  }
-
   const prepared = prepareFetchXml(input.fetchXml);
   if (!prepared.ok) return prepared;
+  const target = resolveCollection(current, input);
+  if (!target.ok) return target;
+  const { library, collectionId } = target;
 
   const savedAt = options.savedAt ?? new Date().toISOString();
   const fields = {
@@ -144,20 +116,19 @@ export function saveQuery(
     savedAt,
   };
 
-  const replaced = options.replaceId
-    ? library.queries.find((query) => query.id === options.replaceId)
-    : library.queries.find((query) => (
-      query.collectionId === input.collectionId
-      && normalizeFetchXml(query.fetchXml) === prepared.fetchXml
-    ));
+  const replaced = options.asNew ? undefined : library.queries.find((query) => (
+    options.replaceId
+      ? query.id === options.replaceId
+      : query.collectionId === collectionId && normalizeFetchXml(query.fetchXml) === prepared.fetchXml
+  ));
 
   if (replaced) {
-    const moved = replaced.collectionId !== input.collectionId;
+    const moved = replaced.collectionId !== collectionId;
     const query: SavedQuery = {
       ...replaced,
       ...fields,
-      collectionId: input.collectionId,
-      order: moved ? nextOrder(library.queries, input.collectionId) : replaced.order,
+      collectionId,
+      order: moved ? nextOrder(library.queries, collectionId) : replaced.order,
     };
     const queries = library.queries.map((existing) => (existing.id === replaced.id ? query : existing));
     return { ok: true, library: { ...library, queries: renumber(queries) }, query };
@@ -166,35 +137,50 @@ export function saveQuery(
   const query: SavedQuery = {
     id: options.id ?? crypto.randomUUID(),
     ...fields,
-    collectionId: input.collectionId,
-    order: nextOrder(library.queries, input.collectionId),
+    collectionId,
+    order: nextOrder(library.queries, collectionId),
   };
   return { ok: true, library: { ...library, queries: [...library.queries, query] }, query };
 }
 
 export function updateQueryDetails(
-  library: QueryLibraryState,
+  before: QueryLibraryState,
   id: string,
   details: QueryDetails,
 ): LibraryResult {
-  const current = library.queries.find((query) => query.id === id);
+  const current = before.queries.find((query) => query.id === id);
   if (!current) return { ok: false, error: "The query no longer exists." };
   const name = details.name.trim();
   if (!name) return { ok: false, error: "Enter a name for the query." };
-  if (details.collectionId && !findCollection(library, details.collectionId)) {
-    return { ok: false, error: "The collection no longer exists." };
-  }
+  const target = resolveCollection(before, details);
+  if (!target.ok) return target;
+  const { library, collectionId } = target;
 
-  const moved = current.collectionId !== details.collectionId;
+  const moved = current.collectionId !== collectionId;
   const next: SavedQuery = {
     ...current,
     name,
     description: details.description.trim(),
-    collectionId: details.collectionId,
-    order: moved ? nextOrder(library.queries, details.collectionId) : current.order,
+    collectionId,
+    order: moved ? nextOrder(library.queries, collectionId) : current.order,
   };
   const queries = library.queries.map((query) => (query.id === id ? next : query));
   return { ok: true, library: { ...library, queries: renumber(queries) } };
+}
+
+/** The collection a query goes to, creating it when it is new. The library is unchanged on an error. */
+function resolveCollection(
+  library: QueryLibraryState,
+  { collectionId, newCollectionName }: QueryDetails,
+): { ok: true; library: QueryLibraryState; collectionId: string | null } | { ok: false; error: string } {
+  if (newCollectionName !== undefined) {
+    const created = createCollection(library, newCollectionName);
+    return created.ok ? { ok: true, library: created.library, collectionId: created.collection.id } : created;
+  }
+  if (collectionId && !findCollection(library, collectionId)) {
+    return { ok: false, error: "The collection no longer exists." };
+  }
+  return { ok: true, library, collectionId };
 }
 
 export function deleteQuery(library: QueryLibraryState, id: string): QueryLibraryState {
@@ -259,7 +245,7 @@ export function createCollection(
   library: QueryLibraryState,
   name: string,
   options: { id?: string; createdAt?: string } = {},
-): LibraryResult & { collection?: QueryCollection } {
+): { ok: true; library: QueryLibraryState; collection: QueryCollection } | { ok: false; error: string } {
   const checked = checkCollectionName(library, name, null);
   if (!checked.ok) return checked;
   const collection: QueryCollection = {
@@ -311,12 +297,13 @@ export function findCollectionByName(
   return library.collections.find((collection) => collection.name.toLocaleLowerCase() === key);
 }
 
-/** "Name", or "Name (2)", "Name (3)"… when that is taken. */
+/** "Name", or "Name (2)", "Name (3)"… when that is taken. Long names are cut to fit the number. */
 export function uniqueCollectionName(library: QueryLibraryState, name: string): string {
   const base = name.trim();
   if (!findCollectionByName(library, base)) return base;
   for (let suffix = 2; ; suffix += 1) {
-    const candidate = `${base} (${suffix})`;
+    const ending = ` (${suffix})`;
+    const candidate = `${base.slice(0, COLLECTION_NAME_MAX_LENGTH - ending.length).trimEnd()}${ending}`;
     if (!findCollectionByName(library, candidate)) return candidate;
   }
 }
@@ -359,17 +346,14 @@ export function groupLibrary(
   library: QueryLibraryState,
   options: {
     connectionId: string;
-    /** Name the connection had before ids; queries saved back then carry it. */
-    legacyName?: string | null;
     allEnvironments: boolean;
     search: string;
   },
 ): LibraryGroup[] {
   const search = options.search.trim().toLowerCase();
-  const connectionKeys = [options.connectionId, options.legacyName].filter(Boolean);
   const inEnvironment = (query: SavedQuery) => options.allEnvironments
     || !query.connectionId
-    || connectionKeys.includes(query.connectionId);
+    || query.connectionId === options.connectionId;
   const matches = (query: SavedQuery) => [
     query.name,
     query.table,
@@ -457,33 +441,17 @@ function byOrder(left: SavedQuery, right: SavedQuery): number {
   return left.order - right.order;
 }
 
-/** Queries saved before connections had ids stored the connection name as `connectionName`. */
-function readConnectionNameQuery(value: unknown): unknown {
-  if (!value || typeof value !== "object") return value;
-  const record = value as Record<string, unknown>;
-  if (typeof record.connectionId === "string" || typeof record.connectionName !== "string") return value;
-  const { connectionName, ...rest } = record;
-  return { ...rest, connectionId: connectionName };
-}
-
-type FlatQuery = Omit<SavedQuery, "name" | "collectionId" | "order">;
-
-function isFlatQuery(value: unknown): value is FlatQuery {
+function isSavedQuery(value: unknown): value is SavedQuery {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
   return typeof record.id === "string"
+    && typeof record.name === "string"
     && typeof record.table === "string"
     && typeof record.description === "string"
     && typeof record.environment === "string"
     && typeof record.connectionId === "string"
     && typeof record.fetchXml === "string"
-    && typeof record.savedAt === "string";
-}
-
-function isSavedQuery(value: unknown): value is SavedQuery {
-  if (!isFlatQuery(value)) return false;
-  const record = value as unknown as Record<string, unknown>;
-  return typeof record.name === "string"
+    && typeof record.savedAt === "string"
     && (record.collectionId === null || typeof record.collectionId === "string")
     && typeof record.order === "number";
 }

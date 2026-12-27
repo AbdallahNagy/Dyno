@@ -11,10 +11,11 @@ import { useRunFetch } from "./api/useRunFetch";
 import { QueryEditor } from "./components/QueryEditor";
 import { QueryLibrary } from "./components/QueryLibrary";
 import { ResultsPanel } from "./components/ResultsPanel";
-import { QueryDetailsModal, type QueryDetailsValue } from "./components/QueryDetailsModal";
+import { QueryDetailsModal } from "./components/QueryDetailsModal";
 import { buildExecuteRequest, emptyFetchMessage } from "./model/executeRequest";
 import { fetchErrorMessage } from "./model/fetchError";
 import { formatXml, XmlFormatError } from "./model/formatXml";
+import type { QueryDetails } from "./model/queryLibrary";
 import { resultSummary } from "./model/resultSummary";
 import { SAMPLE_FETCH_XML } from "./model/sampleQuery";
 import type { FetchResult, SavedQuery } from "./model/types";
@@ -60,6 +61,7 @@ function FetchXmlTesterPage() {
       showToast("The view could not be found.", "info");
       return;
     }
+    setLoadedQueryId(null);
     try {
       setFetchXml(formatXml(match.fetchXml));
     } catch {
@@ -112,32 +114,15 @@ function FetchXmlTesterPage() {
     }
   };
 
-  const createCollection = (name: string): { ok: true; id: string } | { ok: false; error: string } => {
-    const created = library.addCollection(name);
-    if (!created.ok) return created;
-    return created.collection
-      ? { ok: true, id: created.collection.id }
-      : { ok: false, error: "The collection could not be created." };
-  };
-
-  const handleSave = (value: QueryDetailsValue, mode: "new" | "update"): string | null => {
+  const handleSave = (value: QueryDetails, mode: "new" | "update"): string | null => {
     if (!connectionId) return "Select a connection before saving the query.";
 
-    let collectionId = value.collectionId;
-    if (value.newCollectionName !== undefined) {
-      const created = createCollection(value.newCollectionName);
-      if (!created.ok) return created.error;
-      collectionId = created.id;
-    }
-
     const saved = library.save({
+      ...value,
       fetchXml,
-      name: value.name,
-      description: value.description,
-      collectionId,
       connectionId,
       environment: connection?.displayName ?? connectionId,
-    }, mode === "update" && loadedQuery ? loadedQuery.id : undefined);
+    }, loadedQuery ? (mode === "update" ? { replaceId: loadedQuery.id } : { asNew: true }) : {});
     if (!saved.ok) return saved.error;
 
     setLoadedQueryId(saved.query.id);
@@ -216,14 +201,12 @@ function FetchXmlTesterPage() {
               <QueryLibrary
                 library={library}
                 connectionId={connectionId ?? ""}
-                legacyName={connection?.legacyName}
                 search={search}
                 onSearchChange={setSearch}
                 allEnvironments={allEnvironments}
                 onAllEnvironmentsChange={setAllEnvironments}
                 activeQueryId={loadedQuery?.id ?? null}
                 onOpen={handleOpen}
-                onCreateCollection={createCollection}
               />
             </Panel>
           </>

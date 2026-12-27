@@ -10,13 +10,12 @@ import {
 import { buildExecuteRequest, emptyFetchMessage } from "../../model/executeRequest";
 import { fetchErrorMessage } from "../../model/fetchError";
 import {
+  COLLECTION_NAME_MAX_LENGTH,
   createCollection,
   deleteCollection,
   deleteQuery,
   EMPTY_LIBRARY,
-  FLAT_QUERY_LIBRARY_STORAGE_KEY,
   groupLibrary,
-  LEGACY_QUERY_LIBRARY_STORAGE_KEY,
   loadLibrary,
   moveQuery,
   moveQueryToCollection,
@@ -62,7 +61,7 @@ function input(overrides: Partial<SaveQueryInput> = {}): SaveQueryInput {
 function save(
   library: QueryLibraryState,
   overrides: Partial<SaveQueryInput>,
-  options: { id?: string; savedAt?: string; replaceId?: string } = {},
+  options: { id?: string; savedAt?: string; replaceId?: string; asNew?: boolean } = {},
 ): QueryLibraryState {
   const result = saveQuery(library, input(overrides), options);
   if (!result.ok) throw new Error(result.error);
@@ -109,6 +108,36 @@ describe("saving queries", () => {
     library = save(library, { name: "Loose" }, { id: "a" });
     library = save(library, { name: "Step", collectionId: "deploy" }, { id: "b" });
     expect(library.queries.map((query) => query.id).sort()).toEqual(["a", "b"]);
+  });
+
+  it("saves a copy next to the original when asked, even with the same FetchXML", () => {
+    let library = withCollection(EMPTY_LIBRARY, "deploy", "Deploy");
+    library = save(library, { name: "Before", collectionId: "deploy" }, { id: "a" });
+    library = save(library, { name: "After", collectionId: "deploy" }, { id: "b", asNew: true });
+    expect(names(library, "deploy")).toEqual(["Before", "After"]);
+  });
+
+  it("creates the new collection only when the query is saved", () => {
+    const failed = saveQuery(EMPTY_LIBRARY, input({ fetchXml: "<fetch>", newCollectionName: "Deploy" }));
+    expect(failed.ok).toBe(false);
+
+    const library = save(EMPTY_LIBRARY, { newCollectionName: "Deploy" }, { id: "a" });
+    expect(library.collections.map((collection) => collection.name)).toEqual(["Deploy"]);
+    expect(names(library, library.collections[0]!.id)).toEqual(["Accounts"]);
+    expect(saveQuery(library, input({ newCollectionName: "deploy" }))).toEqual({
+      ok: false,
+      error: "A collection named \"Deploy\" already exists.",
+    });
+
+    const moved = updateQueryDetails(library, "a", {
+      name: "Accounts",
+      description: "",
+      collectionId: null,
+      newCollectionName: "Later",
+    });
+    if (!moved.ok) throw new Error(moved.error);
+    const later = moved.library.collections.find((collection) => collection.name === "Later")!;
+    expect(names(moved.library, later.id)).toEqual(["Accounts"]);
   });
 
   it("requires a name, an entity and an existing collection", () => {
@@ -228,74 +257,34 @@ describe("collections and ordering", () => {
   });
 });
 
-describe("storage migration", () => {
-  const flatQuery = {
-    id: "old",
+describe("storage", () => {
+  const stored = {
+    id: "stored",
+    name: "Orphan",
     table: "account",
-    description: "Active accounts\nUsed for the weekly report",
+    description: "",
     environment: "Contoso Dev",
     connectionId: "conn-1",
     fetchXml: accountQuery,
     savedAt: "2026-01-01T00:00:00.000Z",
+    collectionId: "gone",
+    order: 4,
   };
 
-  it("migrates the flat library without loss and names queries from their description or table", () => {
+  it("writes a versioned library", () => {
     const store = keyedStore();
-    store.setItem(FLAT_QUERY_LIBRARY_STORAGE_KEY, JSON.stringify([
-      flatQuery,
-      { ...flatQuery, id: "newer", description: "", savedAt: "2026-02-01T00:00:00.000Z" },
-      { broken: true },
-    ]));
-
-    const library = loadLibrary(store);
-    expect(library.collections).toEqual([]);
-    expect(library.queries.map((query) => [query.id, query.name, query.collectionId])).toEqual([
-      ["newer", "account", null],
-      ["old", "Active accounts", null],
-    ]);
-    expect(library.queries[1]).toMatchObject({ ...flatQuery, name: "Active accounts" });
-
-    writeLibrary(store, deleteQuery(library, "newer"));
-    expect(JSON.parse(store.values.get(QUERY_LIBRARY_STORAGE_KEY)!)).toMatchObject({ version: 2 });
-    expect(loadLibrary(store).queries.map((query) => query.id)).toEqual(["old"]);
-    // The flat key stays untouched, so an older Dyno still finds its queries.
-    expect(JSON.parse(store.values.get(FLAT_QUERY_LIBRARY_STORAGE_KEY)!)).toHaveLength(3);
-  });
-
-  it("reads queries saved before connection ids and matches them by the old name", () => {
-    const store = keyedStore();
-    store.setItem(FLAT_QUERY_LIBRARY_STORAGE_KEY, JSON.stringify([
-      { ...flatQuery, connectionId: undefined, connectionName: "Contoso Dev" },
-    ]));
-
-    const library = loadLibrary(store);
-    expect(library.queries.map((query) => query.connectionId)).toEqual(["Contoso Dev"]);
-    const visible = (legacyName?: string) => groupLibrary(library, {
-      connectionId: "conn-1",
-      legacyName,
-      allEnvironments: false,
-      search: "",
-    });
-    expect(visible("Contoso Dev")).toHaveLength(1);
-    expect(visible()).toEqual([]);
-  });
-
-  it("reads the Power Tools key when no Dyno key exists", () => {
-    const store = keyedStore();
-    store.setItem(LEGACY_QUERY_LIBRARY_STORAGE_KEY, JSON.stringify([flatQuery]));
-    expect(loadLibrary(store).queries.map((query) => query.id)).toEqual(["old"]);
+    writeLibrary(store, save(EMPTY_LIBRARY, {}, { id: "a" }));
+    expect(JSON.parse(store.values.get(QUERY_LIBRARY_STORAGE_KEY)!)).toMatchObject({ version: 1 });
+    expect(loadLibrary(store).queries.map((query) => query.id)).toEqual(["a"]);
   });
 
   it("ignores corrupt storage and puts queries of a missing collection in Ungrouped", () => {
     const store = keyedStore();
+    expect(loadLibrary(store)).toEqual(EMPTY_LIBRARY);
     store.setItem(QUERY_LIBRARY_STORAGE_KEY, "{");
     expect(loadLibrary(store)).toEqual(EMPTY_LIBRARY);
 
-    store.setItem(QUERY_LIBRARY_STORAGE_KEY, JSON.stringify({
-      version: 2,
-      collections: [],
-      queries: [{ ...flatQuery, name: "Orphan", collectionId: "gone", order: 4 }],
-    }));
+    store.setItem(QUERY_LIBRARY_STORAGE_KEY, JSON.stringify({ version: 1, collections: [], queries: [stored] }));
     expect(loadLibrary(store).queries[0]).toMatchObject({ name: "Orphan", collectionId: null, order: 0 });
   });
 });
@@ -381,6 +370,78 @@ describe("collection files", () => {
     const replaced = applyImport(target, planned.plan, ["replace"], { createId });
     expect(names(replaced.library, "deploy")).toEqual(["Already there", "Brand new"]);
     expect(replaced.library.queries).toHaveLength(3);
+  });
+
+  function plan(library: QueryLibraryState, collections: unknown[]) {
+    const planned = planImport(library, JSON.stringify({ format: COLLECTION_FILE_FORMAT, version: 1, collections }));
+    if (!planned.ok) throw new Error(planned.error);
+    return planned.plan;
+  }
+
+  it("keeps steps that repeat the same FetchXML, and adds none of them twice", () => {
+    const steps = [
+      { name: "Before", fetchXml: accountQuery },
+      { name: "Migrate", fetchXml: contactQuery },
+      { name: "After", fetchXml: accountQuery },
+    ];
+    const file = [{ name: "Deploy", queries: steps }];
+    const first = applyImport(EMPTY_LIBRARY, plan(EMPTY_LIBRARY, file), [], { createId });
+    const id = first.library.collections[0]!.id;
+    expect(first.summary).toEqual({ added: 3, duplicates: 0, collections: 1 });
+    expect(names(first.library, id)).toEqual(["Before", "Migrate", "After"]);
+
+    const again = applyImport(first.library, plan(first.library, file), ["merge"], { createId });
+    expect(again.summary).toEqual({ added: 0, duplicates: 3, collections: 0 });
+
+    const partial = applyImport(
+      first.library,
+      plan(first.library, [{ name: "Deploy", queries: [...steps, { name: "Again", fetchXml: accountQuery }] }]),
+      ["merge"],
+      { createId },
+    );
+    expect(names(partial.library, id)).toEqual(["Before", "Migrate", "After", "Again"]);
+  });
+
+  it("shortens long collection names instead of dropping the collection", () => {
+    const queries = [{ name: "One", fetchXml: accountQuery }];
+    const long = "x".repeat(COLLECTION_NAME_MAX_LENGTH + 20);
+    const first = applyImport(EMPTY_LIBRARY, plan(EMPTY_LIBRARY, [{ name: long, queries }]), [], { createId });
+    expect(first.summary).toEqual({ added: 1, duplicates: 0, collections: 1 });
+    expect(first.library.collections[0]?.name).toBe("x".repeat(COLLECTION_NAME_MAX_LENGTH));
+
+    const clash = plan(first.library, [{ name: long, queries }]);
+    expect(clash.collections[0]?.existing?.id).toBe(first.library.collections[0]?.id);
+    const both = applyImport(first.library, clash, ["rename"], { createId });
+    expect(both.summary).toEqual({ added: 1, duplicates: 0, collections: 1 });
+    expect(both.library.collections[1]?.name).toBe(`${"x".repeat(COLLECTION_NAME_MAX_LENGTH - 4)} (2)`);
+  });
+
+  it("never empties a collection by replacing it with nothing", () => {
+    const target = source();
+    const nothing = plan(target, [{
+      name: "Recognition Insight deployment",
+      queries: [{ name: "Broken", fetchXml: "<fetch>" }],
+    }]);
+    const replaced = applyImport(target, nothing, ["replace"], { createId });
+    expect(names(replaced.library, "deploy")).toEqual(["Step three", "Step one", "Step two"]);
+  });
+
+  it("rejects a collection without a query list and unknown versions", () => {
+    const read = (file: Record<string, unknown>) =>
+      planImport(EMPTY_LIBRARY, JSON.stringify({ format: COLLECTION_FILE_FORMAT, ...file }));
+    const notACollection = { ok: false, error: "The file is not a Dyno FetchXML collection." };
+    expect(read({ version: 1, collections: [{ name: "Deploy" }] })).toEqual({
+      ok: false,
+      error: "The collection \"Deploy\" has no list of queries.",
+    });
+    expect(read({ version: 1, collections: [], ungrouped: "x" })).toEqual(notACollection);
+    for (const version of [undefined, "1", 0, 0.5, -1]) {
+      expect(read({ version, collections: [] })).toEqual(notACollection);
+    }
+    expect(read({ version: 2, collections: [] })).toEqual({
+      ok: false,
+      error: "The file was made by a newer version of Dyno. Update Dyno to import it.",
+    });
   });
 
   it("rejects other files and skips invalid queries with a reason", () => {

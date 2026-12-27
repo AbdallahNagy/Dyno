@@ -21,7 +21,9 @@ export function ImportCollectionsModal({ plan, fileName, onClose, onImport }: Im
     ? plan.collections.reduce((sum, collection) => sum + collection.queries.length, 0)
       + plan.ungrouped.queries.length
     : 0;
-  const canImport = plan !== null && (queryCount > 0 || plan.collections.length > 0);
+  const canImport = plan !== null && (
+    queryCount > 0 || plan.collections.some((collection) => !collection.existing)
+  );
 
   return (
     <Modal open={plan !== null} title="Import queries" description={fileName} onClose={onClose}>
@@ -52,7 +54,7 @@ export function ImportCollectionsModal({ plan, fileName, onClose, onImport }: Im
                     ))}
                   </ol>
                 ) : null}
-                {collection.existing ? (
+                {collection.existing && collection.queries.length ? (
                   <Field label={`"${collection.existing.name}" already exists`}>
                     <Select
                       value={resolutions[index] ?? "merge"}

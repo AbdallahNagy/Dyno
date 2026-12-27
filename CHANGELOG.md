@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **FetchXML Tester: named queries in ordered collections you can share.** Saved queries now have a name, shown first and searchable. Group them into collections, such as the steps of a deployment, and keep each collection in a deliberate run order: drag a query, use its up and down buttons, or press Alt+Up and Alt+Down. Each query shows its step number. Open a saved query and **Save** offers to update it or save a copy. Export a collection, or the whole library, to a JSON file and import it on another machine with the order intact. The file holds no connection details, so imported queries show for every environment. Importing previews what will be added, skips invalid FetchXML with the reason, and asks whether to merge, keep both, or replace a collection whose name is taken. The library starts empty: queries saved in earlier versions are not carried over.
+
 ## [2.4.0] - 2026-12-27
 
 ### Added
@@ -15,7 +19,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Text search in classic workflow conditions.** `process_apply` writes and reads contains, begins with, ends with and their negative forms.
 - **What a delete does to related rows.** `inspect_schema` kind relationship says whether deleting a row also deletes the rows that point to it, clears their lookup, or is refused.
 - **Answer agent approvals from the notification.** When an agent asks for approval while Dyno is in the background, the Windows notification now says what the agent wants to do, on which connection and with which tool, and warns when the change removes data and cannot be undone. **Allow** and **Deny** buttons answer the request without opening Dyno, and clicking the notification still opens the full dialog. The notification closes when the request is answered in Dyno, times out, or is cancelled. A link from a web page or another app cannot answer a request: each button carries a one-time secret that only that notification knows.
-- **FetchXML Tester: named queries in ordered collections you can share.** Saved queries now have a name, shown first and searchable. Group them into collections, such as the steps of a deployment, and keep each collection in a deliberate run order: drag a query, use its up and down buttons, or press Alt+Up and Alt+Down. Each query shows its step number. Open a saved query and **Save** offers to update it or save a copy. Export a collection, or the whole library, to a JSON file and import it on another machine with the order intact. The file holds no connection details, so imported queries show for every environment. Importing previews what will be added, skips invalid FetchXML with the reason, and asks whether to merge, keep both, or replace a collection whose name is taken. The library starts empty: queries saved in earlier versions are not carried over.
 
 ### Changed
 

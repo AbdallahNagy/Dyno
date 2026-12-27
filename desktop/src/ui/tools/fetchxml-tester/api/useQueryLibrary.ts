@@ -17,7 +17,7 @@ import {
   type SaveQueryInput,
   type SaveQueryResult,
 } from "../model/queryLibrary";
-import type { QueryCollection, QueryLibraryState } from "../model/types";
+import type { QueryLibraryState } from "../model/types";
 
 const WRITE_FAILED = "The query library could not be saved.";
 
@@ -54,8 +54,8 @@ export function useQueryLibrary() {
   }, []);
 
   const save = useCallback(
-    (input: SaveQueryInput, replaceId?: string): SaveQueryResult =>
-      commit((current) => saveQuery(current, input, { replaceId })),
+    (input: SaveQueryInput, options: { replaceId?: string; asNew?: boolean } = {}): SaveQueryResult =>
+      commit((current) => saveQuery(current, input, options)),
     [commit],
   );
 
@@ -83,9 +83,7 @@ export function useQueryLibrary() {
   );
 
   const addCollection = useCallback(
-    (name: string) => commit((current): LibraryResult & { collection?: QueryCollection } => (
-      createCollection(current, name)
-    )),
+    (name: string): LibraryResult => commit((current) => createCollection(current, name)),
     [commit],
   );
 

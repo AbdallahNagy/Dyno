@@ -1,18 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Field, Input, Modal, Select, Textarea } from "../../../shared/ui";
-import { COLLECTION_NAME_MAX_LENGTH, QUERY_NAME_MAX_LENGTH } from "../model/queryLibrary";
+import { COLLECTION_NAME_MAX_LENGTH, QUERY_NAME_MAX_LENGTH, type QueryDetails } from "../model/queryLibrary";
 import type { QueryCollection } from "../model/types";
 
 const NEW_COLLECTION = "__new__";
 const UNGROUPED = "";
-
-export interface QueryDetailsValue {
-  name: string;
-  description: string;
-  collectionId: string | null;
-  /** Set when the user chose "New collection…"; the caller creates it first. */
-  newCollectionName?: string;
-}
 
 interface QueryDetailsModalProps {
   open: boolean;
@@ -23,7 +15,7 @@ interface QueryDetailsModalProps {
   updateTarget?: string | null;
   onClose: () => void;
   /** Returns an error to show, or null when it worked. */
-  onSubmit: (value: QueryDetailsValue, mode: "new" | "update") => string | null;
+  onSubmit: (value: QueryDetails, mode: "new" | "update") => string | null;
 }
 
 /** Name, description and collection of a saved query. Used to save and to edit one. */
@@ -62,7 +54,7 @@ export function QueryDetailsModal({
       setError("Enter a name for the new collection.");
       return;
     }
-    const value: QueryDetailsValue = {
+    const value: QueryDetails = {
       name,
       description,
       collectionId: collection === UNGROUPED || collection === NEW_COLLECTION ? null : collection,

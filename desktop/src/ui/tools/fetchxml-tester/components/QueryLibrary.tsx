@@ -23,12 +23,12 @@ import {
   type ClashResolution,
   type ImportPlan,
 } from "../model/collectionFile";
-import { groupLibrary, type LibraryGroup, type LibraryGroupRow } from "../model/queryLibrary";
+import { groupLibrary, type LibraryGroup, type LibraryGroupRow, type QueryDetails } from "../model/queryLibrary";
 import type { QueryCollection, SavedQuery } from "../model/types";
 import { CollectionNameModal } from "./CollectionNameModal";
 import { ConfirmModal } from "./ConfirmModal";
 import { ImportCollectionsModal } from "./ImportCollectionsModal";
-import { QueryDetailsModal, type QueryDetailsValue } from "./QueryDetailsModal";
+import { QueryDetailsModal } from "./QueryDetailsModal";
 
 const UNGROUPED_KEY = "ungrouped";
 const DRAG_TYPE = "application/x-dyno-fetchxml-query";
@@ -36,7 +36,6 @@ const DRAG_TYPE = "application/x-dyno-fetchxml-query";
 interface QueryLibraryProps {
   library: QueryLibraryApi;
   connectionId: string;
-  legacyName?: string | null;
   search: string;
   onSearchChange: (value: string) => void;
   allEnvironments: boolean;
@@ -44,8 +43,6 @@ interface QueryLibraryProps {
   /** The library query the editor holds, highlighted in the list. */
   activeQueryId: string | null;
   onOpen: (query: SavedQuery) => void;
-  /** Creates a collection named by the user and returns its id, or an error. */
-  onCreateCollection: (name: string) => { ok: true; id: string } | { ok: false; error: string };
 }
 
 type CollectionDialog =
@@ -60,14 +57,12 @@ type DropTarget =
 export function QueryLibrary({
   library,
   connectionId,
-  legacyName,
   search,
   onSearchChange,
   allEnvironments,
   onAllEnvironmentsChange,
   activeQueryId,
   onOpen,
-  onCreateCollection,
 }: QueryLibraryProps) {
   const { showToast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -79,8 +74,8 @@ export function QueryLibrary({
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
 
   const groups = useMemo(
-    () => groupLibrary(library.library, { connectionId, legacyName, allEnvironments, search }),
-    [allEnvironments, connectionId, legacyName, library.library, search],
+    () => groupLibrary(library.library, { connectionId, allEnvironments, search }),
+    [allEnvironments, connectionId, library.library, search],
   );
   const searching = search.trim().length > 0;
 
@@ -102,7 +97,7 @@ export function QueryLibrary({
 
   const submitCollectionName = (name: string): string | null => {
     if (collectionDialog?.kind === "create") {
-      const created = onCreateCollection(name);
+      const created = library.addCollection(name);
       if (!created.ok) return created.error;
     } else if (collectionDialog?.kind === "rename") {
       const renamed = library.renameCollection(collectionDialog.collection.id, name);
@@ -161,19 +156,9 @@ export function QueryLibrary({
 
   // -- Queries --------------------------------------------------------------
 
-  const submitDetails = (value: QueryDetailsValue): string | null => {
+  const submitDetails = (value: QueryDetails): string | null => {
     if (!editing) return null;
-    let collectionId = value.collectionId;
-    if (value.newCollectionName !== undefined) {
-      const created = onCreateCollection(value.newCollectionName);
-      if (!created.ok) return created.error;
-      collectionId = created.id;
-    }
-    const updated = library.updateDetails(editing.id, {
-      name: value.name,
-      description: value.description,
-      collectionId,
-    });
+    const updated = library.updateDetails(editing.id, value);
     if (!updated.ok) return updated.error;
     setEditing(null);
     return null;

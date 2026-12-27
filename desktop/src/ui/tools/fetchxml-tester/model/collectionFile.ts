@@ -1,4 +1,5 @@
 import {
+  COLLECTION_NAME_MAX_LENGTH,
   createCollection,
   defaultQueryName,
   findCollectionByName,
@@ -126,20 +127,27 @@ export function planImport(library: QueryLibraryState, text: string): ImportPlan
   if (!parsed || typeof parsed !== "object") return { ok: false, error: notACollectionFile };
   const file = parsed as Record<string, unknown>;
   if (file.format !== COLLECTION_FILE_FORMAT) return { ok: false, error: notACollectionFile };
-  if (typeof file.version !== "number" || file.version > COLLECTION_FILE_VERSION) {
+  if (!Number.isInteger(file.version) || Number(file.version) < 1) return { ok: false, error: notACollectionFile };
+  if (Number(file.version) > COLLECTION_FILE_VERSION) {
     return {
       ok: false,
       error: "The file was made by a newer version of Dyno. Update Dyno to import it.",
     };
   }
   if (!Array.isArray(file.collections)) return { ok: false, error: notACollectionFile };
+  if (file.ungrouped !== undefined && !Array.isArray(file.ungrouped)) {
+    return { ok: false, error: notACollectionFile };
+  }
 
   const collections: ImportCollectionPlan[] = [];
   for (const [index, raw] of file.collections.entries()) {
     const record = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
     const name = typeof record.name === "string" && record.name.trim()
-      ? record.name.trim()
+      ? record.name.trim().slice(0, COLLECTION_NAME_MAX_LENGTH).trimEnd()
       : `Imported collection ${index + 1}`;
+    if (!Array.isArray(record.queries)) {
+      return { ok: false, error: `The collection "${name}" has no list of queries.` };
+    }
     // Two collections with one name in the same file land in one collection.
     const key = name.toLocaleLowerCase();
     const { queries, skipped } = readQueries(record.queries);
@@ -173,7 +181,7 @@ export function planImport(library: QueryLibraryState, text: string): ImportPlan
 
 export interface ImportSummary {
   added: number;
-  /** Queries already in the target collection with the same FetchXML. */
+  /** Queries skipped because the target collection already had them. */
   duplicates: number;
   collections: number;
 }
@@ -181,7 +189,8 @@ export interface ImportSummary {
 /**
  * Adds the plan to the library. A collection whose name is taken is merged
  * (new queries go to the end), replaced (its queries are deleted first), or
- * imported under a new name. Imported queries belong to no environment.
+ * imported under a new name. Replacing with no valid queries keeps the
+ * collection as it is. Imported queries belong to no environment.
  */
 export function applyImport(
   library: QueryLibraryState,
@@ -203,7 +212,7 @@ export function applyImport(
     let collectionId: string;
     if (existing && resolution !== "rename") {
       collectionId = existing.id;
-      if (resolution === "replace") {
+      if (resolution === "replace" && collectionPlan.queries.length) {
         next = { ...next, queries: next.queries.filter((query) => query.collectionId !== existing.id) };
       }
     } else {
@@ -211,7 +220,7 @@ export function applyImport(
         id: createId(),
         createdAt: now,
       });
-      if (!created.ok || !created.collection) return;
+      if (!created.ok) return;
       next = created.library;
       collectionId = created.collection.id;
       summary.collections += 1;
@@ -223,6 +232,11 @@ export function applyImport(
   return { library: next, summary };
 }
 
+/**
+ * Adds queries to the end of a collection. Each query it already holds cancels
+ * out one with the same FetchXML, so importing a file twice adds nothing, while
+ * a step the file repeats (a check before and after) is kept.
+ */
 function addQueries(
   library: QueryLibraryState,
   collectionId: string | null,
@@ -232,15 +246,20 @@ function addQueries(
   createId: () => string,
 ): QueryLibraryState {
   const members = library.queries.filter((query) => query.collectionId === collectionId);
-  const present = new Set(members.map((query) => normalizeFetchXml(query.fetchXml)));
+  const present = new Map<string, number>();
+  for (const member of members) {
+    const key = normalizeFetchXml(member.fetchXml);
+    present.set(key, (present.get(key) ?? 0) + 1);
+  }
   let order = members.length;
   const added: SavedQuery[] = [];
   for (const query of queries) {
-    if (present.has(query.fetchXml)) {
+    const held = present.get(query.fetchXml) ?? 0;
+    if (held > 0) {
+      present.set(query.fetchXml, held - 1);
       summary.duplicates += 1;
       continue;
     }
-    present.add(query.fetchXml);
     added.push({
       id: createId(),
       name: query.name,

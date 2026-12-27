@@ -320,6 +320,53 @@ describe("FetchXML Tester", () => {
     expect(within(imported).getAllByText(/Any environment/)).toHaveLength(3);
   });
 
+  it("saves a copy with unchanged FetchXML and leaves no collection behind when a save fails", async () => {
+    localStorage.setItem(QUERY_LIBRARY_STORAGE_KEY, JSON.stringify(deploymentLibrary()));
+    const stored = () => JSON.parse(localStorage.getItem(QUERY_LIBRARY_STORAGE_KEY)!) as QueryLibraryState;
+    renderTool();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Step 1: Accounts" }));
+    const copyDialog = await openSaveDialog();
+    fireEvent.change(within(copyDialog).getByRole("textbox", { name: "Name" }), { target: { value: "Accounts again" } });
+    fireEvent.click(within(copyDialog).getByRole("button", { name: "Save as new" }));
+    expect(await screen.findByText("Query saved.")).toBeInTheDocument();
+    expect(within(libraryGroup("Deploy")).getByRole("button", { name: "Step 1: Accounts" })).toBeInTheDocument();
+    expect(within(libraryGroup("Deploy")).getByRole("button", { name: "Step 4: Accounts again" })).toBeInTheDocument();
+
+    setCodeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }), "<fetch>");
+    const dialog = await openSaveDialog();
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Collection" }), { target: { value: "__new__" } });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "New collection name" }), { target: { value: "Later" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save as new" }));
+    expect(stored().collections.map((collection) => collection.name)).toEqual(["Deploy"]);
+
+    // Correcting the query and saving again works.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    setCodeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }), "<fetch><entity name=\"task\" /></fetch>");
+    const retry = await openSaveDialog();
+    fireEvent.change(within(retry).getByRole("combobox", { name: "Collection" }), { target: { value: "__new__" } });
+    fireEvent.change(within(retry).getByRole("textbox", { name: "New collection name" }), { target: { value: "Later" } });
+    fireEvent.click(within(retry).getByRole("button", { name: "Save as new" }));
+    await waitFor(() => expect(stored().collections.map((collection) => collection.name)).toEqual(["Deploy", "Later"]));
+  });
+
+  it("does not offer to replace a collection when the file has no valid queries", async () => {
+    localStorage.setItem(QUERY_LIBRARY_STORAGE_KEY, JSON.stringify(deploymentLibrary()));
+    renderTool();
+    const file = JSON.stringify({
+      format: "dyno.fetchxml-collection",
+      version: 1,
+      collections: [{ name: "Deploy", queries: [{ name: "Broken", fetchXml: "<fetch>" }] }],
+    });
+    fireEvent.change(await screen.findByLabelText("Query collection file"), {
+      target: { files: [new File([file], "deploy.json", { type: "application/json" })] },
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Import queries" });
+    expect(within(dialog).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("1 query will be skipped")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Import" })).toBeDisabled();
+  });
+
   it("loads a launched view's FetchXML without running it", async () => {
     const viewId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
     httpServer.use(
@@ -385,7 +432,7 @@ function deploymentLibrary(): QueryLibraryState & { version: number } {
     order,
   });
   return {
-    version: 2,
+    version: 1,
     collections: [{ id: "deploy", name: "Deploy", createdAt: "2026-09-01T00:00:00.000Z" }],
     queries: [query("c", "Contacts", "contact", 1), query("a", "Accounts", "account", 0), query("l", "Leads", "lead", 2)],
   };
