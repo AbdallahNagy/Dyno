@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **FetchXML Tester always shows formatted values.** Dates, choices, lookups, and money appear the way Dynamics 365 shows them, so the **Show formatted values** checkbox is gone.
 - **FetchXML Tester shows three columns per record.** The results list the table's primary column, the record's ID, and Created On, whichever columns the query asks for, and the headers are display names such as "Created On" instead of `createdon`. The query's filters, joins, order, and paging run as you wrote them. Totals and distinct values that are not records keep their own columns.
 
 ## [2.4.0] - 2026-12-27

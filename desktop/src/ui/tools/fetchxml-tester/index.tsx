@@ -4,7 +4,7 @@ import { useConnection, useTabConnection } from "../../shared/connections";
 import { useToolLaunch } from "../../shared/workspace";
 import { useToolStatus } from "../../shared/status";
 import { usePrimaryAction } from "../../shared/keyboard";
-import { Button, Checkbox, Spinner, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
+import { Button, Spinner, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
 import { useEntityViews } from "./api/useEntityViews";
 import { useQueryLibrary } from "./api/useQueryLibrary";
 import { useRunFetch } from "./api/useRunFetch";
@@ -35,7 +35,6 @@ function FetchXmlTesterPage() {
   const { showToast } = useToast();
   const library = useQueryLibrary();
   const [fetchXml, setFetchXml] = useState(SAMPLE_FETCH_XML);
-  const [showFormatted, setShowFormatted] = useState(false);
   const [search, setSearch] = useState("");
   const [allEnvironments, setAllEnvironments] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -97,7 +96,7 @@ function FetchXmlTesterPage() {
       return;
     }
 
-    runFetch(buildExecuteRequest(fetchXml, showFormatted), {
+    runFetch(buildExecuteRequest(fetchXml), {
       onSuccess: (next) => setResult(next),
       onError: (requestError) => showToast(fetchErrorMessage(requestError), "error"),
     });
@@ -179,14 +178,6 @@ function FetchXmlTesterPage() {
             Execute
           </Button>
           {isPending ? <Spinner /> : null}
-          <label className="flex items-center gap-2 text-xs text-fg">
-            <Checkbox
-              checked={showFormatted}
-              onChange={setShowFormatted}
-              id="fetchxml-tester-formatted"
-            />
-            Show formatted values
-          </label>
           {openQuery ? (
             <Button
               type="button"

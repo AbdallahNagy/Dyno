@@ -117,7 +117,7 @@ describe("FetchXML Tester", () => {
       fetchXml: SAMPLE_FETCH_XML,
       preserveFetchXml: true,
       keyColumnsOnly: true,
-      valueMode: "raw",
+      valueMode: "formatted",
     });
     expect(screen.getByRole("status", { name: "tool statuses" })).toHaveTextContent(
       "Number of rows returned: 1 (More records: true)",
@@ -127,11 +127,6 @@ describe("FetchXML Tester", () => {
         "Results - Number of rows returned: 1 (More records: true)",
       ),
     ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("checkbox", { name: "Show formatted values" }));
-    expect(screen.getByText("Contoso")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Execute" }));
-    await waitFor(() => expect(requestBody).toMatchObject({ valueMode: "formatted" }));
   });
 
   it("shows an execute failure without replacing the last grid", async () => {

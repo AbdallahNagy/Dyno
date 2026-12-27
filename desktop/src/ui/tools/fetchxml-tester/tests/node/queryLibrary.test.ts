@@ -480,14 +480,13 @@ describe("execute request", () => {
       "Please provide a FetchXML query before trying to execute it.",
     );
     expect(emptyFetchMessage(accountQuery)).toBeNull();
-    expect(buildExecuteRequest(accountQuery, false)).toEqual({
+    expect(buildExecuteRequest(accountQuery)).toEqual({
       fetchXml: accountQuery,
       preserveFetchXml: true,
       keyColumnsOnly: true,
-      valueMode: "raw",
+      valueMode: "formatted",
     });
-    expect(buildExecuteRequest(accountQuery, true).valueMode).toBe("formatted");
-    expect(buildExecuteRequest(accountQuery, false)).not.toHaveProperty("page");
+    expect(buildExecuteRequest(accountQuery)).not.toHaveProperty("page");
   });
 
   it("summarizes one page and reads the sidecar error", () => {

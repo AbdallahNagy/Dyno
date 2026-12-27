@@ -8,7 +8,7 @@ features:
   - Run the query's filters, joins, and order exactly as written
   - See each record's primary column, ID, and created date
   - See the row count and whether more records exist
-  - Show formatted values instead of raw values
+  - See dates, choices, and lookups the way Dynamics shows them
   - Click a result row to open the record in the browser
   - Save named queries to a local library and search it later
   - Group queries into ordered collections, such as deployment steps
@@ -21,9 +21,9 @@ FetchXML Tester is a fast way to run a FetchXML query against Dataverse or Dynam
 
 Your filters, joins, order, and paging run exactly as you wrote them, which makes it ideal for checking FetchXML copied from code, a view, a report, or a flow. For each record, the grid shows the primary column, the ID, and when it was created, under their display names. Totals and distinct values keep the columns your query defines.
 
-## Raw or formatted values
+## Values you can read
 
-Turn on **Show formatted values** to see option labels, lookup names, and formatted dates and currency instead of raw values.
+Results show formatted dates and currency, option labels, and lookup names, the way Dynamics 365 shows them, instead of raw values.
 
 ## A library of your queries
 

@@ -1,4 +1,4 @@
-> **Changed 2026-12-27, by the owner's decision:** results show only the primary column, the record ID and Created On, under display names. The sidecar adds the missing ones to the query (`keyColumnsOnly`, `FetchKeyColumns.cs`). Totals and distinct values keep their own columns. This replaces what the brief below says about verbatim execution and alphabetical attribute columns.
+> **Changed 2026-12-27, by the owner's decision:** results show only the primary column, the record ID and Created On, under display names. The sidecar adds the missing ones to the query (`keyColumnsOnly`, `FetchKeyColumns.cs`). Totals and distinct values keep their own columns. Values are always formatted; the Show formatted values checkbox is gone. This replaces what the brief below says about verbatim execution and alphabetical attribute columns.
 
 ### Match
 

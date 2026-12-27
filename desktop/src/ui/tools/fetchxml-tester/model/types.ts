@@ -13,14 +13,13 @@ export interface FetchResult {
   recordIds?: (string | null)[];
 }
 
-export type FetchValueMode = "formatted" | "raw";
-
 export interface ExecuteFetchRequest {
   fetchXml: string;
   preserveFetchXml: true;
   /** Return only the primary column, the ID and Created On of each record. */
   keyColumnsOnly: true;
-  valueMode: FetchValueMode;
+  /** Dates, choices, lookups and money as people see them in Dynamics. */
+  valueMode: "formatted";
 }
 
 export interface EntityView {
