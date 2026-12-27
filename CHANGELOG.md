@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-27
+
 ### Added
 
 - **Beta updates.** Turn on **Get beta updates** in **Settings > Updates & About** to try new features before they are released. It is off by default. When you turn it off, Dyno keeps your version until a newer stable release is out.
@@ -301,7 +303,8 @@ The first public beta, built for Windows.
 - **Data Migration.** Move data between Dataverse environments with a guided workflow.
 - **FetchXML Builder.** Build, run, and refine FetchXML queries.
 
-[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.1...HEAD
+[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.1...v2.4.0
 [2.3.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.1.1...v2.2.0
