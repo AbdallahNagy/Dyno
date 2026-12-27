@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { handlers, loadStateMock, saveStateMock } = vi.hoisted(() => ({
+const { handlers, windowCalls, loadStateMock, registerOnPremisesMock, saveStateMock } = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
+  windowCalls: [] as string[],
+  registerOnPremisesMock: vi.fn(),
   loadStateMock: vi.fn(),
   saveStateMock: vi.fn(),
 }));
@@ -21,17 +23,17 @@ vi.mock("electron", () => {
     close() {}
     focus() {}
     isDestroyed() { return false; }
-    loadFile() { return Promise.resolve(); }
+    loadFile() { windowCalls.push("loadFile"); return Promise.resolve(); }
     loadURL() { return Promise.resolve(); }
-    maximize() {}
+    maximize() { windowCalls.push("maximize"); }
     unmaximize() {}
     minimize() {}
     isMaximized() { return false; }
     setMenuBarVisibility() {}
     setAutoHideMenuBar() {}
-    once(_event: string, listener: () => void) { listener(); }
+    once(event: string, listener: () => void) { windowCalls.push(event); listener(); }
     on() {}
-    show() {}
+    show() { windowCalls.push("show"); }
   }
 
   return {
@@ -96,7 +98,7 @@ vi.mock("../../src/electron/auth.js", () => ({
   removeAccount: vi.fn(),
 }));
 vi.mock("../../src/electron/connectionValidation.js", () => ({
-  registerOnPremisesConnection: vi.fn(),
+  registerOnPremisesConnection: registerOnPremisesMock,
   unregisterOnPremisesConnection: vi.fn(),
   validateDataverseConnection: vi.fn(),
   validateOnPremisesConnection: vi.fn(),
@@ -135,6 +137,8 @@ const MAIN_STARTED = { timeout: 10_000 };
 describe("desktop connection restoration", () => {
   beforeEach(() => {
     handlers.clear();
+    windowCalls.length = 0;
+    registerOnPremisesMock.mockReset();
     loadStateMock.mockReset();
     saveStateMock.mockReset();
     vi.resetModules();
@@ -196,5 +200,57 @@ describe("desktop connection restoration", () => {
     await vi.waitFor(() => expect(handlers.has("get-active-connection-id")).toBe(true), MAIN_STARTED);
 
     expect(handlers.get("get-active-connection-id")?.()).toBeNull();
+  });
+});
+
+describe("main window startup", () => {
+  beforeEach(() => {
+    handlers.clear();
+    windowCalls.length = 0;
+    registerOnPremisesMock.mockReset();
+    loadStateMock.mockReset();
+    saveStateMock.mockReset();
+    vi.resetModules();
+  });
+
+  // On Windows, maximize() shows a hidden window. Shown before its first paint and covered by another app, the
+  // window never paints, so ready-to-show never fires and the splash stays up.
+  it("keeps the main window hidden until it is ready to show", async () => {
+    loadStateMock.mockReturnValue({ connections: [], activeConnectionId: null });
+
+    await import("../../src/electron/main.ts");
+    await vi.waitFor(() => expect(windowCalls).toContain("show"), MAIN_STARTED);
+
+    expect(windowCalls.filter((call) => call !== "loadFile")).toEqual(["ready-to-show", "maximize", "show"]);
+  });
+
+  it("opens the main window without contacting on-premises servers", async () => {
+    // An unreachable server: the request stays pending until Windows gives up on it.
+    registerOnPremisesMock.mockReturnValue(new Promise(() => {}));
+    loadStateMock.mockReturnValue({
+      connections: [{
+        id: "conn-1",
+        organization: "Contoso",
+        environment: "On-premises",
+        browser: null,
+        envUrl: "https://crm.contoso.local/org",
+        crmType: "onpremise",
+        authMode: "ad",
+        username: "user",
+        domain: "CONTOSO",
+        encryptedPassword: "encrypted",
+      }],
+      activeConnectionId: "conn-1",
+    });
+
+    await import("../../src/electron/main.ts");
+    await vi.waitFor(() => expect(windowCalls).toContain("loadFile"), MAIN_STARTED);
+
+    expect(registerOnPremisesMock).not.toHaveBeenCalled();
+
+    // The connection registers when something uses it.
+    registerOnPremisesMock.mockResolvedValue(undefined);
+    await expect(handlers.get("get-active-connection")?.()).resolves.toMatchObject({ id: "conn-1", crmType: "onpremise" });
+    expect(registerOnPremisesMock).toHaveBeenCalledTimes(1);
   });
 });

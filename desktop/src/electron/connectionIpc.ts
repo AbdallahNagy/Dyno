@@ -165,17 +165,6 @@ export function registerConnectionIpc({
     });
   }
 
-  async function registerRestoredOnPremises() {
-    for (const conn of store.list()) {
-      if (conn.crmType !== "onpremise" || conn.needsPassword) continue;
-      try {
-        await registerStoredOnPremises(conn);
-      } catch (err) {
-        console.error(`Failed to register on-premises connection ${conn.envUrl}:`, err);
-      }
-    }
-  }
-
   async function unregisterStoredOnPremises(conn: StoredOnPremisesConnection) {
     await unregisterOnPremisesConnection({
       apiBaseUrl: sidecar.baseUrl,
@@ -193,6 +182,8 @@ export function registerConnectionIpc({
         return { error: "Enter the password for this connection in Manage connections." };
       }
       try {
+        // Registering signs in to the server, which takes over 20 seconds when it is unreachable (VPN off). So it
+        // happens here, when something uses the connection, and never at start-up.
         await registerStoredOnPremises(conn);
         return { id: conn.id, envUrl: conn.envUrl, crmType: conn.crmType };
       } catch (err) {
@@ -515,7 +506,6 @@ export function registerConnectionIpc({
   });
 
   return {
-    registerRestoredOnPremises,
     openManager,
     openAddConnection,
     exportToFile,

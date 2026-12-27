@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **The loading screen no longer gets stuck.** If you switched to another window while Dyno was starting, the loading screen could stay on top until you clicked the Dyno window behind it.
+- **Dyno starts quickly when an on-premises server is unreachable.** Dyno signed in to every saved on-premises connection before opening, which added over 20 seconds for each one that did not answer, for example with the VPN off. It now signs in when you use the connection.
+
 ## [2.5.0] - 2026-12-27
 
 ### Added
