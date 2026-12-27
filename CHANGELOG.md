@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-27
+
 ### Fixed
 
 - **The loading screen no longer gets stuck.** If you switched to another window while Dyno was starting, the loading screen could stay on top until you clicked the Dyno window behind it.
@@ -322,7 +324,8 @@ The first public beta, built for Windows.
 - **Data Migration.** Move data between Dataverse environments with a guided workflow.
 - **FetchXML Builder.** Build, run, and refine FetchXML queries.
 
-[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/AbdallahNagy/Dyno/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.1...v2.4.0
 [2.3.1]: https://github.com/AbdallahNagy/Dyno/compare/v2.3.0...v2.3.1
