@@ -90,9 +90,9 @@ Data that comes back from Dataverse is marked as untrusted. Agents are told neve
 
 ### Development builds
 
-A development build (`npm run dev`, or any unpackaged run) never asks on the `PL400 · dev` sandbox, so an agent can run live checks while nobody is at the computer. That covers every call, deletes and imports included. The activity log records them as `auto`. Every other connection asks as described above, and the installed app ignores this completely.
+A development build (`npm run dev`, or any unpackaged run) never asks on the `AB400 · dev` sandbox, so an agent can run live checks while nobody is at the computer. That covers every call, deletes and imports included. The activity log records them as `auto`. Every other connection asks as described above, and the installed app ignores this completely.
 
-`DYNO_MCP_AUTO_ALLOW` replaces the default with your own comma-separated list of connection names, for example `PL400 · dev, Contoso · QC`. An empty value makes every connection ask. Dyno reads it at startup. There is no value for "all connections", because a call without `connection` goes to whichever connection is active. Never list a production environment.
+`DYNO_MCP_AUTO_ALLOW` replaces the default with your own comma-separated list of connection names, for example `AB400 · dev, Contoso · QC`. An empty value makes every connection ask. Dyno reads it at startup. There is no value for "all connections", because a call without `connection` goes to whichever connection is active. Never list a production environment.
 
 ## Tools
 

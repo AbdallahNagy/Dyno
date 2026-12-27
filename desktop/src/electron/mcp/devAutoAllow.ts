@@ -1,7 +1,7 @@
 import { looseName } from "./connections.js";
 
 /** The team's sandbox. Nobody's data lives there, so development builds let agents do anything in it. */
-export const DEV_SANDBOX_CONNECTION = "PL400 · dev";
+export const DEV_SANDBOX_CONNECTION = "AB400 · dev";
 
 /**
  * Which connections a development build lets agents change, and delete from, without a dialog, so live checks run

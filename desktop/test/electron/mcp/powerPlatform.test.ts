@@ -3,7 +3,7 @@ import { createPowerPlatformCaller, POWER_PLATFORM_APIS } from "../../../src/ele
 import type { ResolvedConnection } from "../../../src/electron/mcp/types.js";
 
 const conn: ResolvedConnection = {
-  displayName: "PL400 · dev",
+  displayName: "AB400 · dev",
   auth: { id: "c1", envUrl: "https://org.crm4.dynamics.com/", crmType: "online", token: "dataverse-token" },
   allowsChanges: false,
 };
