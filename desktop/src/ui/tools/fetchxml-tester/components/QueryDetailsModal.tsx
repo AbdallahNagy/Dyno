@@ -11,11 +11,9 @@ interface QueryDetailsModalProps {
   title: string;
   initial: { name: string; description: string; collectionId: string | null };
   collections: QueryCollection[];
-  /** Name of the library query the editor holds. Shows "Update" next to "Save as new". */
-  updateTarget?: string | null;
   onClose: () => void;
   /** Returns an error to show, or null when it worked. */
-  onSubmit: (value: QueryDetails, mode: "new" | "update") => string | null;
+  onSubmit: (value: QueryDetails) => string | null;
 }
 
 /** Name, description and collection of a saved query. Used to save and to edit one. */
@@ -24,7 +22,6 @@ export function QueryDetailsModal({
   title,
   initial,
   collections,
-  updateTarget = null,
   onClose,
   onSubmit,
 }: QueryDetailsModalProps) {
@@ -45,7 +42,8 @@ export function QueryDetailsModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const submit = (mode: "new" | "update") => {
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
     if (!name.trim()) {
       setError("Enter a name for the query.");
       return;
@@ -60,12 +58,7 @@ export function QueryDetailsModal({
       collectionId: collection === UNGROUPED || collection === NEW_COLLECTION ? null : collection,
       ...(collection === NEW_COLLECTION ? { newCollectionName } : {}),
     };
-    setError(onSubmit(value, mode));
-  };
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    submit(updateTarget ? "update" : "new");
+    setError(onSubmit(value));
   };
 
   const sorted = [...collections].sort((left, right) => (
@@ -114,16 +107,7 @@ export function QueryDetailsModal({
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          {updateTarget ? (
-            <>
-              <Button type="button" variant="secondary" onClick={() => submit("new")}>
-                Save as new
-              </Button>
-              <Button type="submit">Update</Button>
-            </>
-          ) : (
-            <Button type="submit">Save</Button>
-          )}
+          <Button type="submit">Save</Button>
         </div>
       </form>
     </Modal>

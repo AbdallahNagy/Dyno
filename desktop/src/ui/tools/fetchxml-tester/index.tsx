@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { useConnection, useTabConnection } from "../../shared/connections";
 import { useToolLaunch } from "../../shared/workspace";
@@ -15,7 +15,7 @@ import { QueryDetailsModal } from "./components/QueryDetailsModal";
 import { buildExecuteRequest, emptyFetchMessage } from "./model/executeRequest";
 import { fetchErrorMessage } from "./model/fetchError";
 import { formatXml, XmlFormatError } from "./model/formatXml";
-import type { QueryDetails } from "./model/queryLibrary";
+import { normalizeFetchXml, type QueryDetails } from "./model/queryLibrary";
 import { resultSummary } from "./model/resultSummary";
 import { SAMPLE_FETCH_XML } from "./model/sampleQuery";
 import type { FetchResult, SavedQuery } from "./model/types";
@@ -40,8 +40,8 @@ function FetchXmlTesterPage() {
   const [saveOpen, setSaveOpen] = useState(false);
   const [showQueryLibrary, setShowQueryLibrary] = useState(true);
   const [result, setResult] = useState<FetchResult | null>(null);
-  /** The library query last opened into the editor; Save offers to update it. */
-  const [loadedQueryId, setLoadedQueryId] = useState<string | null>(null);
+  /** The library query last opened or saved. Only its own Update button changes it; Save always adds a query. */
+  const [openQueryId, setOpenQueryId] = useState<string | null>(null);
   const { mutate: runFetch, isPending } = useRunFetch(connectionId || null);
   const launch = useToolLaunch();
   const launchTable = launch.table ?? null;
@@ -61,7 +61,7 @@ function FetchXmlTesterPage() {
       showToast("The view could not be found.", "info");
       return;
     }
-    setLoadedQueryId(null);
+    setOpenQueryId(null);
     try {
       setFetchXml(formatXml(match.fetchXml));
     } catch {
@@ -70,9 +70,14 @@ function FetchXmlTesterPage() {
   }, [launchTable, launchView, showToast, viewsQuery.data, viewsQuery.isError]);
 
   const hasQuery = fetchXml.trim().length > 0;
-  const loadedQuery = loadedQueryId
-    ? library.library.queries.find((query) => query.id === loadedQueryId) ?? null
+  const openQuery = openQueryId
+    ? library.library.queries.find((query) => query.id === openQueryId) ?? null
     : null;
+  const openFetchXml = openQuery?.fetchXml ?? null;
+  const openQueryChanged = useMemo(
+    () => openFetchXml !== null && normalizeFetchXml(fetchXml) !== openFetchXml,
+    [fetchXml, openFetchXml],
+  );
 
   const statusContent = isPending
     ? "Running FetchXML…"
@@ -114,7 +119,7 @@ function FetchXmlTesterPage() {
     }
   };
 
-  const handleSave = (value: QueryDetails, mode: "new" | "update"): string | null => {
+  const handleSave = (value: QueryDetails): string | null => {
     if (!connectionId) return "Select a connection before saving the query.";
 
     const saved = library.save({
@@ -122,18 +127,24 @@ function FetchXmlTesterPage() {
       fetchXml,
       connectionId,
       environment: connection?.displayName ?? connectionId,
-    }, loadedQuery ? (mode === "update" ? { replaceId: loadedQuery.id } : { asNew: true }) : {});
+    });
     if (!saved.ok) return saved.error;
 
-    setLoadedQueryId(saved.query.id);
+    setOpenQueryId(saved.query.id);
     setSaveOpen(false);
-    showToast(mode === "update" ? "Query updated." : "Query saved.", "success");
+    showToast("Query saved.", "success");
     return null;
+  };
+
+  const handleUpdate = () => {
+    if (!openQuery) return;
+    const updated = library.updateFetchXml(openQuery.id, fetchXml);
+    showToast(updated.ok ? `Updated "${openQuery.name}".` : updated.error, updated.ok ? "success" : "error");
   };
 
   const handleOpen = (query: SavedQuery) => {
     setFetchXml(query.fetchXml);
-    setLoadedQueryId(query.id);
+    setOpenQueryId(query.id);
   };
 
   return (
@@ -163,6 +174,17 @@ function FetchXmlTesterPage() {
           >
             Save
           </Button>
+          {openQuery && openQueryChanged && hasQuery ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="max-w-72"
+              onClick={handleUpdate}
+              disabled={isPending}
+            >
+              <span className="truncate">Update &quot;{openQuery.name}&quot;</span>
+            </Button>
+          ) : null}
         </div>
         <Button
           type="button"
@@ -205,7 +227,7 @@ function FetchXmlTesterPage() {
                 onSearchChange={setSearch}
                 allEnvironments={allEnvironments}
                 onAllEnvironmentsChange={setAllEnvironments}
-                activeQueryId={loadedQuery?.id ?? null}
+                activeQueryId={openQuery?.id ?? null}
                 onOpen={handleOpen}
               />
             </Panel>
@@ -216,13 +238,8 @@ function FetchXmlTesterPage() {
       <QueryDetailsModal
         open={saveOpen}
         title="Save query"
-        initial={{
-          name: loadedQuery?.name ?? "",
-          description: loadedQuery?.description ?? "",
-          collectionId: loadedQuery?.collectionId ?? null,
-        }}
+        initial={{ name: "", description: "", collectionId: null }}
         collections={library.library.collections}
-        updateTarget={loadedQuery?.name ?? null}
         onClose={() => setSaveOpen(false)}
         onSubmit={handleSave}
       />

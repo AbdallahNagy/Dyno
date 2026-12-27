@@ -24,6 +24,7 @@ import {
   renameCollection,
   saveQuery,
   updateQueryDetails,
+  updateQueryFetchXml,
   writeLibrary,
   type QueryStore,
   type SaveQueryInput,
@@ -61,7 +62,7 @@ function input(overrides: Partial<SaveQueryInput> = {}): SaveQueryInput {
 function save(
   library: QueryLibraryState,
   overrides: Partial<SaveQueryInput>,
-  options: { id?: string; savedAt?: string; replaceId?: string; asNew?: boolean } = {},
+  options: { id?: string; savedAt?: string } = {},
 ): QueryLibraryState {
   const result = saveQuery(library, input(overrides), options);
   if (!result.ok) throw new Error(result.error);
@@ -78,7 +79,7 @@ const names = (library: QueryLibraryState, collectionId: string | null) =>
   queriesInCollection(library, collectionId).map((query) => query.name);
 
 describe("saving queries", () => {
-  it("saves a named query under its entity name and replaces a duplicate in the same collection", () => {
+  it("saves a named query under its entity name", () => {
     const created = saveQuery(EMPTY_LIBRARY, input({ name: "  Active accounts ", description: "All of them" }), {
       id: "query-1",
       savedAt: "2026-09-01T00:00:00.000Z",
@@ -94,26 +95,12 @@ describe("saving queries", () => {
       collectionId: null,
     });
     expect(created.query.fetchXml).toContain("<entity name=\"account\">");
-
-    const replaced = save(created.library, {
-      fetchXml: "  <fetch> <entity name=\"account\"> <attribute name=\"name\" /> </entity> </fetch> ",
-      name: "Renamed",
-    }, { id: "query-2" });
-    expect(replaced.queries).toHaveLength(1);
-    expect(replaced.queries[0]).toMatchObject({ id: "query-1", name: "Renamed" });
   });
 
-  it("keeps the same FetchXML once per collection", () => {
-    let library = withCollection(EMPTY_LIBRARY, "deploy", "Deploy");
-    library = save(library, { name: "Loose" }, { id: "a" });
-    library = save(library, { name: "Step", collectionId: "deploy" }, { id: "b" });
-    expect(library.queries.map((query) => query.id).sort()).toEqual(["a", "b"]);
-  });
-
-  it("saves a copy next to the original when asked, even with the same FetchXML", () => {
+  it("never changes a saved query, even one with the same FetchXML", () => {
     let library = withCollection(EMPTY_LIBRARY, "deploy", "Deploy");
     library = save(library, { name: "Before", collectionId: "deploy" }, { id: "a" });
-    library = save(library, { name: "After", collectionId: "deploy" }, { id: "b", asNew: true });
+    library = save(library, { name: "After", collectionId: "deploy" }, { id: "b" });
     expect(names(library, "deploy")).toEqual(["Before", "After"]);
   });
 
@@ -159,15 +146,22 @@ describe("saving queries", () => {
     expect(library.queries[0]?.table).toBe("new_widget");
   });
 
-  it("updates the query the editor holds, even when its FetchXML changed", () => {
+  it("updates only the FetchXML of a saved query", () => {
     let library = withCollection(EMPTY_LIBRARY, "deploy", "Deploy");
-    library = save(library, { name: "One", collectionId: "deploy" }, { id: "one" });
+    library = save(library, { name: "One", description: "First", collectionId: "deploy" }, { id: "one" });
     library = save(library, { name: "Two", fetchXml: contactQuery, collectionId: "deploy" }, { id: "two" });
-    library = save(library, { name: "One v2", fetchXml: leadQuery, collectionId: "deploy" }, { replaceId: "one" });
+    const updated = updateQueryFetchXml(library, "one", leadQuery);
+    if (!updated.ok) throw new Error(updated.error);
 
-    expect(library.queries).toHaveLength(2);
-    expect(names(library, "deploy")).toEqual(["One v2", "Two"]);
-    expect(library.queries.find((query) => query.id === "one")?.table).toBe("lead");
+    expect(names(updated.library, "deploy")).toEqual(["One", "Two"]);
+    expect(updated.library.queries.find((query) => query.id === "one")).toMatchObject({
+      name: "One",
+      description: "First",
+      table: "lead",
+      connectionId: "Dev",
+    });
+    expect(updateQueryFetchXml(library, "one", "<fetch>").ok).toBe(false);
+    expect(updateQueryFetchXml(library, "gone", leadQuery).ok).toBe(false);
   });
 });
 

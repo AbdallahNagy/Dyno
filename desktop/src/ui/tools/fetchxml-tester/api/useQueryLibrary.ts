@@ -11,6 +11,7 @@ import {
   renameCollection,
   saveQuery,
   updateQueryDetails,
+  updateQueryFetchXml,
   writeLibrary,
   type LibraryResult,
   type QueryDetails,
@@ -54,8 +55,13 @@ export function useQueryLibrary() {
   }, []);
 
   const save = useCallback(
-    (input: SaveQueryInput, options: { replaceId?: string; asNew?: boolean } = {}): SaveQueryResult =>
-      commit((current) => saveQuery(current, input, options)),
+    (input: SaveQueryInput): SaveQueryResult => commit((current) => saveQuery(current, input)),
+    [commit],
+  );
+
+  const updateFetchXml = useCallback(
+    (id: string, fetchXml: string): LibraryResult =>
+      commit((current) => updateQueryFetchXml(current, id, fetchXml)),
     [commit],
   );
 
@@ -121,6 +127,7 @@ export function useQueryLibrary() {
   return {
     library,
     save,
+    updateFetchXml,
     updateDetails,
     remove,
     move,

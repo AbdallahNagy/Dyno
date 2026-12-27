@@ -88,14 +88,11 @@ export function defaultQueryName(description: string, table: string): string {
 // ---------------------------------------------------------------------------
 // Queries
 
-/**
- * Saves the editor's query. `replaceId` updates that query and `asNew` always
- * adds one. Otherwise a query with the same FetchXML in the collection is updated.
- */
+/** Adds a query to the end of its collection. It never changes a saved query, even one with the same FetchXML. */
 export function saveQuery(
   current: QueryLibraryState,
   input: SaveQueryInput,
-  options: { id?: string; savedAt?: string; replaceId?: string; asNew?: boolean } = {},
+  options: { id?: string; savedAt?: string } = {},
 ): SaveQueryResult {
   const name = input.name.trim();
   if (!name) return { ok: false, error: "Enter a name for the query." };
@@ -105,42 +102,37 @@ export function saveQuery(
   if (!target.ok) return target;
   const { library, collectionId } = target;
 
-  const savedAt = options.savedAt ?? new Date().toISOString();
-  const fields = {
+  const query: SavedQuery = {
+    id: options.id ?? crypto.randomUUID(),
     name,
     table: prepared.table,
     description: input.description.trim(),
     environment: input.environment,
     connectionId: input.connectionId,
     fetchXml: prepared.fetchXml,
-    savedAt,
-  };
-
-  const replaced = options.asNew ? undefined : library.queries.find((query) => (
-    options.replaceId
-      ? query.id === options.replaceId
-      : query.collectionId === collectionId && normalizeFetchXml(query.fetchXml) === prepared.fetchXml
-  ));
-
-  if (replaced) {
-    const moved = replaced.collectionId !== collectionId;
-    const query: SavedQuery = {
-      ...replaced,
-      ...fields,
-      collectionId,
-      order: moved ? nextOrder(library.queries, collectionId) : replaced.order,
-    };
-    const queries = library.queries.map((existing) => (existing.id === replaced.id ? query : existing));
-    return { ok: true, library: { ...library, queries: renumber(queries) }, query };
-  }
-
-  const query: SavedQuery = {
-    id: options.id ?? crypto.randomUUID(),
-    ...fields,
+    savedAt: options.savedAt ?? new Date().toISOString(),
     collectionId,
     order: nextOrder(library.queries, collectionId),
   };
   return { ok: true, library: { ...library, queries: [...library.queries, query] }, query };
+}
+
+/** Replaces a saved query's FetchXML. Its name, description, collection, step and environment stay. */
+export function updateQueryFetchXml(
+  library: QueryLibraryState,
+  id: string,
+  fetchXml: string,
+  savedAt = new Date().toISOString(),
+): LibraryResult {
+  if (!library.queries.some((query) => query.id === id)) {
+    return { ok: false, error: "The query no longer exists." };
+  }
+  const prepared = prepareFetchXml(fetchXml);
+  if (!prepared.ok) return prepared;
+  const queries = library.queries.map((query) => (
+    query.id === id ? { ...query, fetchXml: prepared.fetchXml, table: prepared.table, savedAt } : query
+  ));
+  return { ok: true, library: { ...library, queries: renumber(queries) } };
 }
 
 export function updateQueryDetails(

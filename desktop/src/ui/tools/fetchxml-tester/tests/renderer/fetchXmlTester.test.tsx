@@ -247,19 +247,19 @@ describe("FetchXML Tester", () => {
     fireEvent.click(screen.getByRole("button", { name: "Step 1: Named accounts" }));
     expect(codeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }))).toContain("<!-- owner -->");
 
-    // The opened query can be updated in place.
+    // The opened query can be updated in place, once it has changed.
+    const update = { name: "Update \"Named accounts\"" };
+    expect(screen.queryByRole("button", update)).not.toBeInTheDocument();
     setCodeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }), "<fetch><entity name=\"lead\" /></fetch>");
-    const updateDialog = await openSaveDialog();
-    expect(within(updateDialog).getByRole("textbox", { name: "Name" })).toHaveValue("Named accounts");
-    fireEvent.change(within(updateDialog).getByRole("textbox", { name: "Name" }), { target: { value: "Named leads" } });
-    fireEvent.click(within(updateDialog).getByRole("button", { name: "Update" }));
-    expect(await screen.findByText("Query updated.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", update));
+    expect(await screen.findByText("Updated \"Named accounts\".")).toBeInTheDocument();
+    expect(screen.queryByRole("button", update)).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Search saved queries"), { target: { value: "" } });
     const stored = JSON.parse(localStorage.getItem(QUERY_LIBRARY_STORAGE_KEY)!) as QueryLibraryState;
-    expect(stored.queries.map((query) => [query.name, query.table])).toEqual([["Named leads", "lead"]]);
+    expect(stored.queries.map((query) => [query.name, query.table])).toEqual([["Named accounts", "lead"]]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete Named leads saved query" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Named accounts saved query" }));
     expect(within(libraryGroup("Recognition Insight deployment")).getByText(/No queries yet/)).toBeInTheDocument();
   });
 
@@ -320,33 +320,37 @@ describe("FetchXML Tester", () => {
     expect(within(imported).getAllByText(/Any environment/)).toHaveLength(3);
   });
 
-  it("saves a copy with unchanged FetchXML and leaves no collection behind when a save fails", async () => {
+  it("always saves a new query, and leaves no collection behind when a save fails", async () => {
     localStorage.setItem(QUERY_LIBRARY_STORAGE_KEY, JSON.stringify(deploymentLibrary()));
     const stored = () => JSON.parse(localStorage.getItem(QUERY_LIBRARY_STORAGE_KEY)!) as QueryLibraryState;
     renderTool();
 
     fireEvent.click(await screen.findByRole("button", { name: "Step 1: Accounts" }));
     const copyDialog = await openSaveDialog();
+    expect(within(copyDialog).getByRole("textbox", { name: "Name" })).toHaveValue("");
+    fireEvent.change(within(copyDialog).getByRole("combobox", { name: "Collection" }), { target: { value: "deploy" } });
     fireEvent.change(within(copyDialog).getByRole("textbox", { name: "Name" }), { target: { value: "Accounts again" } });
-    fireEvent.click(within(copyDialog).getByRole("button", { name: "Save as new" }));
+    fireEvent.click(within(copyDialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Query saved.")).toBeInTheDocument();
     expect(within(libraryGroup("Deploy")).getByRole("button", { name: "Step 1: Accounts" })).toBeInTheDocument();
     expect(within(libraryGroup("Deploy")).getByRole("button", { name: "Step 4: Accounts again" })).toBeInTheDocument();
 
     setCodeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }), "<fetch>");
     const dialog = await openSaveDialog();
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Tasks" } });
     fireEvent.change(within(dialog).getByRole("combobox", { name: "Collection" }), { target: { value: "__new__" } });
     fireEvent.change(within(dialog).getByRole("textbox", { name: "New collection name" }), { target: { value: "Later" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save as new" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(stored().collections.map((collection) => collection.name)).toEqual(["Deploy"]);
 
     // Correcting the query and saving again works.
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     setCodeEditorValue(screen.getByRole("textbox", { name: "FetchXML" }), "<fetch><entity name=\"task\" /></fetch>");
     const retry = await openSaveDialog();
+    fireEvent.change(within(retry).getByRole("textbox", { name: "Name" }), { target: { value: "Tasks" } });
     fireEvent.change(within(retry).getByRole("combobox", { name: "Collection" }), { target: { value: "__new__" } });
     fireEvent.change(within(retry).getByRole("textbox", { name: "New collection name" }), { target: { value: "Later" } });
-    fireEvent.click(within(retry).getByRole("button", { name: "Save as new" }));
+    fireEvent.click(within(retry).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(stored().collections.map((collection) => collection.name)).toEqual(["Deploy", "Later"]));
   });
 
