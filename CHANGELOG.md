@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- **Dyno now runs on .NET 10.** Microsoft stopped releasing security fixes for .NET 9 in November 2026. .NET 10 gets them until November 2028. It comes with Dyno, so there is nothing to install.
+
 ## [2.5.1] - 2026-12-27
 
 ### Fixed

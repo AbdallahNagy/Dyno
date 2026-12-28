@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>Data8.PowerPlatform.Dataverse.Client</AssemblyName>
     <RootNamespace>Data8.PowerPlatform.Dataverse.Client</RootNamespace>
     <Authors>MarkMpn, Data8 Ltd</Authors>
@@ -14,6 +14,12 @@
     <PackageReference Include="Microsoft.IdentityModel.Protocols.WsTrust" Version="6.8.0" />
     <PackageReference Include="Microsoft.PowerPlatform.Dataverse.Client" Version="1.2.10" />
     <PackageReference Include="System.ServiceModel.Federation" Version="6.2.0" />
+  </ItemGroup>
+
+  <!-- Dyno change: the framework supplies patched System.Security.Cryptography.Xml and Pkcs, in place of the
+       vulnerable versions the packages above ask for. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
 </Project>

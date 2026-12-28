@@ -131,7 +131,7 @@ function resolveSpawn(port: number, secret: string): {
 
   if (isDev()) {
     // Inner loop: `dotnet run` against the source project. Requires the
-    // .NET 9 SDK on the contributor's machine (already true for anyone
+    // .NET 10 SDK on the contributor's machine (already true for anyone
     // editing the C# project).
     const projectDir = path.resolve(
       app.getAppPath(),
