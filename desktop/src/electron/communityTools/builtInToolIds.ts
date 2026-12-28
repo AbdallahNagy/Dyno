@@ -15,6 +15,7 @@ export const BUILT_IN_TOOL_IDS: readonly string[] = [
   "polymorphic-lookup-creator",
   "solution-components-mover",
   "solution-layers-explorer",
+  "sql-query",
   "translator",
   "workflow-activities-viewer",
 ];

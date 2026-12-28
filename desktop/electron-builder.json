@@ -22,6 +22,10 @@
         {
             "from": "src/ui/assets/icons/dyno-icon-256.png",
             "to": "dyno-icon-256.png"
+        },
+        {
+            "from": "../THIRD-PARTY-NOTICES.txt",
+            "to": "THIRD-PARTY-NOTICES.txt"
         }
     ],
     "mac": {

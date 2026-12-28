@@ -11,6 +11,7 @@ import { pluginRegistrationTool } from "./plugin-registration/tool";
 import { polymorphicLookupTool } from "./polymorphic-lookup-creator/tool";
 import { solutionComponentsMoverTool } from "./solution-components-mover/tool";
 import { solutionLayersExplorerTool } from "./solution-layers-explorer/tool";
+import { sqlQueryTool } from "./sql-query/tool";
 import { translatorTool } from "./translator/tool";
 import { workflowActivitiesTool } from "./workflow-activities-viewer/tool";
 import { createToolRegistry } from "./defineTool";
@@ -29,6 +30,7 @@ export const BUILT_IN_TOOLS = [
   polymorphicLookupTool,
   solutionComponentsMoverTool,
   solutionLayersExplorerTool,
+  sqlQueryTool,
   translatorTool,
   workflowActivitiesTool,
 ] as const;

@@ -20,6 +20,7 @@ import { pluginRegistrationTool } from "../src/ui/tools/plugin-registration/tool
 import { polymorphicLookupTool } from "../src/ui/tools/polymorphic-lookup-creator/tool";
 import { solutionComponentsMoverTool } from "../src/ui/tools/solution-components-mover/tool";
 import { solutionLayersExplorerTool } from "../src/ui/tools/solution-layers-explorer/tool";
+import { sqlQueryTool } from "../src/ui/tools/sql-query/tool";
 import { translatorTool } from "../src/ui/tools/translator/tool";
 import { workflowActivitiesTool } from "../src/ui/tools/workflow-activities-viewer/tool";
 
@@ -93,6 +94,7 @@ describe("tool registry", () => {
       "polymorphic-lookup-creator",
       "solution-components-mover",
       "solution-layers-explorer",
+      "sql-query",
       "translator",
       "workflow-activities-viewer",
     ]);
@@ -110,6 +112,7 @@ describe("tool registry", () => {
       "polymorphic-lookup-creator",
       "solution-components-mover",
       "solution-layers-explorer",
+      "sql-query",
       "translator",
       "workflow-activities-viewer",
     ]);
@@ -150,6 +153,10 @@ describe("tool registry", () => {
     expect(solutionLayersExplorerTool.tooltip).toBe(
       "Inspect and compare the solution layers of a component, and remove its unmanaged Active layer",
     );
+    expect(TOOL_REGISTRY["sql-query"]).toBe(sqlQueryTool);
+    expect(sqlQueryTool.allowMultipleInstances).toBe(true);
+    expect(sqlQueryTool.title).toBe("SQL Query");
+    expect(sqlQueryTool.tooltip).toBe("Query Dataverse with SQL");
     expect(TOOL_REGISTRY["environment-variables-manager"]).toBe(environmentVariablesManagerTool);
     expect(environmentVariablesManagerTool.allowMultipleInstances).toBe(true);
     expect(environmentVariablesManagerTool.showInActivityBar).toBe(true);

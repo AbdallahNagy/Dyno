@@ -430,6 +430,8 @@ app.whenReady().then(async () => {
     ipcMain,
     getMainWindow: () => mainWindow,
     showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
+    showSaveDialog: (window, options) => dialog.showSaveDialog(window, options),
+    writeText: (path, content) => writeFile(path, content, "utf-8"),
   });
 
   const mainWindow = new BrowserWindow(getMainWindowOptions({

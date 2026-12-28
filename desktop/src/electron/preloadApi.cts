@@ -167,6 +167,8 @@ export function createPreloadApi(ipcRenderer: PreloadIpcRenderer, argv: readonly
     setBetaUpdatesEnabled: (enabled: boolean) => ipcRenderer.invoke("app-settings-set-beta-updates", enabled),
     openSettingsFolder: (folder: string) => ipcRenderer.invoke("app-settings-open-folder", folder),
     chooseFolder: (title: string) => ipcRenderer.invoke("dialog-choose-folder", title),
+    saveTextFile: (suggestedName: string, content: string) =>
+      ipcRenderer.invoke("dialog-save-text-file", suggestedName, content),
     onOpenAgents: (callback: () => void) => {
       const listener = () => callback();
       ipcRenderer.on("open-agents", listener);

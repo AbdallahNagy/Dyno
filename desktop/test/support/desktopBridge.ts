@@ -199,6 +199,7 @@ export function createFakeDesktopBridge(overrides: DesktopBridgeOverrides = {}):
     setBetaUpdatesEnabled: async (betaUpdates) => (appSettings = { ...appSettings, betaUpdates }),
     openSettingsFolder: async () => undefined,
     chooseFolder: async () => null,
+    saveTextFile: async () => false,
     onMcpApprovalPresent: () => () => undefined,
     onMcpApprovalDismiss: () => () => undefined,
     respondMcpApproval: async () => undefined,

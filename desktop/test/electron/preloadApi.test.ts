@@ -99,6 +99,7 @@ describe("createPreloadApi", () => {
     ["setBetaUpdatesEnabled", [true], "app-settings-set-beta-updates", [true]],
     ["openSettingsFolder", ["data"], "app-settings-open-folder", ["data"]],
     ["chooseFolder", ["Choose"], "dialog-choose-folder", ["Choose"]],
+    ["saveTextFile", ["a.csv", "a,b"], "dialog-save-text-file", ["a.csv", "a,b"]],
     ["respondMcpApproval", ["req-1", true], "mcp-approval-respond", ["req-1", true]],
     ["getPendingMcpApproval", [], "mcp-approval-pending", []],
     ["takeAddConnectionPrefill", [], "take-add-connection-prefill", []],
@@ -339,6 +340,7 @@ describe("createPreloadApi", () => {
       "setBetaUpdatesEnabled",
       "openSettingsFolder",
       "chooseFolder",
+      "saveTextFile",
       "onOpenAgents",
     ]);
   });

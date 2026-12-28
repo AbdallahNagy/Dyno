@@ -630,3 +630,76 @@ Where sections above disagree, these apply:
 - The tool id is `sql-query`, the sidecar folder is `Tools/SqlQuery` and the route is `/api/sql-query`.
 - The Dataverse client and globalization changes are in pull request 301. This feature is stacked on that branch.
 - On-premises runs with the restricted `DataSource` from the Dataverse review.
+
+### Implementation notes and test evidence
+
+#### Files and endpoints
+
+- **Sidecar:** `api/Dyno/Dyno.Api/Tools/SqlQuery/`, registered from `Program.cs` with `AddSqlQuery()` and `MapSqlQueryEndpoints()`, behind `DataverseContextFilter`. `DataverseClientFactory` has a new overload that reads the current token on each call. The engine is pinned to `[10.6.2]`.
+- **Endpoints**, all under `/api/sql-query`:
+  - `POST /queries`, `GET /queries/{id}`, `POST /queries/{id}/cancel`, `GET /queries/{id}/results/{set}.csv`, `DELETE /queries/{id}`
+  - `POST /convert/sql-to-fetchxml`, `POST /convert/fetchxml-to-sql`
+  - `POST /complete`, `POST /metadata/refresh`
+- **Sidecar tests:** `api/Dyno/Dyno.Api.Tests/Tools/SqlQuery/`, 132 tests against a fake organization service.
+- **Tool:** `desktop/src/ui/tools/sql-query/`, with entries in `registry.tsx`, `publicCatalog.ts` (`unreleased: true`) and `builtInToolIds.ts`.
+- **Shared desktop changes:**
+  - `CodeEditor` gained a SQL language, suggestions, an error line, a selection callback, autofocus and a handle to focus, go to a line and append. XML stays the default. `packages/ui` builds the same source, so it lists the two new CodeMirror packages too.
+  - `desktopBridge.saveTextFile` asks where to save a text file. The main process shows the dialog and writes the file.
+- **Credit and licenses:** the tool footer, the website page, `README.md`, `CHANGELOG.md`, and `THIRD-PARTY-NOTICES.txt`, which `electron-builder.json` copies next to the app.
+
+#### Behavior taken from the brief
+
+- **Two layers keep it read-only.** A static check walks the parsed SQL and refuses everything it does not know, before anything is sent. The adapter then allows only the listed read messages and the parameters a read needs. The first refusal or limit is final for the run, so `TRY...CATCH` cannot continue past it.
+- **Limits:** 1,000, 5,000 or 10,000 rows per result set; 100,000 records, 500 requests and 5 minutes per run; 100 result sets; 1,000 messages. Reading 100,000 records of six columns with an in-memory sort took about 198 MB on fakes, so 100,000 stays.
+- A result set is shown only when the engine finished it or the row limit ended it. Cancelled, stopped and failed ones are dropped.
+- The adapter waits out throttling, renews the token once, and keeps the original connection error.
+- Metadata and runs are kept per environment and user.
+- On-premises uses only inner and outer joins and no column comparison or linked-table ordering on the server.
+
+#### Differences from the brief
+
+- `BlockUpdateWithoutWhere` and `BlockDeleteWithoutWhere` are off. Only temporary tables can be changed, and with them on `DELETE FROM #t` would fail with a message about settings Dyno does not have.
+- The engine does not support `SELECT ... INTO #t`. `CREATE TABLE #t` with `INSERT` works.
+- Suggestions open after a letter, a dot or `Ctrl+Space`, not after a space, so Enter still starts a new line there. A list whose only entry is already typed stays closed.
+- Stopping at the row limit also needs `Cancel()` before the reader is disposed. The review's `NextResult()` step is not enough for the last result set: the engine then reads every remaining page.
+- Text the brief did not specify: `Finished in 0.3 s` in the status bar for a script without a result set, and empty states for `Messages` and `FetchXML`.
+
+#### Commands and results
+
+- `dotnet build Dyno.sln`: 0 errors. `Dyno.Api.Tests`: 1,359 passed. `Dyno.McpConnector.Tests`: 23 passed.
+- `npm run check` from `desktop/`: passed. 1,786 unit tests and 7 smoke tests, with type check, lint and build. One earlier run failed because `mainConnectionRestore.test.ts` went over its 5-second limit. It passes alone in about 2.3 s, and this change does not touch it.
+- `pnpm build` from `website/`: passed. The tool page is checked but not published while the tool is unreleased.
+- `npm test` in `packages/ui`: 1 of 2 tests fails. `exports.test.ts` already failed on names such as `ToolSurface` and `Switch`; the three new editor types join that list. No workflow runs it.
+- The Windows app was packaged with `electron-builder --dir`: `resources/THIRD-PARTY-NOTICES.txt` is there. The published single-file sidecar started and refused an UPDATE. The installer itself was not built.
+
+#### Verified in AB400 · dev
+
+The sandbox formerly named PL400 · dev, driven through the running app. Read-only.
+
+- **SELECT, join, aggregate:** 10 accounts, 5 users with their business unit, and a count per access mode. IDs, nulls, UTC times and row versions show as designed.
+- **Row limit:** `solutioncomponent` (61,368 rows) stopped at 1,000 and at 5,000 rows with the notice.
+- **Several result sets:** `PRINT` with three SELECTs gave three entries in `Result set`, and the text and row counts in `Messages`.
+- **Errors:** an unknown column on line 3 showed `Line 3`, marked the line, and kept the earlier result set.
+- **Refused:** UPDATE, DELETE and EXEC were named with their line and nothing ran. The static check refuses them before a connection is opened.
+- **Cancel:** while reading pages (25,000 records in) and during a large in-memory cross join. Both stopped within about a second, and the finished result set stayed.
+- **CSV:** saved through the Windows dialog. 1,000 rows and a header, UTF-8 with Arabic text and quotes intact. The toast said `Exported the first 1,000 rows.`
+- **Copy:** tab-separated text with a header, read from a stand-in for the clipboard.
+- **Show FetchXML:** a complete conversion, a partial one with its warning, two queries for a UNION, and `Update` after an edit.
+- **Paste FetchXML:** invalid XML showed its error and kept the text. A valid query was appended, selected and run, with a warning for `last-x-days`.
+- **Suggestions:** `Loading tables…` on a cold start (about 5 s), then tables, columns, joins, functions and metadata tables. None after UPDATE or EXEC.
+- **Open record:** buttons appear on primary keys and lookups, not on metadata IDs. One was clicked without an error; the page that opened in the browser was not inspected.
+- **Temporary tables, a CTE with `ROW_NUMBER`, refresh, no rows, unnamed and duplicate columns** worked.
+- **`bin.account`** returned deleted accounts. Their `Open account record` button points to a record that no longer exists. `archive.account` was refused.
+- **A loop** that never ends was stopped at 100 result sets.
+- **Light and dark themes** were checked on screenshots.
+
+Found and fixed there: pasted FetchXML was converted but never reached the editor, because of Windows line ends; a query stopped at the row limit still read the whole table (7 s, now about 1 s); and a suggestion list could stay open after Ctrl+Enter. Each has a test.
+
+#### Not checked
+
+- **Everything on-premises:** this build has not run against an on-premises server. That includes `in`, `exists`, `any`, `all`, `valueof`, `order entityname`, `RetrieveTotalRecordCount`, the aggregate row limit, and cancel. Live checks were limited to the sandbox.
+- **Throttling and a token change during a run:** covered with fakes only. Neither can be produced on demand in the sandbox without flooding it or waiting for a token to expire.
+- **Secured columns, and a role without Organization read:** they need users and roles the sandbox does not have, and this check was read-only.
+- **Writes past the static check:** proved with fakes only, as planned. No write was attempted live.
+- **Changing the environment of an open tab:** covered by a test only, because only one connection could be used.
+- **A live query through the packaged sidecar:** the live checks used the development build.

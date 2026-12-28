@@ -312,6 +312,8 @@ export interface DesktopBridge {
   openSettingsFolder(folder: SettingsFolder): Promise<void>;
   /** Asks for a folder. `null` when the user cancels. */
   chooseFolder(title: string): Promise<string | null>;
+  /** Asks where to save the text and writes it there. False when the user cancels. */
+  saveTextFile(suggestedName: string, content: string): Promise<boolean>;
   /** An agent call needs the user's answer. */
   onMcpApprovalPresent(callback: (request: McpApprovalRequest) => void): () => void;
   /** An approval request was answered elsewhere or gave up; take its dialog down. */
@@ -406,6 +408,7 @@ export const desktopBridge: DesktopBridge = {
   setBetaUpdatesEnabled: (enabled) => bridge().setBetaUpdatesEnabled(enabled),
   openSettingsFolder: (folder) => bridge().openSettingsFolder(folder),
   chooseFolder: (title) => bridge().chooseFolder(title),
+  saveTextFile: (suggestedName, content) => bridge().saveTextFile(suggestedName, content),
   onMcpApprovalPresent: (callback) => bridge().onMcpApprovalPresent(callback),
   onMcpApprovalDismiss: (callback) => bridge().onMcpApprovalDismiss(callback),
   respondMcpApproval: (id, allow) => bridge().respondMcpApproval(id, allow),

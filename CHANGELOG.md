@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **SQL Query: a new tool that queries Dataverse with SQL.** Write a SELECT with joins, grouping, subqueries or temporary tables and press Ctrl+Enter, or select part of the SQL to run only that. Tables, columns, joins and functions are suggested while you type. Results keep the order and column names of the query, copy to the clipboard, and export to CSV, and a record's ID opens the record in your browser. **Show FetchXML** converts the SQL without running it, and **Paste FetchXML** turns FetchXML into SQL. This first version only reads: Dyno refuses INSERT, UPDATE, DELETE and EXEC on your tables before anything is sent. It also stops a query that reads more than 100,000 records or runs longer than 5 minutes. SQL Query is powered by [SQL 4 CDS](https://github.com/MarkMpn/Sql4Cds) by Mark Carrington. The licenses of its components are in `THIRD-PARTY-NOTICES.txt`, which is installed with Dyno.
+
 ### Security
 
 - **Dyno now runs on .NET 10.** Microsoft stopped releasing security fixes for .NET 9 in November 2026. .NET 10 gets them until November 2028. It comes with Dyno, so there is nothing to install.

@@ -1,0 +1,55 @@
+using System.Text;
+using Dyno.Api.Services;
+using Dyno.Api.Tools.SqlQuery;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.PowerPlatform.Dataverse.Client;
+using Xunit;
+
+namespace Dyno.Api.Tests.Tools.SqlQuery.Support;
+
+/// <summary>Runs queries as the endpoints do, against <see cref="FakeSqlDataverse"/>, with limits a test can lower.</summary>
+public sealed class SqlRunner : IDisposable
+{
+    public const string Url = "https://example.crm.dynamics.com";
+
+    public SqlRunner(FakeSqlDataverse fake, SqlQueryLimits? limits = null)
+    {
+        Factory = new FakeClientFactory(fake);
+        Environments = new SqlEnvironments(Factory);
+        Runs = new SqlQueryRuns(Environments, NullLogger<SqlQueryRuns>.Instance, TimeProvider.System, limits ?? SqlQueryLimits.Default);
+    }
+
+    public FakeClientFactory Factory { get; }
+    public SqlEnvironments Environments { get; }
+    public SqlQueryRuns Runs { get; }
+    public DataverseConnectionContext Connection { get; set; } = new OnlineConnectionContext(Url, "token");
+
+    /// <summary>Runs to the end. Always goes past the static check, so tests can reach the second layer.</summary>
+    public SqlRunDto Run(string sql, int? maxRows = null, int? set = null) => Finish(Runs.Start(Connection, sql, maxRows)).ToDto(set: set);
+
+    public static SqlQueryRun Finish(SqlQueryRun run)
+    {
+        Assert.True(SpinWait.SpinUntil(() => run.IsFinished, TimeSpan.FromSeconds(30)), "The query did not end.");
+        return run;
+    }
+
+    public void Dispose() => Runs.Dispose();
+
+    /// <summary>A token with the claims Dyno reads. The signature is not checked here.</summary>
+    public static string Token(string user, int expires) =>
+        $"e30.{Convert.ToBase64String(Encoding.UTF8.GetBytes($$"""{"tid":"t","oid":"{{user}}","exp":{{expires}}}""")).TrimEnd('=').Replace('+', '-').Replace('/', '_')}.x";
+}
+
+public sealed class FakeClientFactory(FakeSqlDataverse fake) : DataverseClientFactory
+{
+    /// <summary>Reads the token a client would send now.</summary>
+    public Func<string> CurrentToken { get; private set; } = () => "";
+    public int Created { get; private set; }
+
+    public override IOrganizationServiceAsync2 Create(DataverseConnectionContext context, Func<string> currentToken)
+    {
+        CurrentToken = currentToken;
+        Created++;
+        return fake.AsService();
+    }
+}
