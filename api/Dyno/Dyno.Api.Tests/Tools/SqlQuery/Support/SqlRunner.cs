@@ -36,20 +36,26 @@ public sealed class SqlRunner : IDisposable
     public void Dispose() => Runs.Dispose();
 
     /// <summary>A token with the claims Dyno reads. The signature is not checked here.</summary>
-    public static string Token(string user, int expires) =>
-        $"e30.{Convert.ToBase64String(Encoding.UTF8.GetBytes($$"""{"tid":"t","oid":"{{user}}","exp":{{expires}}}""")).TrimEnd('=').Replace('+', '-').Replace('/', '_')}.x";
+    public static string Token(string user, int expires, int? issued = null)
+    {
+        var claims = $$"""{"tid":"t","oid":"{{user}}","exp":{{expires}}{{(issued is null ? "" : $",\"iat\":{issued}")}}}""";
+        return $"e30.{Convert.ToBase64String(Encoding.UTF8.GetBytes(claims)).TrimEnd('=').Replace('+', '-').Replace('/', '_')}.x";
+    }
 }
 
 public sealed class FakeClientFactory(FakeSqlDataverse fake) : DataverseClientFactory
 {
     /// <summary>Reads the token a client would send now.</summary>
     public Func<string> CurrentToken { get; private set; } = () => "";
-    public int Created { get; private set; }
+    public int Created;
+    /// <summary>Runs before a client is handed out. It may block to act as a slow server.</summary>
+    public Action? BeforeCreate { get; set; }
 
     public override IOrganizationServiceAsync2 Create(DataverseConnectionContext context, Func<string> currentToken)
     {
         CurrentToken = currentToken;
-        Created++;
+        BeforeCreate?.Invoke();
+        Interlocked.Increment(ref Created);
         return fake.AsService();
     }
 }

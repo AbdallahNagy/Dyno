@@ -18,12 +18,19 @@ public sealed record SqlQueryLimits
     /// <summary>A loop can return any number of result sets.</summary>
     public int ResultSets { get; init; } = 100;
     public int Messages { get; init; } = 1_000;
-    /// <summary>Characters kept over all result sets.</summary>
-    public long KeptCharacters { get; init; } = 100_000_000;
+    /// <summary>Characters kept of one message, and of all messages of a run together.</summary>
+    public int MessageCharacters { get; init; } = 10_000;
+    public int AllMessageCharacters { get; init; } = 1_000_000;
+    /// <summary>Memory the results of one run may take. See <see cref="SqlValues.BytesOf"/>.</summary>
+    public long KeptBytes { get; init; } = 200_000_000;
+    /// <summary>Memory all finished runs may take together before the ones not read for longest are dropped.</summary>
+    public long FinishedBytes { get; init; } = 400_000_000;
     /// <summary>Managed memory of the whole sidecar, which other tools share.</summary>
     public long MemoryBytes { get; init; } = 2L * 1024 * 1024 * 1024;
     /// <summary>How often a request that hit a service protection limit is sent again.</summary>
     public int ThrottleRetries { get; init; } = 10;
     /// <summary>How long a request that failed sign-in waits for the app to send a newer token.</summary>
     public TimeSpan TokenWait { get; init; } = TimeSpan.FromSeconds(10);
+    /// <summary>How long the engine gets to end after a stop. Then the run ends without it.</summary>
+    public TimeSpan StopWait { get; init; } = TimeSpan.FromSeconds(3);
 }

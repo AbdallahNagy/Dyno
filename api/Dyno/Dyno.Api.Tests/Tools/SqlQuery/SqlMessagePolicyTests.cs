@@ -105,9 +105,9 @@ public sealed class SqlMessagePolicyTests
         {
             var fake = new FakeSqlDataverse { Version = version };
             using var runner = new SqlRunner(fake) { Connection = connection };
-            var environment = runner.Environments.Get(connection);
-            using var service = runner.Environments.Connect(connection, environment, new SqlRunGuard(Limits));
-            var converted = SqlConversions.ToFetchXml(sql, environment, service);
+            using var use = runner.Environments.Get(connection);
+            using var service = runner.Environments.Connect(connection, use.Environment, new SqlRunGuard(Limits));
+            var converted = SqlConversions.ToFetchXml(sql, use.Environment, service);
             return new XElement("all", converted.Queries.Select(query => XElement.Parse(query.FetchXml)));
         }
     }

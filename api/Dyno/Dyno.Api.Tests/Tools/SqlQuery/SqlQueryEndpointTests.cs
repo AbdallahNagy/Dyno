@@ -77,6 +77,22 @@ public sealed class SqlQueryEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task A_change_that_only_looks_temporary_sends_nothing_either()
+    {
+        foreach (var disguised in SqlStaticCheckTests.Disguised)
+        {
+            var sql = $"CREATE TABLE #t (n nvarchar(100), name nvarchar(100)); INSERT INTO #t (n) VALUES ('q');\n{disguised[0]}";
+            foreach (var path in new[] { "queries", "convert/sql-to-fetchxml" })
+            {
+                var (status, body) = await Post(path, new { sql });
+                Assert.Equal((HttpStatusCode.UnprocessableEntity, "notAllowed", 2), (status, body.GetProperty("code").GetString(), body.GetProperty("line").GetInt32()));
+            }
+        }
+
+        Assert.Empty(_fake.Sent);
+    }
+
+    [Fact]
     public async Task Cancel_ends_a_running_query()
     {
         var id = (await Ok("queries", new { sql = "WHILE 1 = 1 BEGIN DECLARE @n int; END" })).GetProperty("queryId").GetString();
@@ -160,6 +176,66 @@ public sealed class SqlQueryEndpointTests : IDisposable
         Assert.True(item.ValueKind == JsonValueKind.Object, suggestions.GetRawText());
         if (detail is not null) Assert.Equal(detail, item.GetProperty("detail").GetString());
         Assert.True(suggestions.GetProperty("replaceLength").GetInt32() > 0);
+    }
+
+    /// <summary>Each of these ended the sidecar, or was a step away from it.</summary>
+    [Fact]
+    public async Task Sql_and_fetchxml_that_are_too_deep_are_refused_everywhere_and_the_sidecar_stays()
+    {
+        var conditions = "SELECT name FROM account WHERE\n" + string.Join(" OR ", Enumerable.Range(0, 10_000).Select(i => $"name = '{i}'"));
+        var parentheses = $"SELECT {new string('(', 1_000)}1{new string(')', 1_000)} AS n";
+        var comments = string.Concat(Enumerable.Repeat("/*", 100_000)) + " SELECT * FROM acc";
+        foreach (var sql in new[] { conditions, parentheses, comments })
+        {
+            foreach (var path in new[] { "queries", "convert/sql-to-fetchxml" })
+            {
+                var (status, body) = await Post(path, new { sql });
+                Assert.Equal((HttpStatusCode.UnprocessableEntity, "sql"), (status, body.GetProperty("code").GetString()));
+                Assert.Equal(sql == conditions ? 2 : 1, body.GetProperty("line").GetInt32());
+            }
+
+            await Ok("complete", new { sql, position = sql.Length });
+        }
+
+        foreach (var before in new[] { string.Concat(Enumerable.Repeat("/**/", 6_000)), $"SELECT {new string('(', 200)}1; " })
+        {
+            var sql = before + "SELECT * FROM acc";
+            Assert.Empty((await Ok("complete", new { sql, position = sql.Length })).GetProperty("items").EnumerateArray());
+        }
+
+        var filters = $"<fetch><entity name='account'>{string.Concat(Enumerable.Repeat("<filter>", 20_000))}{string.Concat(Enumerable.Repeat("</filter>", 20_000))}</entity></fetch>";
+        var (refused, problem) = await Post("convert/fetchxml-to-sql", new { fetchXml = filters });
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, "Line 1: the FetchXML is nested more than 50 levels deep."), (refused, problem.GetProperty("message").GetString()));
+        Assert.Empty(_fake.Queries);
+    }
+
+    [Fact]
+    public async Task Conversions_work_up_to_their_limits()
+    {
+        var most = await Ok("convert/sql-to-fetchxml", new { sql = "SELECT name FROM account WHERE " + string.Join(" OR ", Enumerable.Range(0, SqlSizeCheckTests.MostTerms).Select(i => $"name = '{i}'")) });
+        Assert.Contains($"value=\"{SqlSizeCheckTests.MostTerms - 1}\"", most.GetProperty("queries")[0].GetProperty("fetchXml").GetString());
+
+        // The filter around the conditions counts too.
+        Assert.Contains("'499'", (await Ok("convert/fetchxml-to-sql", new { fetchXml = Conditions(499) })).GetProperty("sql").GetString());
+        var (status, body) = await Post("convert/fetchxml-to-sql", new { fetchXml = Conditions(500) });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
+        Assert.StartsWith("Line 1: the FetchXML has more than 500 filters, conditions and links.", body.GetProperty("message").GetString());
+
+        var values = await Ok("convert/fetchxml-to-sql", new
+        {
+            fetchXml = $"<fetch><entity name='account'><filter><condition attribute='name' operator='in'>{string.Concat(Enumerable.Range(0, 5_000).Select(i => $"<value>v{i}</value>"))}</condition></filter></entity></fetch>",
+        });
+        Assert.Contains("'v4999'", values.GetProperty("sql").GetString());
+
+        static string Conditions(int count) =>
+            $"<fetch><entity name='account'><attribute name='name'/><filter type='or'>{string.Concat(Enumerable.Range(1, count).Select(i => $"<condition attribute='name' operator='eq' value='{i}'/>"))}</filter></entity></fetch>";
+    }
+
+    [Fact]
+    public void The_sidecar_limits_how_long_a_regular_expression_may_match()
+    {
+        // .NET reads this once and only as a TimeSpan, so a value of another type would be ignored.
+        Assert.Equal(TimeSpan.FromSeconds(10), AppContext.GetData("REGEX_DEFAULT_MATCH_TIMEOUT"));
     }
 
     [Theory]

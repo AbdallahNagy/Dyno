@@ -15,6 +15,7 @@ public static partial class SqlCompletion
     {
         position = Math.Clamp(position, 0, sql.Length);
         if (position == 0 || ChangesData().IsMatch(sql[..position])) return new SqlSuggestionsDto([], 0);
+        if (await SqlThread.Run(() => SqlSizeCheck.CheckText(sql)) is not null) return new SqlSuggestionsDto([], 0);
 
         // Loads go on when the user types on: the next request needs them too.
         await Task.Run(() =>
@@ -28,14 +29,14 @@ public static partial class SqlCompletion
         var autocomplete = new Autocomplete(new Dictionary<string, DataSource>(StringComparer.OrdinalIgnoreCase) { [environment.Name] = source }, environment.Name, ColumnOrdering.Alphabetical);
         for (var round = 1; ; round++)
         {
-            List<Autocomplete.SqlAutocompleteItem> found;
             // A load can start and end within a round, so what counts is whether it had ended before.
             var loaded = environment.Metadata.Loads.Count(load => load.IsCompleted);
-            using (guard.Enter())
+            var found = await SqlThread.Run(() =>
             {
+                using var _ = guard.Enter();
                 // The engine wants the character before the cursor.
-                found = autocomplete.GetSuggestions(sql, position - 1).ToList();
-            }
+                return autocomplete.GetSuggestions(sql, position - 1).ToList();
+            }).WaitAsync(LoadTimeout, ct);
 
             var loads = environment.Metadata.Loads;
             if (loads.Count == loaded || round == MostRounds) return ToDto(found);

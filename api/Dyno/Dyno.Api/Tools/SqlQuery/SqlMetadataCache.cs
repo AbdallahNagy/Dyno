@@ -52,7 +52,46 @@ public sealed class SqlMetadataCache : AttributeMetadataCache, IAttributeMetadat
         }
     }
 
-    IEnumerable<EntityMetadata> IAttributeMetadataCache.GetAllEntities() => _tables ?? GetAllEntities();
+    // The engine cannot be cancelled while it plans, but it asks for definitions all the time. Saying no here, before
+    // its own cache sees the question, ends the planning and does not leave a table marked as unknown.
+
+    EntityMetadata IAttributeMetadataCache.this[string name]
+    {
+        get
+        {
+            ThrowIfStopped();
+            return this[name];
+        }
+    }
+
+    EntityMetadata IAttributeMetadataCache.this[int otc]
+    {
+        get
+        {
+            ThrowIfStopped();
+            return this[otc];
+        }
+    }
+
+    bool IAttributeMetadataCache.TryGetValue(string logicalName, out EntityMetadata metadata)
+    {
+        ThrowIfStopped();
+        return TryGetValue(logicalName, out metadata);
+    }
+
+    bool IAttributeMetadataCache.TryGetMinimalData(string logicalName, out EntityMetadata metadata)
+    {
+        ThrowIfStopped();
+        return TryGetMinimalData(logicalName, out metadata);
+    }
+
+    IEnumerable<EntityMetadata> IAttributeMetadataCache.GetAllEntities()
+    {
+        ThrowIfStopped();
+        return _tables ?? GetAllEntities();
+    }
+
+    private static void ThrowIfStopped() => SqlRunGuard.Current?.ThrowIfStopped();
 
     /// <summary>Which tables keep deleted records is only a suggestion; not being allowed to read it is not an error.</summary>
     string[] IAttributeMetadataCache.TryGetRecycleBinEntities()

@@ -121,6 +121,7 @@ public sealed partial class SqlOrganizationService : IOrganizationService, IServ
 
                 if (IsSignInFailure(ex))
                 {
+                    _token?.Reject(usedToken);
                     if (_token is not null && !renewed && _token.WaitForNewer(usedToken, guard.Limits.TokenWait, guard.StopToken))
                     {
                         renewed = true;
@@ -251,7 +252,7 @@ public sealed partial class SqlOrganizationService : IOrganizationService, IServ
         return delay < TimeSpan.Zero ? TimeSpan.Zero : delay > TimeSpan.FromMinutes(5) ? TimeSpan.FromMinutes(5) : delay;
     }
 
-    private static bool IsSignInFailure(Exception exception)
+    internal static bool IsSignInFailure(Exception exception)
     {
         for (var current = exception; current is not null; current = current.InnerException)
         {

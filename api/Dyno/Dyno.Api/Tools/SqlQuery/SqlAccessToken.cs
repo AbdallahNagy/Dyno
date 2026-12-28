@@ -12,7 +12,9 @@ namespace Dyno.Api.Tools.SqlQuery;
 public sealed class SqlAccessToken
 {
     private readonly object _gate = new();
+    private readonly HashSet<string> _rejected = [];
     private string _value = "";
+    private long? _issued;
     private long _expires;
 
     public string Current
@@ -26,17 +28,30 @@ public sealed class SqlAccessToken
     public void Update(DataverseConnectionContext connection)
     {
         if (connection is not OnlineConnectionContext online) return;
-        var expires = ReadClaims(online.AccessToken) is { } claims && claims.TryGetProperty("exp", out var exp) && exp.TryGetInt64(out var seconds)
-            ? seconds
-            : long.MaxValue;
+        var claims = ReadClaims(online.AccessToken);
+        var issued = Seconds(claims, "iat");
+        var expires = Seconds(claims, "exp") ?? long.MaxValue;
         lock (_gate)
         {
-            // Requests can arrive out of order; an older token must not replace a newer one.
-            if (_value.Length > 0 && expires < _expires) return;
+            if (online.AccessToken == _value || _rejected.Contains(online.AccessToken)) return;
+            // Requests can arrive out of order; an older token must not replace a newer one, unless that one does not
+            // work. A newer token can expire earlier, so the time it was issued decides.
+            var older = issued is null || _issued is null ? expires < _expires : issued < _issued;
+            if (_value.Length > 0 && !_rejected.Contains(_value) && older) return;
             _value = online.AccessToken;
+            _issued = issued;
             _expires = expires;
             Monitor.PulseAll(_gate);
         }
+    }
+
+    /// <summary>
+    /// Notes that Dataverse did not accept a token, so that any other one replaces it. It stays in use until then:
+    /// the failure can be temporary.
+    /// </summary>
+    public void Reject(string token)
+    {
+        lock (_gate) _rejected.Add(token);
     }
 
     /// <summary>Waits until the token differs from <paramref name="used"/>. False when none arrived in time.</summary>
@@ -86,6 +101,9 @@ public sealed class SqlAccessToken
         static string? Text(JsonElement claims, string name) =>
             claims.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
     }
+
+    private static long? Seconds(JsonElement? claims, string name) =>
+        claims is { } found && found.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var seconds) ? seconds : null;
 
     /// <summary>The token's claims, unverified. Dataverse checks the token; here they only tell users apart.</summary>
     private static JsonElement? ReadClaims(string token)

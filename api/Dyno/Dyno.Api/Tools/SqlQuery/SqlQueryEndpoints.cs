@@ -17,9 +17,9 @@ public static class SqlQueryEndpoints
     {
         var group = app.MapGroup("/api/sql-query").AddEndpointFilter<DataverseContextFilter>();
 
-        group.MapPost("/queries", (StartQueryBody body, HttpContext ctx, SqlQueryRuns runs) =>
+        group.MapPost("/queries", async (StartQueryBody body, HttpContext ctx, SqlQueryRuns runs) =>
         {
-            if (Check(body.Sql) is { } problem) return ToHttp(problem);
+            if (await CheckAsync(body.Sql) is { } problem) return ToHttp(problem);
             return Results.Ok(new { queryId = runs.Start(ctx.GetDataverseConnectionContext(), body.Sql!, body.MaxRows).Id });
         });
 
@@ -47,12 +47,12 @@ public static class SqlQueryEndpoints
         });
 
         group.MapPost("/convert/sql-to-fetchxml", async (SqlTextBody body, HttpContext ctx, SqlEnvironments environments) =>
-            Check(body.Sql) is { } problem
+            await CheckAsync(body.Sql) is { } problem
                 ? ToHttp(problem)
                 : await Convert(ctx, environments, (environment, service) => SqlConversions.ToFetchXml(body.Sql!, environment, service)));
 
         group.MapPost("/convert/fetchxml-to-sql", async (FetchXmlTextBody body, HttpContext ctx, SqlEnvironments environments) =>
-            SqlConversions.CheckFetchXml(body.FetchXml) is { } problem
+            await SqlThread.Run(() => SqlConversions.CheckFetchXml(body.FetchXml)) is { } problem
                 ? ToHttp(new SqlProblemDto(SqlProblemCode.Sql, problem))
                 : await Convert(ctx, environments, (environment, service) => SqlConversions.ToSql(body.FetchXml!, environment, service)));
 
@@ -63,8 +63,8 @@ public static class SqlQueryEndpoints
             var guard = new SqlRunGuard(ShortLimits);
             try
             {
-                var environment = await Task.Run(() => environments.Get(connection), CancellationToken.None).WaitAsync(ct);
-                return Results.Ok(await SqlCompletion.SuggestAsync(body.Sql ?? "", body.Position, environment, guard, ct));
+                using var use = await Task.Run(() => environments.Get(connection, ct), CancellationToken.None);
+                return Results.Ok(await SqlCompletion.SuggestAsync(body.Sql ?? "", body.Position, use.Environment, guard, ct));
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -85,22 +85,24 @@ public static class SqlQueryEndpoints
         return app;
     }
 
-    private static SqlProblemDto? Check(string? sql) =>
-        string.IsNullOrWhiteSpace(sql) ? new SqlProblemDto(SqlProblemCode.Sql, "Enter a query.") : SqlStaticCheck.Check(sql);
+    private static async Task<SqlProblemDto?> CheckAsync(string? sql) =>
+        string.IsNullOrWhiteSpace(sql) ? new SqlProblemDto(SqlProblemCode.Sql, "Enter a query.") : await SqlThread.Run(() => SqlStaticCheck.Check(sql));
 
-    /// <summary>Runs a conversion on its own connection, and gives up when the app no longer waits for it.</summary>
+    /// <summary>Runs a conversion on its own connection, and gives up when it takes too long or the app no longer waits for it.</summary>
     private static async Task<IResult> Convert<T>(HttpContext ctx, SqlEnvironments environments, Func<SqlEnvironment, SqlOrganizationService, T> convert)
     {
         var connection = ctx.GetDataverseConnectionContext();
         var guard = new SqlRunGuard(ShortLimits);
         await using var aborted = ctx.RequestAborted.Register(() => guard.TryStop(SqlStopKind.Cancelled, "Cancelled."));
-        await using var timer = new Timer(_ => guard.CheckTimeAndMemory(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
-        return await Task.Run(() =>
+        var overdue = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var work = SqlThread.Run(() =>
         {
+            using var watch = new SqlRunWatch(guard, () => overdue.TrySetResult());
             SqlEnvironment? environment = null;
             try
             {
-                environment = environments.Get(connection);
+                using var use = environments.Get(connection, guard.StopToken);
+                environment = use.Environment;
                 using var service = environments.Connect(connection, environment, guard);
                 using var _ = guard.Enter();
                 return Results.Ok(convert(environment, service));
@@ -109,7 +111,8 @@ public static class SqlQueryEndpoints
             {
                 return ToHttp(environment is null || guard.IsStopped ? ConnectionProblem(guard, ex) : SqlEngine.ToProblem(ex, environment));
             }
-        }, CancellationToken.None);
+        });
+        return await Task.WhenAny(work, overdue.Task) == work ? await work : ToHttp(ConnectionProblem(guard, new TimeoutException()));
     }
 
     private static SqlProblemDto ConnectionProblem(SqlRunGuard guard, Exception exception) =>

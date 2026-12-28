@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.ServiceModel;
+using System.Text.RegularExpressions;
 using Dyno.Api.Services;
 using MarkMpn.Sql4Cds.Engine;
 using Microsoft.Xrm.Sdk;
@@ -9,9 +10,6 @@ namespace Dyno.Api.Tools.SqlQuery;
 /// <summary>Opens the engine with Dyno's settings, and runs one query to its end.</summary>
 public static class SqlEngine
 {
-    // How often the engine is told to stop. Once is not enough: a cancel that arrives while it plans is forgotten.
-    private static readonly TimeSpan WatchInterval = TimeSpan.FromMilliseconds(50);
-
     public static Sql4CdsConnection Open(SqlEnvironment environment, SqlOrganizationService service)
     {
         var source = SqlDataSource.Create(environment, service);
@@ -39,8 +37,8 @@ public static class SqlEngine
         return command;
     }
 
-    /// <summary>Runs on the calling thread until the query has ended, and always finishes the run.</summary>
-    public static void Run(SqlQueryRun run, SqlEnvironment environment, SqlOrganizationService service)
+    /// <summary>Runs on the calling thread, which must be a <see cref="SqlThread"/>, until the query has ended, and always finishes the run.</summary>
+    public static void Run(SqlQueryRun run, SqlRunWatch watch, SqlEnvironment environment, SqlOrganizationService service)
     {
         var guard = run.Guard;
         using var _ = guard.Enter();
@@ -57,7 +55,7 @@ public static class SqlEngine
                 if (!reading && !string.IsNullOrWhiteSpace(e.Message)) run.AddMessage(SqlMessageKind.Info, e.Message.Trim('(', ')'));
             };
 
-            using var watch = new Watch(guard, command);
+            using var stopping = watch.Cancels(command);
             DbDataReader? reader = null;
             try
             {
@@ -93,12 +91,13 @@ public static class SqlEngine
 
     private static void ReadResultSet(SqlQueryRun run, DbDataReader reader)
     {
+        if (!run.HasRoomForSet()) return;
         var columns = new SqlColumnDto[reader.FieldCount];
         for (var i = 0; i < columns.Length; i++) columns[i] = new SqlColumnDto(reader.GetName(i) ?? "", reader.GetDataTypeName(i).ToLowerInvariant());
 
         var rows = new List<object?[]>();
         var truncated = false;
-        long characters = 0;
+        long bytes = 0;
         while (reader.Read())
         {
             if (run.Guard.IsStopped) return;
@@ -113,9 +112,11 @@ public static class SqlEngine
             for (var i = 0; i < row.Length; i++)
             {
                 row[i] = SqlValues.ToCell(reader.GetValue(i), columns[i].Type);
-                characters += SqlValues.LengthOf(row[i]);
+                bytes += SqlValues.BytesOf(row[i]);
             }
-            if (!run.HasRoomFor(characters))
+            // The row's own object and its place in the list.
+            bytes += 32;
+            if (!run.HasRoomFor(bytes))
             {
                 run.Guard.TryStop(SqlStopKind.Limit, "The results are too large to keep. Dyno stopped the query. Select fewer columns or rows.");
                 return;
@@ -125,7 +126,7 @@ public static class SqlEngine
 
         // A stop ends the engine's loops early, and what they had so far looks like a finished result.
         if (run.Guard.IsStopped) return;
-        run.AddResultSet(columns, rows, truncated, characters);
+        run.AddResultSet(columns, rows, truncated, bytes);
     }
 
     /// <summary>
@@ -149,6 +150,8 @@ public static class SqlEngine
     {
         for (var current = exception; current is not null; current = current.InnerException)
         {
+            if (current is RegexMatchTimeoutException)
+                return new SqlProblemDto(SqlProblemCode.Limit, "A LIKE pattern took too long to compare. Dyno stopped the query. Use fewer % signs, or compare shorter text.");
             if (current is SqlRunStoppedException stopped)
                 return new SqlProblemDto(stopped.Reason.Kind switch
                 {
@@ -177,28 +180,5 @@ public static class SqlEngine
 
         var message = SqlOrganizationService.FaultIn(exception) is { } fault ? DataverseErrorFormatter.Format(fault) : exception.Message;
         return new SqlProblemDto(SqlProblemCode.Sql, message, line);
-    }
-
-    /// <summary>Passes a stop on to the engine, and stops a run that used its time or the memory.</summary>
-    private sealed class Watch : IDisposable
-    {
-        private readonly Timer _timer;
-
-        public Watch(SqlRunGuard guard, Sql4CdsCommand command) =>
-            _timer = new Timer(_ =>
-            {
-                guard.CheckTimeAndMemory();
-                if (!guard.IsStopped) return;
-                try
-                {
-                    command.Cancel();
-                }
-                catch (ObjectDisposedException)
-                {
-                    // The query ended first.
-                }
-            }, null, WatchInterval, WatchInterval);
-
-        public void Dispose() => _timer.Dispose();
     }
 }

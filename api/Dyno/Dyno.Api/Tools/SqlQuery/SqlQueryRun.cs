@@ -8,7 +8,8 @@ public sealed class SqlQueryRun
     private readonly object _gate = new();
     private readonly List<ResultSet> _sets = [];
     private readonly List<SqlMessageDto> _messages = [];
-    private long _keptCharacters;
+    private long _keptBytes;
+    private int _messageCharacters;
     private SqlProblemDto? _error;
     private string _status = SqlRunStatus.Running;
     private TimeSpan? _finishedAfter;
@@ -30,6 +31,18 @@ public sealed class SqlQueryRun
     public int MaxRows { get; }
     public SqlRunGuard Guard { get; }
 
+    /// <summary>Raised once, when the run has ended and its results no longer change.</summary>
+    public event Action? Finished;
+
+    /// <summary>About how much memory the results and messages take.</summary>
+    public long KeptBytes
+    {
+        get
+        {
+            lock (_gate) return _keptBytes + 2L * _messageCharacters;
+        }
+    }
+
     public bool IsFinished
     {
         get
@@ -49,42 +62,57 @@ public sealed class SqlQueryRun
         Guard.TryStop(SqlStopKind.Cancelled, "Query cancelled.");
     }
 
+    /// <summary>Whether another result set may be kept. When not, the run stops.</summary>
+    public bool HasRoomForSet()
+    {
+        lock (_gate)
+        {
+            if (_sets.Count < Guard.Limits.ResultSets) return true;
+        }
+
+        Guard.TryStop(SqlStopKind.Limit, $"This query returned more than {Guard.Limits.ResultSets} result sets. Dyno stopped it. Check the script for a loop that runs too often.");
+        return false;
+    }
+
     /// <summary>
     /// Keeps a finished result set. Call only for a set the engine completed or the row limit ended: a cancelled
     /// total comes back as an ordinary, wrong row.
     /// </summary>
-    public void AddResultSet(IReadOnlyList<SqlColumnDto> columns, IReadOnlyList<object?[]> rows, bool truncated, long characters)
+    public void AddResultSet(IReadOnlyList<SqlColumnDto> columns, IReadOnlyList<object?[]> rows, bool truncated, long bytes)
     {
         lock (_gate)
         {
+            // The run can end before the engine does. What comes later is not part of it.
+            if (_finishedAfter is not null) return;
             _sets.Add(new ResultSet(columns, rows, truncated));
-            _keptCharacters += characters;
+            _keptBytes += bytes;
         }
 
         var count = $"{rows.Count:N0} {(rows.Count == 1 ? "row" : "rows")}";
         AddMessage(SqlMessageKind.Info, truncated ? $"Stopped at {count}." : count);
-        if (_sets.Count >= Guard.Limits.ResultSets)
-            Guard.TryStop(SqlStopKind.Limit, $"This query returned {Guard.Limits.ResultSets} result sets. Dyno stopped it. Check the script for a loop that runs too often.");
     }
 
-    /// <summary>Whether this much more text can be kept.</summary>
-    public bool HasRoomFor(long characters)
+    /// <summary>Whether results of this size can be kept besides the ones before.</summary>
+    public bool HasRoomFor(long bytes)
     {
-        lock (_gate) return _keptCharacters + characters <= Guard.Limits.KeptCharacters;
+        lock (_gate) return _keptBytes + bytes <= Guard.Limits.KeptBytes;
     }
 
-    public void AddMessage(string kind, string text, int? line = null)
+    public void AddMessage(string kind, string text)
     {
+        var limits = Guard.Limits;
+        text = Cut(text);
         lock (_gate)
         {
-            if (_messagesFull) return;
-            if (_messages.Count >= Guard.Limits.Messages)
+            if (_messagesFull || _finishedAfter is not null) return;
+            if (_messages.Count >= limits.Messages || _messageCharacters + text.Length > limits.AllMessageCharacters)
             {
                 _messagesFull = true;
                 _messages.Add(new SqlMessageDto(SqlMessageKind.Warning, "Later messages are not shown."));
                 return;
             }
-            _messages.Add(new SqlMessageDto(kind, text, line));
+            _messages.Add(new SqlMessageDto(kind, text));
+            _messageCharacters += text.Length;
         }
     }
 
@@ -102,6 +130,7 @@ public sealed class SqlQueryRun
                 SqlStopKind.Limit => new SqlProblemDto(SqlProblemCode.Limit, reason.Message),
                 _ => new SqlProblemDto(SqlProblemCode.Connection, reason.Message),
             };
+            if (_error is not null) _error = _error with { Message = Cut(_error.Message) };
             // The error is the last message even when the list is full.
             if (_error is not null) _messages.Add(new SqlMessageDto(SqlMessageKind.Error, _error.Message, _error.Line));
             _status = reason?.Kind == SqlStopKind.Cancelled ? SqlRunStatus.Cancelled
@@ -109,6 +138,17 @@ public sealed class SqlQueryRun
                 : SqlRunStatus.Completed;
             _finishedAfter = Guard.Elapsed;
         }
+
+        Finished?.Invoke();
+    }
+
+    /// <summary>PRINT and THROW can carry text of any length.</summary>
+    private string Cut(string text)
+    {
+        var most = Guard.Limits.MessageCharacters;
+        if (text.Length <= most) return text;
+        // Half of a character that takes two cannot be shown.
+        return $"{text[..(char.IsHighSurrogate(text[most - 1]) ? most - 1 : most)]}… (cut at {most:N0} characters)";
     }
 
     public SqlRunDto ToDto(int messagesAfter = 0, int? set = null, int after = 0, int take = SqlQueryLimits.HighestMaxRows)

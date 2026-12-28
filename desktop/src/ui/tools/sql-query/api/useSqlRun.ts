@@ -21,7 +21,7 @@ export interface SqlRun {
   snapshot: SqlRunSnapshot | null;
   messages: SqlMessage[];
   error: SqlProblem | null;
-  /** The sidecar no longer has the results, for example because Dyno restarted it. */
+  /** The sidecar dropped the results: nobody read them for an hour, or newer ones needed the memory. */
   expired: boolean;
 }
 

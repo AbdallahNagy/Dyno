@@ -20,10 +20,13 @@ public sealed class SqlStaticCheckTests
     [InlineData("SELECT name INTO #t FROM account; SELECT * FROM #t; DROP TABLE #t")]
     [InlineData("CREATE TABLE #t (n int); INSERT INTO #t (n) VALUES (1); UPDATE #t SET n = 2; DELETE FROM #t")]
     [InlineData("SELECT 1 AS n INTO #t; UPDATE x SET n = 2 FROM #t AS x; DELETE x FROM #t AS x")]
+    [InlineData("SELECT 1 AS n INTO #t; UPDATE X SET n = c.n FROM (account AS a INNER JOIN #t AS x ON a.name = x.n) CROSS JOIN #t AS c")]
+    [InlineData("SELECT 1 AS n INTO #t; DELETE #t FROM #t INNER JOIN account AS a ON a.name = #t.n")]
+    [InlineData("SELECT 1 AS n INTO #t; WITH a AS (SELECT name FROM account) INSERT INTO #t (n) SELECT name FROM a")]
     [InlineData("DECLARE @t TABLE (n int); INSERT INTO @t (n) SELECT 1; SELECT * FROM @t")]
     [InlineData("SET NOCOUNT ON; SELECT 1")]
     [InlineData("SELECT 'DELETE FROM account' AS text -- UPDATE account")]
-    public void Reads_and_temporary_tables_may_run(string sql) => Assert.Null(SqlStaticCheck.Check(sql));
+    public void Reads_and_temporary_tables_may_run(string sql) => Assert.Null(Check(sql));
 
     [Theory]
     [InlineData("UPDATE account SET name = 'x'", "UPDATE")]
@@ -67,7 +70,7 @@ public sealed class SqlStaticCheckTests
     [InlineData("USE other", "USE")]
     public void Everything_else_is_refused(string sql, string statement)
     {
-        var problem = SqlStaticCheck.Check(sql);
+        var problem = Check(sql);
 
         Assert.Equal((SqlProblemCode.NotAllowed, statement, 1), (problem?.Code, problem?.Statement, problem?.Line));
         Assert.Equal($"Line 1 uses {statement}. Nothing was run.", problem!.Message);
@@ -79,12 +82,66 @@ public sealed class SqlStaticCheckTests
     [InlineData("BEGIN TRY SELECT 1 END TRY\nBEGIN CATCH\n  UPDATE account SET name = 'x' END CATCH")]
     [InlineData("SELECT 1\nGO\nUPDATE account SET name = 'x'\nDELETE FROM account")]
     public void A_nested_change_is_found_and_its_line_named(string sql) =>
-        Assert.Equal("Line 3 uses UPDATE. Nothing was run.", SqlStaticCheck.Check(sql)?.Message);
+        Assert.Equal("Line 3 uses UPDATE. Nothing was run.", Check(sql)?.Message);
+
+    /// <summary>
+    /// The engine looks for the target of a change in more places than SQL Server does, and takes a real table when
+    /// it finds nothing else. Each of these names a temporary table somewhere, but could mean something else.
+    /// </summary>
+    public static TheoryData<string, string> Disguised => new()
+    {
+        // The alias belongs to a subquery.
+        { "DELETE account FROM account CROSS JOIN (SELECT * FROM #t AS account) AS z", "DELETE" },
+        { "UPDATE account SET name = 'x' FROM account CROSS JOIN (SELECT * FROM #t AS account) AS z", "UPDATE" },
+        { "DELETE account FROM account WHERE EXISTS (SELECT 1 FROM #t AS account)", "DELETE" },
+        { "DELETE account FROM account CROSS APPLY (SELECT 1 AS n FROM #t AS account) AS z", "DELETE" },
+        { "DELETE account FROM account INNER JOIN contact AS c ON EXISTS (SELECT 1 FROM #t AS account)", "DELETE" },
+        { "WITH z AS (SELECT n FROM #t AS account) DELETE account FROM account CROSS JOIN z", "DELETE" },
+        // The name is also that of a table, an alias, a derived table or a WITH expression.
+        { "DELETE account FROM #t AS account CROSS JOIN account", "DELETE" },
+        { "DELETE account FROM #t AS account CROSS JOIN dbo.account AS b", "DELETE" },
+        { "DELETE account FROM #t AS account WHERE EXISTS (SELECT 1 FROM account)", "DELETE" },
+        { "DELETE a FROM #t AS a CROSS JOIN account AS A", "DELETE" },
+        { "DELETE a FROM #t AS a CROSS JOIN (SELECT accountid FROM account) AS a", "DELETE" },
+        { "DELETE a FROM #t AS a CROSS JOIN (VALUES (1)) AS a(n)", "DELETE" },
+        { "WITH a AS (SELECT accountid FROM account) DELETE a FROM #t AS a", "DELETE" },
+        { "WITH a AS (SELECT accountid FROM account) UPDATE a SET n = 1 FROM #t AS a", "UPDATE" },
+        // Not a table the statement itself lists.
+        { "DELETE a FROM (SELECT * FROM #t) AS a", "DELETE" },
+        { "DELETE a FROM (SELECT * FROM account) AS a CROSS JOIN #t", "DELETE" },
+        { "UPDATE dbo.a SET n = 1 FROM #t AS a", "UPDATE" },
+        { "DELETE other.dbo.#t", "DELETE" },
+        { "INSERT INTO a (n) SELECT n FROM #t AS a", "INSERT" },
+        // Something else has the name of a temporary table.
+        { "WITH [#t] AS (SELECT accountid, name FROM account) INSERT INTO #t (name) VALUES ('x')", "WITH for a name that starts with #" },
+        { "WITH [#t] AS (SELECT accountid, name FROM account) UPDATE #t SET name = 'x'", "WITH for a name that starts with #" },
+        { "WITH [#t] AS (SELECT accountid, name FROM account) DELETE FROM #t", "WITH for a name that starts with #" },
+        { "DELETE #t FROM account AS [#t]", "an alias that starts with #" },
+        { "UPDATE #t SET name = 'x' FROM account AS #t", "an alias that starts with #" },
+        { "DELETE #t FROM (SELECT * FROM account) AS #t", "an alias that starts with #" },
+        { "DELETE #t FROM contact AS c INNER JOIN account AS #t ON c.contactid = #t.primarycontactid", "an alias that starts with #" },
+        // The rows of a temporary table go on to a real one, or come from a change to one.
+        { "INSERT INTO #t (n) OUTPUT inserted.n INTO account VALUES (1)", "OUTPUT INTO" },
+        { "UPDATE #t SET n = 1 OUTPUT inserted.n INTO account (name)", "OUTPUT INTO" },
+        { "DELETE FROM #t OUTPUT deleted.n INTO account", "OUTPUT INTO" },
+        { "INSERT INTO #t (n) SELECT n FROM (UPDATE account SET name = 'x' OUTPUT inserted.name AS n) AS z", "a change inside FROM" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Disguised))]
+    public void A_change_that_only_looks_temporary_is_refused(string sql, string statement)
+    {
+        var problem = Check(sql);
+
+        Assert.Equal((SqlProblemCode.NotAllowed, statement), (problem?.Code, problem?.Statement));
+    }
+
+    private static SqlProblemDto? Check(string sql) => SqlThread.Run(() => SqlStaticCheck.Check(sql)).GetAwaiter().GetResult();
 
     [Fact]
     public void Sql_that_cannot_be_read_names_the_line()
     {
-        var problem = SqlStaticCheck.Check("SELECT 1\nSELEC name FROM account");
+        var problem = Check("SELECT 1\nSELEC name FROM account");
 
         Assert.Equal((SqlProblemCode.Sql, 2), (problem?.Code, problem?.Line));
     }

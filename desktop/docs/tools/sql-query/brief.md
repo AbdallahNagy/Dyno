@@ -640,7 +640,7 @@ Where sections above disagree, these apply:
   - `POST /queries`, `GET /queries/{id}`, `POST /queries/{id}/cancel`, `GET /queries/{id}/results/{set}.csv`, `DELETE /queries/{id}`
   - `POST /convert/sql-to-fetchxml`, `POST /convert/fetchxml-to-sql`
   - `POST /complete`, `POST /metadata/refresh`
-- **Sidecar tests:** `api/Dyno/Dyno.Api.Tests/Tools/SqlQuery/`, 132 tests against a fake organization service.
+- **Sidecar tests:** `api/Dyno/Dyno.Api.Tests/Tools/SqlQuery/`, 206 tests against a fake organization service.
 - **Tool:** `desktop/src/ui/tools/sql-query/`, with entries in `registry.tsx`, `publicCatalog.ts` (`unreleased: true`) and `builtInToolIds.ts`.
 - **Shared desktop changes:**
   - `CodeEditor` gained a SQL language, suggestions, an error line, a selection callback, autofocus and a handle to focus, go to a line and append. XML stays the default. `packages/ui` builds the same source, so it lists the two new CodeMirror packages too.
@@ -649,10 +649,11 @@ Where sections above disagree, these apply:
 
 #### Behavior taken from the brief
 
-- **Two layers keep it read-only.** A static check walks the parsed SQL and refuses everything it does not know, before anything is sent. The adapter then allows only the listed read messages and the parameters a read needs. The first refusal or limit is final for the run, so `TRY...CATCH` cannot continue past it.
-- **Limits:** 1,000, 5,000 or 10,000 rows per result set; 100,000 records, 500 requests and 5 minutes per run; 100 result sets; 1,000 messages. Reading 100,000 records of six columns with an in-memory sort took about 198 MB on fakes, so 100,000 stays.
+- **Two layers keep it read-only.** A static check walks the parsed SQL and refuses everything it does not know, before anything is sent. INSERT, UPDATE and DELETE must name a temporary table or table variable directly, or an alias of a `#temp` table in the statement's own FROM that nothing else in the statement is called. No alias or `WITH` name may start with `#`. The adapter then allows only the listed read messages and the parameters a read needs. The first refusal or limit is final for the run, so `TRY...CATCH` cannot continue past it.
+- **Limits:** 1,000, 5,000 or 10,000 rows per result set; 100,000 records, 500 requests and 5 minutes per run; 100 result sets; 1,000 messages of up to 10,000 characters each and 1,000,000 together. A run keeps up to 200 MB of results. All finished runs together keep up to 400 MB, and those not read for longest go first. Reading 100,000 records of six columns with an in-memory sort took about 198 MB on fakes, so 100,000 stays.
 - A result set is shown only when the engine finished it or the row limit ended it. Cancelled, stopped and failed ones are dropped.
-- The adapter waits out throttling, renews the token once, and keeps the original connection error.
+- The adapter waits out throttling, renews the token once, and keeps the original connection error. The token issued last is used, and one that Dataverse refused is replaced by any other.
+- **Cancel and the time limit hold from the start of a run**, also while the connection opens and while the engine plans. When the engine has not ended 3 seconds after a stop, the run ends without it.
 - Metadata and runs are kept per environment and user.
 - On-premises uses only inner and outer joins and no column comparison or linked-table ordering on the server.
 
@@ -664,13 +665,57 @@ Where sections above disagree, these apply:
 - Stopping at the row limit also needs `Cancel()` before the reader is disposed. The review's `NextResult()` step is not enough for the last result set: the engine then reads every remaining page.
 - Text the brief did not specify: `Finished in 0.3 s` in the status bar for a script without a result set, and empty states for `Messages` and `FetchXML`.
 
+#### Size limits, and where it breaks
+
+The parser and the engine call themselves once per level, and a stack overflow ends the sidecar for every tool. `SqlSizeCheck` therefore refuses SQL that is too long or too deep, and `SqlThread` runs all parsing, checking, planning, converting, suggesting and running on threads with a 256 MB stack. That is reserved address space; Windows uses memory only for the part a thread reaches.
+
+Checked with ScriptDom's lexer before the parser sees the SQL:
+
+| Limit | Value |
+|---|---|
+| Characters | 1,000,000 |
+| Words, values and symbols | 100,000, so an `IN` list may have about 45,000 values |
+| Open parentheses | 100 |
+| Comment openings (`/*`), counted before the lexer | 5,000 |
+
+Checked on the parsed SQL before the engine sees it:
+
+| Limit | Value |
+|---|---|
+| Levels | 300. Each term of `a OR b OR c` or `a + b + c` is one. A simple query with 292 `OR` conditions fits |
+| Uses of `WITH` expressions, counting uses inside uses | 500 per statement |
+| Characters in an XPath | 4,000 |
+
+FetchXML to convert may have 1,000,000 characters, 50 levels, and 500 filters, conditions and links. Values of an `in` condition do not count.
+
+Measured with a console program that hosts the sidecar's code on the fake service, with stacks of different sizes:
+
+| Step | Breaks at | Limit | Margin at 256 MB |
+|---|---|---|---|
+| Planning and running, ordinary 1.5 MB stack | 700 `OR` terms; 200 nested derived tables | 300 levels (292 terms; 97 derived tables) | |
+| Planning and running at the limit, 26 shapes such as `OR`, `+`, `CASE`, `UNION`, `JOIN`, subqueries and functions | None broke on 1 MB, the smallest stack tried | 300 levels | More than 250 times |
+| Parsing and checking at 100,000 symbols, 10 shapes | Three shapes need between 16 and 64 MB: nested `BEGIN`, nested `CASE` and repeated `-` | 100,000 symbols | At least 4 times |
+| Lexer, comments inside comments | 10,000 on 1.5 MB. 1,000,000 worked on 256 MB | 5,000 | At least 200 times |
+| FetchXML to SQL at its limits | None broke on 0.5 MB | 500 parts, 50 levels | More than 500 times |
+
+Planning also gets slow well before it breaks: 292 `OR` terms took about 2.6 s and 500 took 8 s, which is why the limit is not higher.
+
+#### Known limits of the engine (10.6.2)
+
+- **`LIKE` in memory on text with several lines** gives wrong matches: `'x' + CHAR(10) + 'abc' LIKE 'abc'` matches, and `'a' + CHAR(10) + 'b' LIKE 'a%b'` does not. SQL Server does the opposite. It applies only where `LIKE` runs in memory, such as on temporary tables or `UPPER(name)`. A plain filter on a Dataverse column runs on the server.
+- **`LIKE` with many `%` signs on long text** can take hours, because the engine turns it into a regular expression. The sidecar now gives every regular expression a 10-second limit, and the message explains it. The sidecar's other expressions are short and unaffected.
+- **Planning time doubles with each table that is not joined on equal columns**, and with each correlated subquery: 16 took 2 to 15 s and 20 took 38 s. The user can cancel, but .NET cannot end a thread, so the engine can go on in the background at the lowest priority until it is done or Dyno closes. Its memory did not grow in 30 s.
+- **An error in a SELECT inside `TRY`** ends the run instead of reaching `CATCH`: `BEGIN TRY SELECT 1/0 AS a END TRY BEGIN CATCH SELECT 'caught' AS c END CATCH`.
+- **`CAST('99999999999999999999999999999999999999' AS decimal(38,0))`** fails with "Conversion overflows."
+
 #### Commands and results
 
-- `dotnet build Dyno.sln`: 0 errors. `Dyno.Api.Tests`: 1,359 passed. `Dyno.McpConnector.Tests`: 23 passed.
-- `npm run check` from `desktop/`: passed. 1,786 unit tests and 7 smoke tests, with type check, lint and build. Two earlier runs failed because `mainConnectionRestore.test.ts` went over its 5-second limit under load. It passes alone in about 2.3 s, and this change does not touch it.
+- `dotnet build Dyno.sln`: 0 errors. `Dyno.Api.Tests`: 1,433 passed. `Dyno.McpConnector.Tests`: 23 passed.
+- `npm run check` from `desktop/`: passed. 1,786 unit tests and 7 smoke tests, with type check, lint and build. Two runs of the first version failed because `mainConnectionRestore.test.ts` went over its 5-second limit under load. It passes alone in about 2.3 s, and this change does not touch it.
 - `pnpm build` from `website/`: passed. The tool page is checked but not published while the tool is unreleased.
+- Each fix from the quality check was taken out again, one at a time in 23 variations. Every time at least one of the new tests failed, or the test process ended with a stack overflow.
 - `npm test` in `packages/ui`: 1 of 2 tests fails. `exports.test.ts` already failed on names such as `ToolSurface` and `Switch`; the three new editor types join that list. No workflow runs it.
-- The Windows app was packaged with `electron-builder --dir`: `resources/THIRD-PARTY-NOTICES.txt` is there. The published single-file sidecar started and refused an UPDATE. The installer itself was not built.
+- The Windows app was packaged with `electron-builder --dir` (first version, not repeated after the fixes): `resources/THIRD-PARTY-NOTICES.txt` is there. The published single-file sidecar started and refused an UPDATE. The installer itself was not built.
 
 #### Verified in AB400 · dev
 
@@ -692,6 +737,15 @@ The sandbox formerly named PL400 · dev, driven through the running app. Read-on
 - **`bin.account`** returned deleted accounts. Their `Open account record` button points to a record that no longer exists. `archive.account` was refused.
 - **A loop** that never ends was stopped at 100 result sets.
 - **Light and dark themes** were checked on screenshots.
+
+After the fixes from the quality check, again through the app and read-only:
+
+- **Long queries:** 700 and 10,000 `OR` terms and 1,000 parentheses were refused in under a second with their line, by `Run`, and 700 `OR` terms also by `Show FetchXML`. The same sidecar process answered the next query.
+- **At the limit:** 292 `OR` terms with `=` returned 3 rows in 3.0 s. With `<>`, Dataverse itself refused them: "Number of conditions in query exceeded maximum limit."
+- **`NOT IN` with 5,000 values** returned 14 rows in 4.3 s.
+- **Cancel** took 0.3 s while connecting, 1.2 s while reading, 0.8 s in memory and while planning 30 `EXISTS`, and 3.3 s during a slow `LIKE`.
+- **The same `LIKE` without Cancel** ended after about 10 s with the message about the pattern.
+- **A normal query, Show FetchXML and suggestions** still worked afterwards.
 
 Found and fixed there: pasted FetchXML was converted but never reached the editor, because of Windows line ends; a query stopped at the row limit still read the whole table (7 s, now about 1 s); and a suggestion list could stay open after Ctrl+Enter. Each has a test.
 

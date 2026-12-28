@@ -12,9 +12,10 @@ public sealed class SqlQueryRuns : IDisposable
     public static readonly TimeSpan KeepFor = TimeSpan.FromHours(1);
     public const int MostRuns = 30;
 
-    private sealed record Entry(SqlQueryRun Run)
+    private sealed class Entry(SqlQueryRun run, DateTimeOffset lastUsed)
     {
-        public DateTimeOffset LastUsed { get; set; }
+        public SqlQueryRun Run => run;
+        public DateTimeOffset LastUsed { get; set; } = lastUsed;
     }
 
     private readonly ConcurrentDictionary<Guid, Entry> _runs = new();
@@ -42,10 +43,17 @@ public sealed class SqlQueryRuns : IDisposable
         var owner = _environments.Seen(connection);
         var rows = Math.Clamp(maxRows ?? SqlQueryLimits.DefaultMaxRows, 1, SqlQueryLimits.HighestMaxRows);
         var run = new SqlQueryRun(owner, sql, rows, _limits, _clock);
-        _runs[run.Id] = new Entry(run) { LastUsed = _clock.GetUtcNow() };
+        var entry = new Entry(run, _clock.GetUtcNow());
+        run.Finished += () =>
+        {
+            // The app still has to read these results, so others go first.
+            entry.LastUsed = _clock.GetUtcNow();
+            DropUnused();
+        };
+        _runs[run.Id] = entry;
         DropUnused();
         // The engine has no async path, so the query keeps a thread of its own.
-        _ = Task.Factory.StartNew(() => Execute(run, connection), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        _ = SqlThread.Run(() => Execute(run, connection));
         return run;
     }
 
@@ -72,20 +80,32 @@ public sealed class SqlQueryRuns : IDisposable
             if (entry.Run.IsFinished && entry.LastUsed < oldest) _runs.TryRemove(id, out _);
         }
 
-        foreach (var (id, _) in _runs.Where(pair => pair.Value.Run.IsFinished).OrderByDescending(pair => pair.Value.LastUsed).Skip(MostRuns))
-            _runs.TryRemove(id, out _);
+        var kept = 0;
+        long bytes = 0;
+        foreach (var (id, entry) in _runs.Where(pair => pair.Value.Run.IsFinished).OrderByDescending(pair => pair.Value.LastUsed))
+        {
+            bytes += entry.Run.KeptBytes;
+            // One run alone always fits: it has a lower limit of its own.
+            if (++kept > MostRuns || (kept > 1 && bytes > _limits.FinishedBytes)) _runs.TryRemove(id, out _);
+        }
     }
 
     public void Dispose() => _sweep.Dispose();
 
-    private void Execute(SqlQueryRun run, DataverseConnectionContext connection)
+    /// <summary>Always finishes the run. The result means nothing.</summary>
+    private bool Execute(SqlQueryRun run, DataverseConnectionContext connection)
     {
+        // From here on, so that the time limit and Cancel also hold while the connection opens.
+        using var watch = new SqlRunWatch(run.Guard, () => run.Finish(null));
         try
         {
-            var environment = _environments.Get(connection);
-            if (run.Guard.IsStopped) return;
-            using var service = _environments.Connect(connection, environment, run.Guard);
-            SqlEngine.Run(run, environment, service);
+            using var use = _environments.Get(connection, run.Guard.StopToken);
+            using var service = _environments.Connect(connection, use.Environment, run.Guard);
+            SqlEngine.Run(run, watch, use.Environment, service);
+        }
+        catch (OperationCanceledException) when (run.Guard.IsStopped)
+        {
+            // Finish reports the reason.
         }
         catch (Exception ex)
         {
@@ -97,5 +117,7 @@ public sealed class SqlQueryRuns : IDisposable
         {
             run.Finish(null);
         }
+
+        return true;
     }
 }

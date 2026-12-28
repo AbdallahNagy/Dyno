@@ -25,6 +25,8 @@ using Dyno.Api.Tools.WorkflowActivities;
 using Dyno.Api.Tools.PluginRegistration.Inspection;
 using Dyno.Api.Tools.PluginRegistration.Services;
 
+// Before anything else: .NET reads the setting once, when the first regular expression is used.
+SidecarRegex.LimitMatchTime();
 SidecarCulture.UseInvariant();
 
 // ── stdio connector mode ─────────────────────────────────────────────────────

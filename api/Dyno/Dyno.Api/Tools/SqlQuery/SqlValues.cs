@@ -31,10 +31,14 @@ public static class SqlValues
     public static object? ToCell(object? value, string type) =>
         value is DateTime date && type == "date" ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : ToCell(value);
 
-    public static int LengthOf(object? cell) => cell switch
+    /// <summary>
+    /// About how much memory a cell takes: its place in the row, and two bytes for each character after the object's
+    /// own header. A record cell also has a 36-character id.
+    /// </summary>
+    public static long BytesOf(object? cell) => 8 + cell switch
     {
-        string text => text.Length,
-        SqlRecordCellDto => 36,
+        string text => 24 + 2L * text.Length,
+        SqlRecordCellDto => 32 + 96,
         _ => 0,
     };
 

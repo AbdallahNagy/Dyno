@@ -9,13 +9,16 @@ namespace Dyno.Api.Tools.SqlQuery;
 /// </summary>
 public static class SqlStaticCheck
 {
-    /// <summary>What is wrong with the SQL, or null when it may run.</summary>
+    /// <summary>What is wrong with the SQL, or null when it may run. Call it on <see cref="SqlThread"/>.</summary>
     public static SqlProblemDto? Check(string sql)
     {
+        if (SqlSizeCheck.CheckText(sql) is { } tooLong) return tooLong;
+
         // Quoted identifiers match the engine's own parser setting.
         var fragment = new TSql160Parser(true).Parse(new StringReader(sql), out var errors);
         if (errors.Count > 0)
             return new SqlProblemDto(SqlProblemCode.Sql, errors[0].Message, errors[0].Line > 0 ? errors[0].Line : null);
+        if (SqlSizeCheck.CheckTree(fragment) is { } tooDeep) return tooDeep;
 
         var visitor = new ReadOnlyVisitor();
         fragment.Accept(visitor);
@@ -51,13 +54,13 @@ public static class SqlStaticCheck
                     if (!drop.Objects.All(IsTemporary)) Refuse(node, "DROP TABLE");
                     break;
                 case InsertStatement insert:
-                    if (!IsTemporary(insert.InsertSpecification.Target, null)) Refuse(insert.InsertSpecification, "INSERT");
+                    CheckChange(insert, insert.InsertSpecification, null, "INSERT");
                     break;
                 case UpdateStatement update:
-                    if (!IsTemporary(update.UpdateSpecification.Target, update.UpdateSpecification.FromClause)) Refuse(update.UpdateSpecification, "UPDATE");
+                    CheckChange(update, update.UpdateSpecification, update.UpdateSpecification.FromClause, "UPDATE");
                     break;
                 case DeleteStatement delete:
-                    if (!IsTemporary(delete.DeleteSpecification.Target, delete.DeleteSpecification.FromClause)) Refuse(delete.DeleteSpecification, "DELETE");
+                    CheckChange(delete, delete.DeleteSpecification, delete.DeleteSpecification.FromClause, "DELETE");
                     break;
                 default:
                     Refuse(node, NameOf(node));
@@ -68,9 +71,17 @@ public static class SqlStaticCheck
             if (node is StatementWithCtesAndXmlNamespaces { OptimizerHints: [var hint, ..] }) Refuse(hint, "OPTION");
         }
 
+        /// <summary>A name that starts with # must always be a temporary table, so a change to it stays in this script.</summary>
+        public override void Visit(CommonTableExpression node)
+        {
+            if (IsHash(node.ExpressionName)) Refuse(node, "WITH for a name that starts with #");
+        }
+
         /// <summary>Rows can also come from functions, files and other servers.</summary>
         public override void Visit(TableReference node)
         {
+            if (node is TableReferenceWithAlias { Alias: { } alias } && IsHash(alias)) Refuse(alias, "an alias that starts with #");
+
             switch (node)
             {
                 case NamedTableReference named:
@@ -113,24 +124,53 @@ public static class SqlStaticCheck
         private static bool IsTemporary(SchemaObjectName name) =>
             name.Identifiers.Count == 1 && name.BaseIdentifier.Value.StartsWith('#');
 
-        private static bool IsTemporary(TableReference target, FromClause? from)
+        /// <summary>Only a temporary table or a table variable may be changed, and only when nothing else can be meant.</summary>
+        private void CheckChange(TSqlStatement statement, DataModificationSpecification change, FromClause? from, string what)
         {
-            if (target is VariableTableReference) return true;
-            if (target is not NamedTableReference named) return false;
-            if (IsTemporary(named.SchemaObject)) return true;
-
-            // UPDATE t SET ... FROM #temp AS t
-            if (named.SchemaObject.Identifiers.Count != 1 || from is null) return false;
-            var aliases = new AliasVisitor(named.SchemaObject.BaseIdentifier.Value);
-            from.Accept(aliases);
-            return aliases.Matches is [var only] && only is NamedTableReference source && IsTemporary(source.SchemaObject);
+            var allowed = change.Target switch
+            {
+                VariableTableReference => true,
+                NamedTableReference named => IsTemporary(named.SchemaObject) || (from is not null && IsAliasOfTemporary(named, from, statement)),
+                _ => false,
+            };
+            if (!allowed) Refuse(change, what);
+            if (change.OutputIntoClause?.IntoTable is { } into && into is not VariableTableReference && !(into is NamedTableReference output && IsTemporary(output.SchemaObject)))
+                Refuse(into, "OUTPUT INTO");
         }
+
+        /// <summary>
+        /// UPDATE t SET ... FROM #temp AS t. The engine looks for the name in more places than SQL Server does, and
+        /// otherwise takes a real table of that name. So the name must be used exactly once in the statement besides
+        /// the target, as the alias of a temporary table in the statement's own FROM.
+        /// </summary>
+        private static bool IsAliasOfTemporary(NamedTableReference target, FromClause from, TSqlStatement statement)
+        {
+            if (target.SchemaObject.Identifiers.Count != 1) return false;
+            var name = target.SchemaObject.BaseIdentifier.Value;
+            if (!from.TableReferences.SelectMany(Joined).Any(table => Is(table.Alias, name) && IsTemporary(table.SchemaObject))) return false;
+
+            var names = new NameVisitor(name, target);
+            statement.Accept(names);
+            return names.Count == 1;
+        }
+
+        /// <summary>The tables a FROM lists or joins itself, not those inside its subqueries.</summary>
+        private static IEnumerable<NamedTableReference> Joined(TableReference table) => table switch
+        {
+            NamedTableReference named => [named],
+            JoinTableReference join => Joined(join.FirstTableReference).Concat(Joined(join.SecondTableReference)),
+            JoinParenthesisTableReference parenthesis => Joined(parenthesis.Join),
+            _ => [],
+        };
+
+        private static bool IsHash(Identifier identifier) => identifier.Value.StartsWith('#');
 
         /// <summary>The words the statement starts with, such as EXEC or CREATE VIEW.</summary>
         private static string NameOf(TSqlFragment node)
         {
             // The word EXEC may be left out of a script's first statement.
             if (node is ExecuteStatement) return "EXEC";
+            if (node is DataModificationTableReference) return "a change inside FROM";
 
             var words = new List<string>();
             for (var i = node.FirstTokenIndex; i >= 0 && i <= node.LastTokenIndex && words.Count < 2; i++)
@@ -151,13 +191,23 @@ public static class SqlStaticCheck
         }
     }
 
-    private sealed class AliasVisitor(string alias) : TSqlFragmentVisitor
+    /// <summary>Counts how often a table, an alias or a WITH expression has the name, apart from the target itself.</summary>
+    private sealed class NameVisitor(string name, TableReference target) : TSqlFragmentVisitor
     {
-        public List<TableReferenceWithAlias> Matches { get; } = [];
+        public int Count { get; private set; }
 
-        public override void Visit(TableReferenceWithAlias node)
+        public override void Visit(CommonTableExpression node) => Add(node.ExpressionName);
+
+        public override void Visit(TableReference node)
         {
-            if (string.Equals(node.Alias?.Value, alias, StringComparison.OrdinalIgnoreCase)) Matches.Add(node);
+            if (ReferenceEquals(node, target)) return;
+            if (node is TableReferenceWithAlias { Alias: { } alias }) Add(alias);
+            if (node is NamedTableReference named) Add(named.SchemaObject.BaseIdentifier);
+        }
+
+        private void Add(Identifier? identifier)
+        {
+            if (string.Equals(identifier?.Value, name, StringComparison.OrdinalIgnoreCase)) Count++;
         }
     }
 }

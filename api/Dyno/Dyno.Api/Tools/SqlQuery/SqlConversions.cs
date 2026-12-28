@@ -11,6 +11,10 @@ namespace Dyno.Api.Tools.SqlQuery;
 /// <summary>Converts between SQL and FetchXML. Neither direction runs the query, but both read table definitions.</summary>
 public static partial class SqlConversions
 {
+    // Each filter, condition and link becomes one more level of SQL, and each level of filters one more call.
+    private const int MostFetchXmlParts = 500;
+    private const int MostFetchXmlLevels = 50;
+
     /// <summary>The namespace the engine marks its own notes with. Dataverse does not accept it.</summary>
     private static readonly XNamespace Generator = "MarkMpn.SQL4CDS";
 
@@ -59,12 +63,16 @@ public static partial class SqlConversions
             : [$"The SQL uses {string.Join(", ", engineOnly)}. Only SQL 4 CDS and tools built on it understand {(engineOnly.Count == 1 ? "this function" : "these functions")}."]);
     }
 
-    /// <summary>What is wrong with the FetchXML, or null. The engine's own message for bad XML does not help.</summary>
+    /// <summary>
+    /// What is wrong with the FetchXML, or null. The engine's own message for bad XML does not help, and it calls
+    /// itself for each level, so the size is checked before anything builds a tree. See <see cref="SqlSizeCheck"/>.
+    /// </summary>
     public static string? CheckFetchXml(string? fetchXml)
     {
         if (string.IsNullOrWhiteSpace(fetchXml)) return "Enter the FetchXML to convert.";
         try
         {
+            if (CheckFetchXmlSize(fetchXml) is { } tooLarge) return tooLarge;
             var root = XDocument.Parse(fetchXml).Root!;
             if (root.Name.LocalName != "fetch") return "The FetchXML must start with a fetch element.";
             return root.Elements("entity").Count() == 1 && !string.IsNullOrWhiteSpace((string?)root.Element("entity")!.Attribute("name"))
@@ -75,6 +83,24 @@ public static partial class SqlConversions
         {
             return $"This is not valid XML. {ex.Message}";
         }
+    }
+
+    private static string? CheckFetchXmlSize(string fetchXml)
+    {
+        if (fetchXml.Length > SqlSizeCheck.MostCharacters) return $"The FetchXML has more than {SqlSizeCheck.MostCharacters:N0} characters.";
+        using var reader = XmlReader.Create(new StringReader(fetchXml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
+        var parts = 0;
+        while (reader.Read())
+        {
+            if (reader.NodeType != XmlNodeType.Element) continue;
+            var line = ((IXmlLineInfo)reader).LineNumber;
+            if (reader.Depth >= MostFetchXmlLevels) return $"Line {line}: the FetchXML is nested more than {MostFetchXmlLevels} levels deep.";
+            // Columns, sort orders and the values of an "in" condition become flat lists.
+            if (reader.LocalName is not ("fetch" or "entity" or "attribute" or "order" or "value") && ++parts > MostFetchXmlParts)
+                return $"Line {line}: the FetchXML has more than {MostFetchXmlParts} filters, conditions and links. For a long list of values, use one condition with operator=\"in\".";
+        }
+
+        return null;
     }
 
     private static (SqlFetchXmlDto Query, bool HasVariables) Clean(string fetchXml)

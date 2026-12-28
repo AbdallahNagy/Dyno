@@ -23,6 +23,7 @@ public sealed class SqlRunGuard(SqlQueryLimits limits, TimeProvider clock)
     private readonly HashSet<string> _warnings = [];
     private readonly long _startedAt = clock.GetTimestamp();
     private SqlStop? _reason;
+    private long _stoppedAt;
     private int _requests;
     private int _records;
     private string? _table;
@@ -49,6 +50,15 @@ public sealed class SqlRunGuard(SqlQueryLimits limits, TimeProvider clock)
 
     public bool IsStopped => Reason is not null;
 
+    /// <summary>Whether the engine has had its time to end after a stop.</summary>
+    public bool IsOverdue
+    {
+        get
+        {
+            lock (_gate) return _reason is not null && clock.GetElapsedTime(_stoppedAt) > limits.StopWait;
+        }
+    }
+
     /// <summary>
     /// The guard of the run on this thread. Remembered metadata is shared between runs, so its requests find the run
     /// they are for here.
@@ -68,6 +78,7 @@ public sealed class SqlRunGuard(SqlQueryLimits limits, TimeProvider clock)
         {
             if (_reason is not null) return false;
             _reason = new SqlStop(kind, message);
+            _stoppedAt = clock.GetTimestamp();
         }
 
         _stop.Cancel();
