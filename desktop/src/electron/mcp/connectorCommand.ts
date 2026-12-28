@@ -35,7 +35,7 @@ export function connectorLaunch(options: ConnectorCommandOptions): ConnectorLaun
   if (options.packaged) {
     return { command: join(options.resourcesPath, "api", exeName), args: ["--mcp-connector"] };
   }
-  const exe = resolve(options.appPath, "..", "api", "Dyno", "Dyno.Api", "bin", "Debug", "net9.0", exeName);
+  const exe = resolve(options.appPath, "..", "api", "Dyno", "Dyno.Api", "bin", "Debug", "net10.0", exeName);
   return { command: exe, args: ["--mcp-connector", "--discovery", options.discoveryPath] };
 }
 
@@ -47,7 +47,7 @@ export function connectorInstallFolder(localAppData: string, appFolderName: stri
 /** Where the connector to copy comes from: the bundled single file, or the dev build output. */
 export function bundledConnectorFolder(options: Pick<ConnectorCommandOptions, "packaged" | "resourcesPath" | "appPath">): string {
   if (options.packaged) return join(options.resourcesPath, "mcp-connector");
-  return resolve(options.appPath, "..", "api", "Dyno", "Dyno.McpConnector", "bin", "Debug", "net9.0");
+  return resolve(options.appPath, "..", "api", "Dyno", "Dyno.McpConnector", "bin", "Debug", "net10.0");
 }
 
 const quote = (value: string) => (/\s/.test(value) ? `"${value}"` : value);

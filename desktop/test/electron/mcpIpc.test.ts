@@ -170,7 +170,7 @@ describe("connectorLaunch", () => {
       resolve("/app/resources/mcp-connector"),
     );
     expect(bundledConnectorFolder({ packaged: false, resourcesPath: "", appPath: resolve("/repo/desktop") })).toBe(
-      resolve("/repo/api/Dyno/Dyno.McpConnector/bin/Debug/net9.0"),
+      resolve("/repo/api/Dyno/Dyno.McpConnector/bin/Debug/net10.0"),
     );
   });
 

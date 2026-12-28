@@ -34,9 +34,9 @@ test("the app id stays the same so the installer upgrades existing installs in p
 
 test("windows installs bundle the sidecar and the MCP connector", () => {
   expect(builderConfig.win.extraResources).toEqual([
-    { from: "../api/Dyno/Dyno.Api/bin/Release/net9.0/win-x64/publish", to: "api" },
+    { from: "../api/Dyno/Dyno.Api/bin/Release/net10.0/win-x64/publish", to: "api" },
     {
-      from: "../api/Dyno/Dyno.McpConnector/bin/Release/net9.0/win-x64/publish/Dyno.McpConnector.exe",
+      from: "../api/Dyno/Dyno.McpConnector/bin/Release/net10.0/win-x64/publish/Dyno.McpConnector.exe",
       to: "mcp-connector/Dyno.McpConnector.exe",
     },
   ]);

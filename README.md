@@ -136,7 +136,7 @@ flowchart LR
 
 ## Develop
 
-Install [Node.js 24](https://nodejs.org/) and the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0). `npm run dev` starts the React app, Electron, and the local API. The API is launched with `dotnet run`, so `dotnet` has to be on `PATH`.
+Install [Node.js 24](https://nodejs.org/) and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). `npm run dev` starts the React app, Electron, and the local API. The API is launched with `dotnet run`, so `dotnet` has to be on `PATH`.
 
 ```bash
 cd desktop
@@ -176,7 +176,7 @@ npm run build
 npm run check
 ```
 
-Claude Code cloud sessions (Ubuntu): set the environment's setup script to `bash Dyno/scripts/cloud-setup.sh`. It installs the .NET SDK and .NET 9 runtimes, restores the API, and runs `npm ci` in `desktop/`. Run `npm run dev:cloud` from `desktop/` instead of `npm run dev`: it adds a virtual display, the `--no-sandbox` flag Electron needs as root, and turns off crash reports. To launch the whole app headless (renderer, Electron, and API) and save a screenshot:
+Claude Code cloud sessions (Ubuntu): set the environment's setup script to `bash Dyno/scripts/cloud-setup.sh`. It installs the .NET 10 SDK, restores the API, and runs `npm ci` in `desktop/`. Run `npm run dev:cloud` from `desktop/` instead of `npm run dev`: it adds a virtual display, the `--no-sandbox` flag Electron needs as root, and turns off crash reports. To launch the whole app headless (renderer, Electron, and API) and save a screenshot:
 
 ```bash
 xvfb-run -a node scripts/cloud-app.mjs --tool "FetchXML Builder"

@@ -7,6 +7,7 @@ on:
     paths:
       - "desktop/**"
       - "api/**"
+      - "global.json"
       - "CHANGELOG.md"
       - "scripts/changelog*.mjs"
       - "README.md"
@@ -16,6 +17,7 @@ on:
     paths:
       - "desktop/**"
       - "api/**"
+      - "global.json"
       - "CHANGELOG.md"
       - "scripts/changelog*.mjs"
       - "README.md"
@@ -47,7 +49,7 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.0.x
+          dotnet-version: 10.0.x
 
       - name: Check changelog
         run: |
