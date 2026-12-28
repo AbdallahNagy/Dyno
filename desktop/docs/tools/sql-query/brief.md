@@ -667,7 +667,7 @@ Where sections above disagree, these apply:
 #### Commands and results
 
 - `dotnet build Dyno.sln`: 0 errors. `Dyno.Api.Tests`: 1,359 passed. `Dyno.McpConnector.Tests`: 23 passed.
-- `npm run check` from `desktop/`: passed. 1,786 unit tests and 7 smoke tests, with type check, lint and build. One earlier run failed because `mainConnectionRestore.test.ts` went over its 5-second limit. It passes alone in about 2.3 s, and this change does not touch it.
+- `npm run check` from `desktop/`: passed. 1,786 unit tests and 7 smoke tests, with type check, lint and build. Two earlier runs failed because `mainConnectionRestore.test.ts` went over its 5-second limit under load. It passes alone in about 2.3 s, and this change does not touch it.
 - `pnpm build` from `website/`: passed. The tool page is checked but not published while the tool is unreleased.
 - `npm test` in `packages/ui`: 1 of 2 tests fails. `exports.test.ts` already failed on names such as `ToolSurface` and `Switch`; the three new editor types join that list. No workflow runs it.
 - The Windows app was packaged with `electron-builder --dir`: `resources/THIRD-PARTY-NOTICES.txt` is there. The published single-file sidecar started and refused an UPDATE. The installer itself was not built.
