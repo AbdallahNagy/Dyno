@@ -1,4 +1,5 @@
-import type { SqlProgress, SqlResultSet, SqlRow } from "./types";
+import type { SqlRun } from "../api/useSqlRun";
+import type { SqlColumn, SqlProgress, SqlResultSet, SqlRow } from "./types";
 
 const count = new Intl.NumberFormat("en-US");
 
@@ -17,8 +18,41 @@ export function durationText(ms: number): string {
 export function progressText(progress: SqlProgress | null, elapsedMs: number): string {
   if (progress?.waitSeconds) return `Dataverse is limiting requests. Continuing in ${progress.waitSeconds} s.`;
   const seconds = `${Math.floor(elapsedMs / 1000)} s`;
-  if (!progress?.table) return `Running query… ${seconds}`;
+  if (!progress?.table) return `Executing query… ${seconds}`;
   return `Reading ${progress.table}, ${count.format(progress.records)} ${progress.records === 1 ? "record" : "records"}, ${seconds}`;
+}
+
+/** The app's status line while this query shows. */
+export function statusText(connectionId: string | null, run: SqlRun | null): string | null {
+  if (!connectionId) return "No environment selected";
+  if (!run) return null;
+  if (run.cancelling) return "Stopping query…";
+  if (run.running) return `Executing query… ${Math.floor((run.snapshot?.elapsedMs ?? 0) / 1000)} s`;
+  if (run.error) return run.error.line ? `Query failed on line ${run.error.line}` : "Query failed";
+  if (run.expired || !run.snapshot) return null;
+  if (run.snapshot.status === "cancelled") return "Query stopped";
+  const { resultSets, elapsedMs } = run.snapshot;
+  const rows = resultSets.reduce((sum, set) => sum + set.rowCount, 0);
+  const truncated = resultSets.some((set) => set.truncated);
+  return [
+    truncated ? "Query completed, with more rows than the limit" : "Query completed successfully",
+    ...(resultSets.length > 0 ? [rowsText(rows)] : []),
+    durationText(elapsedMs),
+  ].join(" · ");
+}
+
+const NARROWEST = 8;
+const WIDEST = 40;
+
+/** Characters a column needs for its name and its first values, within limits. */
+export function columnWidth(column: SqlColumn, index: number, rows: readonly SqlRow[]): number {
+  let width = Math.max(NARROWEST, column.name.length);
+  for (const row of rows.slice(0, 100)) {
+    const cell = row[index];
+    width = Math.max(width, typeof cell === "string" ? cell.length : (cell?.id.length ?? 4));
+    if (width >= WIDEST) return WIDEST;
+  }
+  return width;
 }
 
 export function exportedText({ rowCount, truncated }: SqlResultSet): string {

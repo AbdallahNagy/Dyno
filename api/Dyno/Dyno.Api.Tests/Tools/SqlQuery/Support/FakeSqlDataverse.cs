@@ -25,6 +25,8 @@ public sealed class FakeSqlDataverse
     public string Version { get; init; } = "9.2.24000.1";
     /// <summary>Whether a page says how to get the next one. Without that, Dataverse stops at 50,000 rows.</summary>
     public bool SendsPagingCookies { get; init; } = true;
+    /// <summary>The tables that keep deleted records. Null for an environment without a recycle bin.</summary>
+    public string[]? RecycleBin { get; set; }
     /// <summary>Runs before a request is answered. It may throw, or block to act as a slow server.</summary>
     public Action<OrganizationRequest>? BeforeAnswer { get; set; }
     public int Closed;
@@ -56,6 +58,7 @@ public sealed class FakeSqlDataverse
             RetrieveVersionRequest => new RetrieveVersionResponse { Results = { ["Version"] = Version } },
             RetrieveEntityRequest { LogicalName: "account" } => new RetrieveEntityResponse { Results = { ["EntityMetadata"] = Account() } },
             RetrieveEntityRequest { LogicalName: "contact" } => new RetrieveEntityResponse { Results = { ["EntityMetadata"] = Contact() } },
+            RetrieveEntityRequest { LogicalName: "recyclebinconfig" } when RecycleBin is not null => new RetrieveEntityResponse { Results = { ["EntityMetadata"] = new EntityMetadata { LogicalName = "recyclebinconfig" } } },
             RetrieveEntityRequest other => throw Fault(unchecked((int)0x80040217), $"Could not find an entity with name {other.LogicalName}"),
             RetrieveMetadataChangesRequest changes => new RetrieveMetadataChangesResponse { Results = { ["EntityMetadata"] = Tables(changes.Query) } },
             RetrieveTotalRecordCountRequest count => new RetrieveTotalRecordCountResponse
@@ -100,6 +103,8 @@ public sealed class FakeSqlDataverse
             return new EntityCollection([total]);
         }
 
+        if (table == "recyclebinconfig")
+            return new EntityCollection([.. RecycleBin!.Select(name => new Entity(table) { ["entity.logicalname"] = new AliasedValue("entity", "logicalname", name) })]);
         if (table != "account") return new EntityCollection([]) { EntityName = table };
         var page = (int?)fetch.Attribute("page") ?? 1;
         var size = (int?)fetch.Attribute("top") ?? (int?)fetch.Attribute("count") ?? PageSize;
@@ -133,6 +138,9 @@ public sealed class FakeSqlDataverse
         Column(new StringAttributeMetadata { MaxLength = 80 }, "address1_city", "City"),
         Column(new StateAttributeMetadata { OptionSet = new OptionSetMetadata() }, "statecode", "Status"),
         Column(new LookupAttributeMetadata { Targets = ["contact"] }, "primarycontactid", "Primary Contact"),
+        Column(new LookupAttributeMetadata { Targets = ["account", "contact"] }, "ownerid", "Owner"),
+        ColumnOf(Column(new StringAttributeMetadata(), "owneridname", ""), "ownerid"),
+        Column(new StringAttributeMetadata(), "key", "Key"),
         Column(new DateTimeAttributeMetadata { DateTimeBehavior = DateTimeBehavior.UserLocal }, "createdon", "Created On"),
         Column(new BigIntAttributeMetadata(), "versionnumber", "Version Number"),
     ]);
@@ -176,6 +184,12 @@ public sealed class FakeSqlDataverse
         column.SchemaName = name;
         column.DisplayName = Label(displayName);
         Set(column, "IsValidForRead", true);
+        return column;
+    }
+
+    private static AttributeMetadata ColumnOf(AttributeMetadata column, string parent)
+    {
+        Set(column, "AttributeOf", parent);
         return column;
     }
 

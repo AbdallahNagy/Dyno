@@ -169,6 +169,10 @@ export function createPreloadApi(ipcRenderer: PreloadIpcRenderer, argv: readonly
     chooseFolder: (title: string) => ipcRenderer.invoke("dialog-choose-folder", title),
     saveTextFile: (suggestedName: string, content: string) =>
       ipcRenderer.invoke("dialog-save-text-file", suggestedName, content),
+    openTextFile: (kind: string) => ipcRenderer.invoke("text-file-open", kind),
+    writeTextFile: (id: string, content: string) => ipcRenderer.invoke("text-file-save", id, content),
+    saveTextFileAs: (kind: string, suggestedName: string, content: string) =>
+      ipcRenderer.invoke("text-file-save-as", kind, suggestedName, content),
     onOpenAgents: (callback: () => void) => {
       const listener = () => callback();
       ipcRenderer.on("open-agents", listener);

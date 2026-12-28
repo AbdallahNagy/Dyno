@@ -52,6 +52,21 @@ public sealed class SqlMetadataCache : AttributeMetadataCache, IAttributeMetadat
         }
     }
 
+    /// <summary>The tables that keep deleted records. Waits for the answer, unlike the engine's own suggestions.</summary>
+    public string[] ReadRecycleBin()
+    {
+        try
+        {
+            return RecycleBinEntities ?? [];
+        }
+        catch (Exception)
+        {
+            // Older servers have none, and not everyone may read which tables it covers.
+            ThrowIfStopped();
+            return [];
+        }
+    }
+
     // The engine cannot be cancelled while it plans, but it asks for definitions all the time. Saying no here, before
     // its own cache sees the question, ends the planning and does not leave a table marked as unknown.
 

@@ -764,3 +764,65 @@ Found and fixed there: pasted FetchXML was converted but never reached the edito
 - **Error lines:** an error inside a statement of several lines was reported on the line where the statement starts. It now names the line of the part that is wrong. Three test cases cover it, and it was rechecked live.
 - **Tests:** `Dyno.Api.Tests` 1,436 passed, `Dyno.McpConnector.Tests` 23 passed.
 - **On-premises 9.1:** the finished tool has not run there yet. The test server could not be reached on the network on 28 Dec 2026.
+
+### Layout after Power Platform ToolBox
+
+The user asked for the look of SQL 4 CDS in Power Platform ToolBox (29 Dec 2026). This replaces the toolbar, the footer and the results grid of the UX section. The safety design does not change.
+
+#### Layout
+
+- Toolbar: Object Explorer on or off, **New Query**, open, save with **Save as…**, **Execute**, stop, **Convert** (SQL to FetchXML, FetchXML to SQL), **Format**, row limit. The credit is a link on the right.
+- **Execute** always has this name. With a selection it executes only that, and its tooltip says so. F5 and Ctrl+Enter do the same. Ctrl+N, Ctrl+O, Ctrl+S and Ctrl+Shift+S work by the place of the key, so they also work with an Arabic layout.
+- Left: the Object Explorer. Right: a strip of open queries, the editor, and the output tabs.
+- The state, rows and time of the query are in the app's status bar. The tool has no footer of its own.
+- The grid numbers its rows, sizes columns by their content, and shows an ID that can be opened as a link.
+
+Left out from Power Platform ToolBox: the connection picker (Dyno has its own), execution plans and settings.
+
+#### Open queries
+
+- Each query keeps its SQL, undo steps, results and messages. One in the background goes on running.
+- A dot marks unsaved changes. Closing such a query asks whether to save. SQL that the tool wrote itself, such as a top 1,000, is not unsaved.
+- Closing the whole tool tab, or Dyno, does not ask. No Dyno tool has a guard for that yet.
+
+#### Object Explorer
+
+- One click selects, the arrow opens, and a double-click or Enter inserts the name at the cursor. This is what Power Platform ToolBox does.
+- The sidecar sends each name as it goes into SQL. Names that are words of SQL come in brackets, such as `[key]` and `[on]()`.
+- **Tables** lists each column, plus the ones the engine adds: `…name` for a label, and `…type` for the table a lookup points to.
+- **Recycle Bin** shows only when the environment has one and the user may read `recyclebinconfig`.
+- **Metadata** lists the engine's own metadata tables.
+- **Programmability** lists only the engine's filter functions, such as `lastxdays`. Power Platform ToolBox lists stored procedures and table-valued functions here. Those are Dataverse messages, which can change data and are refused in this version, so listing them would offer what cannot run.
+- **Long Term Retention** is left out, because retained data is refused too.
+
+#### Format
+
+`POST /api/sql-query/format` uses the engine's `QueryFormatter`. It checks the size first, and compares the comments before and after. If one is missing, or the result cannot be read as SQL, the text stays as it is. It asks Dataverse for nothing.
+
+#### Files
+
+`textFileIpc.ts` opens and saves `.sql` files. The path never leaves the main process: the renderer gets a name and an id. A file keeps its encoding and line ends. A new file is UTF-8 with Windows line ends, and gets a byte order mark when it holds more than plain English letters, because SQL Server Management Studio needs it. A file that is not Unicode, or is larger than 5 MB, is refused with the reason.
+
+#### Shared changes
+
+- The selection color of every code editor. CodeMirror's own light rule won over Dyno's, which made selected text unreadable in the dark theme.
+- `ContextMenu` next to `Menu`, `stretch` on `DataTable`, and `insertWord` and `replaceAll` on the code editor.
+
+#### Endpoints
+
+| Route | Answers |
+| --- | --- |
+| `GET /api/sql-query/objects` | Tables, tables with a recycle bin, metadata tables and filter functions |
+| `GET /api/sql-query/objects/columns?schema=&table=` | The columns of one table |
+| `POST /api/sql-query/format` | The SQL laid out again, or the line that is wrong |
+
+#### Verified in AB400 · dev
+
+Read-only, in the development build:
+
+- The tree listed 762 tables, 406 with a recycle bin, 9 metadata tables and 68 functions. After the first start it loads in about 1 second.
+- Double-click, the top 1,000 rows, the right-click menu, the filter and the arrow keys worked.
+- Every example in the help ran: `bin.account`, `metadata.attribute`, `lastxdays` with `equserid`. `[on]('2025-01-01')` ran too.
+- Format, one undo of it, F5, and closing an unsaved query worked. Both themes were looked at.
+- Saving through the Windows dialog wrote the file with its mark and line ends. Opening was checked in a smoke test that answers the dialog, not through the Windows dialog itself.
+- Not checked: an on-premises server, where the Recycle Bin folder should be missing.

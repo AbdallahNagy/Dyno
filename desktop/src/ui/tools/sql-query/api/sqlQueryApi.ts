@@ -1,5 +1,6 @@
 import { apiDelete, apiGet, apiPost } from "../../../shared/api/client";
 import type { CodeSuggestions } from "../../../shared/ui";
+import type { ExplorerColumn, ExplorerObjects, ExplorerSchema } from "../model/explorer";
 import type { FetchXmlToSql, SqlRow, SqlRunSnapshot, SqlToFetchXml } from "../model/types";
 
 const BASE = "/api/sql-query";
@@ -52,6 +53,19 @@ export function convertToSql(connectionId: string, fetchXml: string): Promise<Fe
 
 export async function suggest(connectionId: string, sql: string, position: number, signal: AbortSignal): Promise<CodeSuggestions> {
   return apiPost(`${BASE}/complete`, { sql, position }, { ...on(connectionId), signal });
+}
+
+export async function formatSql(connectionId: string, sql: string): Promise<string> {
+  const { sql: formatted } = await apiPost<{ sql: string }>(`${BASE}/format`, { sql }, on(connectionId));
+  return formatted;
+}
+
+export function readObjects(connectionId: string): Promise<ExplorerObjects> {
+  return apiGet(`${BASE}/objects`, on(connectionId));
+}
+
+export function readColumns(connectionId: string, schema: ExplorerSchema, table: string): Promise<ExplorerColumn[]> {
+  return apiGet(`${BASE}/objects/columns`, { ...on(connectionId), params: { schema, table } });
 }
 
 export function refreshMetadata(connectionId: string): Promise<void> {

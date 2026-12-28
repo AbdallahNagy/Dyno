@@ -276,6 +276,118 @@ public sealed class SqlQueryEndpointTests : IDisposable
         Assert.Equal(2, _fake.Sent.OfType<RetrieveMetadataChangesRequest>().Count());
     }
 
+    [Fact]
+    public async Task Lists_the_tables_metadata_and_functions_a_query_can_use()
+    {
+        var objects = await Get("objects");
+
+        Assert.Equal([("account", "Account", "account"), ("contact", "Contact", "contact")], Tables(objects, "tables"));
+        Assert.Empty(Tables(objects, "recycleBin"));
+        Assert.Contains(("entity", null, "metadata.entity"), Tables(objects, "metadata"));
+        var functions = objects.GetProperty("functions").EnumerateArray().ToDictionary(item => item.GetProperty("name").GetString()!);
+        Assert.Equal(["value"], functions["lastxdays"].GetProperty("parameters").EnumerateArray().Select(item => item.GetString()));
+        Assert.StartsWith("Matches a date/time value", functions["yesterday"].GetProperty("description").GetString());
+        Assert.Empty(functions["yesterday"].GetProperty("parameters").EnumerateArray());
+
+        // Reading the tree again asks Dataverse for nothing.
+        var sent = _fake.Sent.Count;
+        await Get("objects");
+        Assert.Equal(sent, _fake.Sent.Count);
+    }
+
+    [Fact]
+    public async Task Lists_the_tables_that_keep_deleted_records()
+    {
+        _fake.RecycleBin = ["contact", "account"];
+
+        Assert.Equal([("account", "Account", "bin.account"), ("contact", "Contact", "bin.contact")], Tables(await Get("objects"), "recycleBin"));
+    }
+
+    [Fact]
+    public async Task A_recycle_bin_that_may_not_be_read_does_not_hide_the_tables()
+    {
+        _fake.RecycleBin = ["account"];
+        _fake.BeforeAnswer = request =>
+        {
+            if (request is RetrieveMultipleRequest) throw FakeSqlDataverse.Fault(unchecked((int)0x80040220), "Principal user is missing prvReadrecyclebinconfig privilege.");
+        };
+
+        var objects = await Get("objects");
+
+        Assert.NotEmpty(Tables(objects, "tables"));
+        Assert.Empty(Tables(objects, "recycleBin"));
+    }
+
+    [Fact]
+    public async Task Lists_the_columns_of_a_table_with_the_ones_the_engine_adds()
+    {
+        var columns = (await Get("objects/columns?table=account")).EnumerateArray()
+            .ToDictionary(item => item.GetProperty("name").GetString()!, item => (Label: item.GetProperty("displayName").GetString(), Sql: item.GetProperty("sql").GetString()));
+
+        Assert.Equal(("Account Name", "name"), columns["name"]);
+        Assert.Equal(("Primary Contact (name)", "primarycontactidname"), columns["primarycontactidname"]);
+        Assert.DoesNotContain("primarycontactidtype", columns.Keys);
+        Assert.Equal("Owner (name)", columns["owneridname"].Label);
+        Assert.Equal("Owner (table)", columns["owneridtype"].Label);
+        // KEY is a word of SQL.
+        Assert.Equal("[key]", columns["key"].Sql);
+
+        // Every one of them can be selected as it is listed.
+        var id = (await Ok("queries", new { sql = $"SELECT {string.Join(", ", columns.Values.Select(column => column.Sql))} FROM account" })).GetProperty("queryId").GetString();
+        var run = await Finished(id!);
+        Assert.True(run.GetProperty("status").GetString() == "completed", run.GetRawText());
+
+        var metadata = (await Get("objects/columns?schema=metadata&table=entity")).EnumerateArray().Select(item => item.GetProperty("name").GetString()).ToList();
+        Assert.Contains("logicalname", metadata);
+    }
+
+    [Fact]
+    public async Task Every_metadata_table_and_function_that_is_listed_passes_the_check()
+    {
+        var objects = await Get("objects");
+        foreach (var (_, _, sql) in Tables(objects, "metadata")) Assert.Null(await SqlThread.Run(() => SqlStaticCheck.Check($"SELECT * FROM {sql}")));
+        foreach (var function in objects.GetProperty("functions").EnumerateArray())
+            Assert.Null(await SqlThread.Run(() => SqlStaticCheck.Check($"SELECT * FROM account WHERE name = {function.GetProperty("sql").GetString()}(1)")));
+    }
+
+    [Fact]
+    public async Task Offline_the_objects_say_so_and_the_next_try_works()
+    {
+        _fake.BeforeAnswer = _ => throw new HttpRequestException("offline");
+        Assert.Equal(HttpStatusCode.BadGateway, (await _http.GetAsync("/api/sql-query/objects")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadGateway, (await _http.GetAsync("/api/sql-query/objects/columns?table=account")).StatusCode);
+
+        _fake.BeforeAnswer = null;
+        Assert.NotEmpty(Tables(await Get("objects"), "tables"));
+        Assert.NotEmpty((await Get("objects/columns?table=account")).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Formats_sql_without_sending_anything_and_keeps_the_comments()
+    {
+        var formatted = (await Ok("format", new { sql = "-- why\nselect name, /* id */ accountid from account where name like 'a%' and statecode=0 -- end\nselect 1" })).GetProperty("sql").GetString()!;
+
+        Assert.Equal(
+            ["-- why", "SELECT name, /* id */ accountid", "FROM account", "WHERE name LIKE 'a%'", "AND statecode = 0; -- end", "SELECT 1;"],
+            formatted.Split('\n').Select(line => string.Join(' ', line.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim()).Where(line => line.Length > 0));
+        Assert.Equal("-- only a comment", (await Ok("format", new { sql = "-- only a comment" })).GetProperty("sql").GetString());
+        Assert.Empty(_fake.Sent);
+    }
+
+    [Theory]
+    [InlineData("SELECT name\nFROM account\nWHER x", 3)]
+    [InlineData("  ", null)]
+    public async Task Sql_that_cannot_be_read_is_not_formatted(string sql, int? line)
+    {
+        var (status, body) = await Post("format", new { sql });
+
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, "sql"), (status, body.GetProperty("code").GetString()));
+        Assert.Equal(line, body.GetProperty("line").ValueKind == JsonValueKind.Null ? null : body.GetProperty("line").GetInt32());
+    }
+
+    private static List<(string? Name, string? DisplayName, string? Sql)> Tables(JsonElement objects, string group) =>
+        [.. objects.GetProperty(group).EnumerateArray().Select(item => (item.GetProperty("name").GetString(), item.GetProperty("displayName").GetString(), item.GetProperty("sql").GetString()))];
+
     private async Task<JsonElement> Finished(string id)
     {
         for (var i = 0; i < 300; i++)

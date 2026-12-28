@@ -20,7 +20,7 @@ interface FetchXmlTabProps {
 
 export function FetchXmlTab({ conversion, changed, onUpdate, onGoToLine }: FetchXmlTabProps) {
   if (!conversion) {
-    return <EmptyState title="No FetchXML yet" description="Show FetchXML converts the SQL without running it." />;
+    return <EmptyState title="No FetchXML yet" description="Choose Convert, then SQL to FetchXML. It does not execute the query." />;
   }
 
   if (conversion.pending) {

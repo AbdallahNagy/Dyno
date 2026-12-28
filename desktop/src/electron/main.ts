@@ -47,6 +47,7 @@ import { loadBetaUpdatesEnabled, saveBetaUpdatesEnabled } from "./betaUpdates.js
 import { loadCrashReportsEnabled, saveCrashReportsEnabled } from "./crashReports.js";
 import { registerAppSettingsIpc } from "./appSettingsIpc.js";
 import { registerDialogIpc } from "./dialogIpc.js";
+import { registerTextFileIpc } from "./textFileIpc.js";
 import { BUILT_IN_TOOL_IDS } from "./communityTools/builtInToolIds.js";
 import { registerCommunityToolIpc } from "./communityTools/toolIpc.js";
 import { createToolStore } from "./communityTools/toolStore.js";
@@ -432,6 +433,16 @@ app.whenReady().then(async () => {
     showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
     showSaveDialog: (window, options) => dialog.showSaveDialog(window, options),
     writeText: (path, content) => writeFile(path, content, "utf-8"),
+  });
+
+  registerTextFileIpc({
+    ipcMain,
+    getMainWindow: () => mainWindow,
+    showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
+    showSaveDialog: (window, options) => dialog.showSaveDialog(window, options),
+    sizeOf: async (path) => (await stat(path)).size,
+    read: (path) => readFile(path),
+    write: (path, content) => writeFile(path, content),
   });
 
   const mainWindow = new BrowserWindow(getMainWindowOptions({

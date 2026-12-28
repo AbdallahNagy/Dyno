@@ -40,6 +40,8 @@ interface DataTableProps<T> {
    * column widths do not change as virtualized rows scroll into view.
    */
   layout?: "auto" | "fixed";
+  /** With a fixed layout, whether columns widen to fill the table. On by default. Off needs a `width` on every column. */
+  stretch?: boolean;
 }
 
 export function DataTable<T>({
@@ -58,11 +60,14 @@ export function DataTable<T>({
   className,
   resizable = true,
   layout = "auto",
+  stretch = true,
 }: DataTableProps<T>) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const resize = useColumnResize(columns.map((col) => col.key));
   const fixedLayout = layout === "fixed" || resize.resized;
-  const tableStyle = resize.tableStyle ?? (layout === "fixed" ? { tableLayout: "fixed" as const } : undefined);
+  const tableStyle = resize.tableStyle ?? (layout === "fixed"
+    ? { tableLayout: "fixed" as const, ...(stretch ? {} : { width: `calc(${columns.map((col) => col.width ?? "0px").join(" + ")})` }) }
+    : undefined);
   const virtualize = rows.length > VIRTUALIZE_AFTER;
   const virtualizer = useVirtualizer({
     count: virtualize ? rows.length : 0,

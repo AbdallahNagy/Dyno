@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { durationText, exportedText, progressText, rowsText, selectionSql, toTsv } from "../../model/text";
+import { columnWidth, durationText, exportedText, progressText, rowsText, selectionSql, toTsv } from "../../model/text";
 
 describe("SQL Query text", () => {
   it("counts rows", () => {
@@ -17,7 +17,7 @@ describe("SQL Query text", () => {
   it("says what a running query is doing", () => {
     expect(progressText({ table: "account", records: 12_000, waitSeconds: null }, 8_400)).toBe("Reading account, 12,000 records, 8 s");
     expect(progressText({ table: "account", records: 0, waitSeconds: 20 }, 8_400)).toBe("Dataverse is limiting requests. Continuing in 20 s.");
-    expect(progressText(null, 900)).toBe("Running query… 0 s");
+    expect(progressText(null, 900)).toBe("Executing query… 0 s");
   });
 
   it("says when an export holds only the first rows", () => {
@@ -37,5 +37,13 @@ describe("SQL Query text", () => {
         [["a\tb", null, { id: "1-2", table: "account" }], ['say "hi"', "", "x"]],
       ),
     ).toBe('name\t\tid\r\n"a\tb"\t\t1-2\r\n"say ""hi"""\t\tx');
+  });
+
+  it("makes a column as wide as its name and values need, within limits", () => {
+    const id = { id: "11111111-0000-0000-0000-000000000000", table: "account" };
+    expect(columnWidth({ name: "n", type: "int" }, 0, [["1"], [null]])).toBe(8);
+    expect(columnWidth({ name: "accountcategorycode", type: "int" }, 0, [["1"]])).toBe(19);
+    expect(columnWidth({ name: "id", type: "entityreference" }, 1, [["x", id]])).toBe(36);
+    expect(columnWidth({ name: "text", type: "nvarchar" }, 0, [["x".repeat(500)]])).toBe(40);
   });
 });

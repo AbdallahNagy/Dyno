@@ -1,41 +1,18 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { RotateCw } from "lucide-react";
+import { useCallback, useId, useRef, useState, type KeyboardEvent } from "react";
+import { FilePlus2, FolderOpen, PanelLeft } from "lucide-react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { desktopBridge } from "../../platform/desktopBridge";
+import { bridgeErrorMessage } from "../../platform/bridgeErrorMessage";
+import { desktopBridge, type TextFile } from "../../platform/desktopBridge";
 import { useConnection, useTabConnection } from "../../shared/connections";
-import { usePrimaryAction } from "../../shared/keyboard";
-import { useToolStatus } from "../../shared/status";
-import {
-  Alert,
-  Button,
-  CodeEditor,
-  type CodeEditorHandle,
-  type CodeSelection,
-  Select,
-  Tabs,
-  ToastProvider,
-  Toolbar,
-  ToolSurface,
-  Tooltip,
-  useToast,
-} from "../../shared/ui";
-import { convertToFetchXml, refreshMetadata, suggest } from "./api/sqlQueryApi";
-import { type SqlRun, useSqlRun } from "./api/useSqlRun";
-import { type Conversion, FetchXmlTab } from "./components/FetchXmlTab";
-import { MessagesTab } from "./components/MessagesTab";
-import { PasteFetchXmlModal } from "./components/PasteFetchXmlModal";
-import { ProblemAlert } from "./components/ProblemAlert";
-import { ResultsTab } from "./components/ResultsTab";
-import { problemOf } from "./model/problem";
-import { durationText, rowsText, selectionSql } from "./model/text";
-import type { FetchXmlToSql, SqlMessage } from "./model/types";
+import { Button, ToastProvider, Toolbar, ToolSurface, Tooltip, useToast } from "../../shared/ui";
+import { CloseQueryModal } from "./components/CloseQueryModal";
+import { ObjectExplorer } from "./components/ObjectExplorer";
+import { type QueryDocument, QueryEditor, type QueryEditorHandle } from "./components/QueryEditor";
+import { QueryTabs } from "./components/QueryTabs";
+import { ToolbarDivider } from "./components/ToolbarDivider";
+import { selectTopSql } from "./model/explorer";
 
-const ROW_LIMITS = [1_000, 5_000, 10_000];
-const DEFAULT_ROW_LIMIT = 5_000;
-const EXAMPLE = "SELECT TOP 10 name, createdon FROM account ORDER BY createdon DESC";
 const ENGINE_URL = "https://github.com/MarkMpn/Sql4Cds";
-
-type OutputTab = "results" | "messages" | "fetchxml";
 
 export default function SqlQuery() {
   return (
@@ -45,274 +22,184 @@ export default function SqlQuery() {
   );
 }
 
+const blank = (key: number): QueryDocument => ({ key, name: `Query ${key}`, fileId: null, text: "", execute: false });
+
 function SqlQueryPage() {
   const connectionId = useTabConnection().connectionId || null;
   const connection = useConnection(connectionId);
   const { showToast } = useToast();
-  const rowLimitId = useId();
-  const editor = useRef<CodeEditorHandle>(null);
-  const [sql, setSql] = useState("");
-  const [selection, setSelection] = useState<CodeSelection | null>(null);
-  const [rowLimit, setRowLimit] = useState(DEFAULT_ROW_LIMIT);
-  const [tab, setTab] = useState<OutputTab>("results");
-  const [errorLine, setErrorLine] = useState<number | null>(null);
-  const [conversion, setConversion] = useState<Conversion | null>(null);
-  /** Warnings of a FetchXML conversion. They follow the messages of the last run. */
-  const [notes, setNotes] = useState<SqlMessage[]>([]);
-  const [pasting, setPasting] = useState(false);
-  /** Whether results were dropped because the tab moved to another environment. */
-  const [moved, setMoved] = useState(false);
-  const { run, outdated, start, cancel, markExpired } = useSqlRun(connectionId);
-  const running = run?.running ?? false;
+  const [exploring, setExploring] = useState(true);
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
+  const lastKey = useRef(1);
+  const [documents, setDocuments] = useState<QueryDocument[]>(() => [blank(1)]);
+  const [active, setActive] = useState(1);
+  const [unsaved, setUnsaved] = useState<ReadonlySet<number>>(new Set());
+  const [closing, setClosing] = useState<number | null>(null);
+  const id = useId();
+  const panelId = (key: number) => `${id}-query-${key}`;
+  const editors = useRef(new Map<number, QueryEditorHandle>());
+  const shown = () => editors.current.get(active);
+  const closingDocument = documents.find(({ key }) => key === closing);
 
-  const selected = selection && selection.text.trim() ? selection : null;
-  const target = selected ? selectionSql(selected) : sql;
-  const hasSql = sql.trim().length > 0;
-  const canRun = Boolean(connectionId) && hasSql && !running;
+  const update = (key: number, change: Partial<QueryDocument>) =>
+    setDocuments((current) => current.map((document) => (document.key === key ? { ...document, ...change } : document)));
 
-  const execute = (text: string) => {
-    setErrorLine(null);
-    setNotes([]);
-    setTab("results");
-    setMoved(false);
-    void start(text, rowLimit);
-    editor.current?.focus();
+  const add = (start: { text?: string; execute?: boolean; file?: TextFile } = {}) => {
+    const key = ++lastKey.current;
+    const { text = "", execute = false, file } = start;
+    setDocuments((current) => [...current, { ...blank(key), text, execute, ...(file ? { name: file.name, fileId: file.id } : {}) }]);
+    setActive(key);
   };
-  const handleRun = () => {
-    if (canRun) execute(target);
+
+  /** Shows SQL in the current query when that one is still blank, or else in a new one. */
+  const show = (text: string, { execute = false, file }: { execute?: boolean; file?: TextFile } = {}) => {
+    const editor = shown();
+    if (!editor?.isBlank()) return add({ text, execute, file });
+    if (file) update(active, { name: file.name, fileId: file.id });
+    editor.load(text, execute);
   };
-  usePrimaryAction({ label: selected ? "Run selection" : "Run", enabled: canRun, run: handleRun });
 
-  // Old results must not sit under a new environment's name. The hook drops the run itself.
-  const [shownConnection, setShownConnection] = useState(connectionId);
-  if (shownConnection !== connectionId) {
-    setShownConnection(connectionId);
-    setMoved(moved || outdated);
-    setConversion(null);
-    setNotes([]);
-    setErrorLine(null);
-  }
-
-  const status = run?.snapshot?.status;
-  const resultSetCount = run?.snapshot?.resultSets.length ?? 0;
-  useEffect(() => {
-    if (status === "completed" && resultSetCount === 0) setTab("messages");
-  }, [run?.id, status, resultSetCount]);
-
-  const failedLine = run?.error?.line ?? null;
-  useEffect(() => setErrorLine(failedLine), [run?.id, run?.running, failedLine]);
-
-  useToolStatus(statusText(connectionId, run));
-
-  const showFetchXml = async () => {
-    if (!connectionId || !hasSql) return;
-    const pending: Conversion = { editorText: sql, pending: true, result: null, problem: null };
-    setConversion(pending);
-    setTab("fetchxml");
-    let done: Conversion;
+  const open = async () => {
     try {
-      done = { ...pending, pending: false, result: await convertToFetchXml(connectionId, target) };
+      const file = await desktopBridge.openTextFile("sql");
+      if (!file) return;
+      const known = documents.find((document) => document.fileId === file.id);
+      if (!known) return show(file.content, { file });
+      // Changes made here win over the file. Without any, the file may have changed on disk.
+      if (!unsaved.has(known.key)) editors.current.get(known.key)?.load(file.content, false);
+      setActive(known.key);
     } catch (error) {
-      done = { ...pending, pending: false, problem: problemOf(error) };
-      setErrorLine(done.problem?.line ?? null);
-    }
-    // Another conversion, or another environment, may have taken its place.
-    setConversion((current) => (current === pending ? done : current));
-  };
-
-  const handleConverted = ({ sql: converted, warnings }: FetchXmlToSql) => {
-    setPasting(false);
-    editor.current?.append(converted);
-    if (warnings.length === 0) return;
-    setNotes((current) => [...current, ...warnings.map((text) => ({ kind: "warning" as const, text }))]);
-    setTab("messages");
-  };
-
-  const refresh = async () => {
-    if (!connectionId) return;
-    try {
-      await refreshMetadata(connectionId);
-      showToast("Tables and columns refreshed.", "success");
-    } catch (error) {
-      showToast(problemOf(error).message, "error");
+      showToast(`The file could not be opened. ${bridgeErrorMessage(error)}`, "error");
     }
   };
 
-  const goToLine = (line: number) => editor.current?.goToLine(line);
-  const suggestions = useCallback(
-    (text: string, position: number, signal: AbortSignal) =>
-      connectionId ? suggest(connectionId, text, position, signal) : Promise.resolve({ items: [], replaceLength: 0 }),
-    [connectionId],
-  );
+  const remove = (key: number) => {
+    setClosing(null);
+    const index = documents.findIndex((document) => document.key === key);
+    const left = documents.filter((document) => document.key !== key);
+    const next = left[index] ?? left[left.length - 1] ?? blank(++lastKey.current);
+    setDocuments(left.length > 0 ? left : [next]);
+    if (key === active) setActive(next.key);
+  };
+  const close = (key: number) => (unsaved.has(key) ? setClosing(key) : remove(key));
+
+  const handleUnsaved = useCallback((key: number, isUnsaved: boolean) => {
+    setUnsaved((current) => {
+      if (current.has(key) === isUnsaved) return current;
+      const next = new Set(current);
+      if (isUnsaved) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+
+  const handleKey = (event: KeyboardEvent) => {
+    // A dialog's keys arrive here too, because it is part of the tool.
+    if (event.defaultPrevented || event.altKey || (event.target as Element).closest("[role=dialog]")) return;
+    const command = event.ctrlKey || event.metaKey;
+    // The physical key, so that shortcuts work while an Arabic or other layout is on.
+    const key = command ? (/^[a-z]$/i.test(event.key) ? event.key.toLowerCase() : event.code.replace("Key", "").toLowerCase()) : event.key;
+    if (!command && !event.shiftKey && key === "F5") shown()?.execute();
+    else if (command && !event.shiftKey && key === "n") add();
+    else if (command && !event.shiftKey && key === "o") void open();
+    else if (command && key === "s") void shown()?.save(event.shiftKey);
+    else return;
+    event.preventDefault();
+  };
 
   return (
-    <ToolSurface
-      bleed
-      toolbar={
-        <Toolbar
-          aria-label="Query"
-          end={
-            <>
-              {running ? (
-                <Button variant="secondary" size="sm" onClick={cancel} disabled={run?.cancelling}>
-                  {run?.cancelling ? "Cancelling…" : "Cancel"}
-                </Button>
-              ) : null}
-              <Button size="sm" onClick={handleRun} disabled={!canRun}>
-                {selected ? "Run selection" : "Run"}
+    <div className="flex min-h-0 min-w-0 flex-1" onKeyDown={handleKey}>
+      <ToolSurface
+        bleed
+        toolbar={
+          <Toolbar
+            aria-label="Query"
+            className="px-2 py-1"
+            end={
+              <button
+                type="button"
+                className="whitespace-nowrap text-xs text-accent-text hover:underline"
+                onClick={() => void desktopBridge.openExternalUrl(ENGINE_URL)}
+              >
+                SQL 4 CDS by Mark Carrington
+              </button>
+            }
+          >
+            <Tooltip content={exploring ? "Hide the Object Explorer" : "Show the Object Explorer"}>
+              <Button variant="ghost" size="sm" className="px-1.5" aria-label="Object Explorer" aria-pressed={exploring} onClick={() => setExploring(!exploring)}>
+                <PanelLeft size={16} aria-hidden="true" />
               </Button>
-            </>
-          }
-        >
-          <Button variant="secondary" size="sm" onClick={() => void showFetchXml()} disabled={!connectionId || !hasSql}>
-            Show FetchXML
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => setPasting(true)} disabled={!connectionId}>
-            Paste FetchXML
-          </Button>
-          <label htmlFor={rowLimitId} className="ml-2 whitespace-nowrap text-xs text-fg-muted">
-            Row limit
-          </label>
-          <Select id={rowLimitId} className="w-24" value={rowLimit} onChange={(event) => setRowLimit(Number(event.target.value))}>
-            {ROW_LIMITS.map((limit) => (
-              <option key={limit} value={limit}>
-                {limit.toLocaleString("en-US")}
-              </option>
-            ))}
-          </Select>
-          <Tooltip content="Refresh tables and columns">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="px-1.5"
-              aria-label="Refresh tables and columns"
-              onClick={() => void refresh()}
-              disabled={!connectionId}
-            >
-              <RotateCw size={14} aria-hidden="true" />
-            </Button>
-          </Tooltip>
-        </Toolbar>
-      }
-      statusbar={
-        <footer className="flex flex-wrap items-center justify-between gap-x-4 px-3 py-1 text-xs text-fg-muted">
-          <span>
-            Powered by{" "}
-            <button
-              type="button"
-              className="text-accent-text hover:underline"
-              onClick={() => void desktopBridge.openExternalUrl(ENGINE_URL)}
-            >
-              SQL 4 CDS
-            </button>{" "}
-            by Mark Carrington
-          </span>
-          <span>Read-only. Times are in UTC unless the column is time-zone independent.</span>
-        </footer>
-      }
-    >
-      <Group orientation="vertical" className="flex min-h-0 flex-1">
-        <Panel defaultSize="40%" minSize="20%" className="flex min-h-0 flex-col">
-          <CodeEditor
-            ref={editor}
-            aria-label="SQL"
-            language="sql"
-            className="min-h-0 flex-1 rounded-none border-0"
-            placeholder="SELECT name FROM account"
-            value={sql}
-            onChange={(value) => {
-              setSql(value);
-              setErrorLine(null);
-            }}
-            onSelectionChange={setSelection}
-            onSubmit={handleRun}
-            suggest={suggestions}
-            suggestingLabel="Loading tables…"
-            errorLine={errorLine}
-            autoFocus
-          />
-        </Panel>
-        <Separator
-          aria-label="Resize panes"
-          className="h-1 cursor-row-resize bg-raised transition-colors hover:bg-accent active:bg-accent"
+            </Tooltip>
+            <ToolbarDivider />
+            <Tooltip content="New query (Ctrl+N)">
+              <Button variant="ghost" size="sm" onClick={() => add()}>
+                <FilePlus2 size={16} aria-hidden="true" />
+                New Query
+              </Button>
+            </Tooltip>
+            <Tooltip content="Open a saved query (Ctrl+O)">
+              <Button variant="ghost" size="sm" className="px-1.5" aria-label="Open a saved query" onClick={() => void open()}>
+                <FolderOpen size={16} aria-hidden="true" />
+              </Button>
+            </Tooltip>
+            <div ref={setToolbar} className="contents" />
+          </Toolbar>
+        }
+      >
+        <Group orientation="horizontal" className="flex min-h-0 flex-1">
+          {exploring ? (
+            <Panel id="sql-explorer" defaultSize="260px" minSize="160px" maxSize="50%" groupResizeBehavior="preserve-pixel-size" className="min-h-0 min-w-0">
+              <ObjectExplorer
+                connectionId={connectionId}
+                connectionName={connection?.displayName ?? "This environment"}
+                onInsert={(text, cursorBack) => shown()?.insert(text, cursorBack)}
+                onSelectTop={(table) => show(selectTopSql(table), { execute: true })}
+              />
+            </Panel>
+          ) : null}
+          {exploring ? (
+            <Separator
+              aria-label="Resize the Object Explorer"
+              className="w-1 cursor-col-resize bg-raised transition-colors hover:bg-accent active:bg-accent"
+            />
+          ) : null}
+          <Panel id="sql-queries" minSize="40%" className="flex min-h-0 min-w-0 flex-col">
+            <QueryTabs
+              tabs={documents.map(({ key, name }) => ({ key, name, unsaved: unsaved.has(key) }))}
+              active={active}
+              panelId={panelId}
+              onSelect={setActive}
+              onClose={close}
+            />
+            <div className="relative min-h-0 flex-1">
+              {documents.map((document) => (
+                <QueryEditor
+                  key={document.key}
+                  ref={(handle) => {
+                    if (handle) editors.current.set(document.key, handle);
+                    else editors.current.delete(document.key);
+                  }}
+                  id={panelId(document.key)}
+                  document={document}
+                  connectionId={connectionId}
+                  active={document.key === active}
+                  toolbar={toolbar}
+                  onUnsavedChange={handleUnsaved}
+                  onSaved={(key, file) => update(key, { name: file.name, fileId: file.id })}
+                />
+              ))}
+            </div>
+          </Panel>
+        </Group>
+      </ToolSurface>
+      {closingDocument ? (
+        <CloseQueryModal
+          name={closingDocument.name}
+          onCancel={() => setClosing(null)}
+          onDiscard={() => remove(closingDocument.key)}
+          onSave={() => void editors.current.get(closingDocument.key)?.save().then((saved) => (saved ? remove(closingDocument.key) : setClosing(null)))}
         />
-        <Panel minSize="25%" className="flex min-h-0 flex-col">
-          <RunOutcome run={run} onGoToLine={goToLine} onTryAgain={() => run && execute(run.sql)} />
-          <Tabs
-            aria-label="Query output"
-            className="flex-1"
-            value={tab}
-            onValueChange={(value) => setTab(value as OutputTab)}
-            items={[
-              {
-                value: "results",
-                label: "Results",
-                content: (
-                  <ResultsTab
-                    run={run}
-                    connectionId={connectionId}
-                    movedTo={moved ? (connection?.displayName ?? "this environment") : null}
-                    onInsertExample={
-                      hasSql
-                        ? null
-                        : () => {
-                            setSql(EXAMPLE);
-                            editor.current?.focus();
-                          }
-                    }
-                    onExpired={markExpired}
-                  />
-                ),
-              },
-              {
-                value: "messages",
-                label: "Messages",
-                content: <MessagesTab messages={[...(run?.messages ?? []), ...notes]} onGoToLine={goToLine} />,
-              },
-              {
-                value: "fetchxml",
-                label: "FetchXML",
-                content: (
-                  <FetchXmlTab
-                    conversion={conversion}
-                    changed={conversion !== null && conversion.editorText !== sql}
-                    onUpdate={() => void showFetchXml()}
-                    onGoToLine={goToLine}
-                  />
-                ),
-              },
-            ]}
-          />
-        </Panel>
-      </Group>
-      {pasting && connectionId ? (
-        <PasteFetchXmlModal connectionId={connectionId} onClose={() => setPasting(false)} onConverted={handleConverted} />
       ) : null}
-    </ToolSurface>
+    </div>
   );
-}
-
-/** How the run ended, when that is not simply with results. */
-function RunOutcome({ run, onGoToLine, onTryAgain }: { run: SqlRun | null; onGoToLine: (line: number) => void; onTryAgain: () => void }) {
-  if (!run) return null;
-  const alert = run.expired ? (
-    <Alert>These results are no longer available. Run the query again.</Alert>
-  ) : run.error ? (
-    <ProblemAlert problem={run.error} onGoToLine={onGoToLine} onTryAgain={onTryAgain} />
-  ) : run.snapshot?.status === "cancelled" ? (
-    <Alert>Query cancelled.</Alert>
-  ) : null;
-  return alert ? <div className="shrink-0 p-2">{alert}</div> : null;
-}
-
-function statusText(connectionId: string | null, run: SqlRun | null): string | null {
-  if (!connectionId) return "No environment selected";
-  if (!run) return null;
-  if (run.running) return `Running query… ${Math.floor((run.snapshot?.elapsedMs ?? 0) / 1000)} s`;
-  if (run.error) return run.error.line ? `Query failed on line ${run.error.line}` : "Query failed";
-  if (run.expired || !run.snapshot) return null;
-  if (run.snapshot.status === "cancelled") return "Query cancelled";
-  const [first] = run.snapshot.resultSets;
-  if (!first) return `Finished in ${durationText(run.snapshot.elapsedMs)}`;
-  return first.truncated ? `Stopped at ${rowsText(first.rowCount)}` : `${rowsText(first.rowCount)} in ${durationText(run.snapshot.elapsedMs)}`;
 }

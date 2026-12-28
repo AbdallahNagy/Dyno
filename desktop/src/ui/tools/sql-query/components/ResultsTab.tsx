@@ -28,11 +28,11 @@ export function ResultsTab({ run, connectionId, movedTo, onInsertExample, onExpi
   }
 
   if (!run) {
-    if (movedTo) return <EmptyState title={`Run the query again to see results from ${movedTo}.`} />;
+    if (movedTo) return <EmptyState title={`Execute the query again to see results from ${movedTo}.`} />;
     return (
       <EmptyState
-        title="Run a query to see its results"
-        description="Press Ctrl+Enter, or select part of the SQL to run only that."
+        title="Execute a query to see its results"
+        description="Press F5 or Ctrl+Enter, or select part of the SQL to execute only that. SQL Query only reads data."
         action={onInsertExample ? <Button variant="secondary" onClick={onInsertExample}>Insert example</Button> : undefined}
       />
     );
@@ -42,7 +42,7 @@ export function ResultsTab({ run, connectionId, movedTo, onInsertExample, onExpi
   const progress = run.running ? (
     <span className="flex items-center gap-2 text-fg-muted" role="status">
       <Spinner size={14} />
-      {run.cancelling ? "Cancelling…" : progressText(run.snapshot?.progress ?? null, run.snapshot?.elapsedMs ?? 0)}
+      {run.cancelling ? "Stopping…" : progressText(run.snapshot?.progress ?? null, run.snapshot?.elapsedMs ?? 0)}
     </span>
   ) : null;
 
@@ -109,8 +109,8 @@ function ResultSets({ run, progress, onExpired }: { run: SqlRun; progress: React
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 p-2">
-      <div className="flex shrink-0 flex-wrap items-center gap-3 text-xs">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-2 py-0.5 text-xs">
         {sets.length > 1 ? (
           <Select
             aria-label="Result set"
@@ -128,6 +128,7 @@ function ResultSets({ run, progress, onExpired }: { run: SqlRun; progress: React
         {progress ?? (
           <span role="status">
             {rowsText(set.rowCount)} in {durationText(run.snapshot!.elapsedMs)}
+            <span className="text-fg-muted" title="Except in columns that are time-zone independent">{" · Times in UTC"}</span>
           </span>
         )}
         <div className="ml-auto flex items-center gap-1">
@@ -140,7 +141,7 @@ function ResultSets({ run, progress, onExpired }: { run: SqlRun; progress: React
         </div>
       </div>
       {set.truncated ? (
-        <Alert tone="warn" className="shrink-0">
+        <Alert tone="warn" className="m-2 shrink-0">
           Stopped at {rowsText(set.rowCount)}. The query has more. Raise the row limit or add a WHERE clause.
         </Alert>
       ) : null}

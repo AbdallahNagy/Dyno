@@ -20,7 +20,7 @@ export {
   type CodeSuggestions,
 } from "./CodeEditor";
 export { preloadCodeEditor } from "./loadCodeEditor";
-export { Menu, type MenuItem } from "./Menu";
+export { ContextMenu, Menu, type MenuItem } from "./Menu";
 export { Modal, ModalTitle } from "./Modal";
 export { ProgressBar } from "./ProgressBar";
 export { SearchInput } from "./SearchInput";

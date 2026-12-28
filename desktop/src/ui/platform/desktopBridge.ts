@@ -151,6 +151,15 @@ export interface AppSettings {
   betaUpdates: boolean;
 }
 
+/** The kinds of file a tool can open and save. Mirrors KINDS in src/electron/textFileIpc.ts. */
+export type TextFileKind = "sql";
+
+/** A file the user picked. The desktop app keeps its path to itself. */
+export interface TextFile {
+  id: string;
+  name: string;
+}
+
 /** The MCP server's state for the Agents dialog. Mirrors McpStatusInfo in src/electron/mcp/mcpIpc.ts. */
 export interface McpStatusInfo {
   enabled: boolean;
@@ -314,6 +323,12 @@ export interface DesktopBridge {
   chooseFolder(title: string): Promise<string | null>;
   /** Asks where to save the text and writes it there. False when the user cancels. */
   saveTextFile(suggestedName: string, content: string): Promise<boolean>;
+  /** Asks for a file and reads it. `null` when the user cancels. The same file always has the same id. */
+  openTextFile(kind: TextFileKind): Promise<TextFile & { content: string } | null>;
+  /** Writes to a file that was opened or saved before, in the encoding it had. */
+  writeTextFile(id: string, content: string): Promise<void>;
+  /** Asks where to save the text, writes it there, and says which file it became. `null` when the user cancels. */
+  saveTextFileAs(kind: TextFileKind, suggestedName: string, content: string): Promise<TextFile | null>;
   /** An agent call needs the user's answer. */
   onMcpApprovalPresent(callback: (request: McpApprovalRequest) => void): () => void;
   /** An approval request was answered elsewhere or gave up; take its dialog down. */
@@ -409,6 +424,9 @@ export const desktopBridge: DesktopBridge = {
   openSettingsFolder: (folder) => bridge().openSettingsFolder(folder),
   chooseFolder: (title) => bridge().chooseFolder(title),
   saveTextFile: (suggestedName, content) => bridge().saveTextFile(suggestedName, content),
+  openTextFile: (kind) => bridge().openTextFile(kind),
+  writeTextFile: (id, content) => bridge().writeTextFile(id, content),
+  saveTextFileAs: (kind, suggestedName, content) => bridge().saveTextFileAs(kind, suggestedName, content),
   onMcpApprovalPresent: (callback) => bridge().onMcpApprovalPresent(callback),
   onMcpApprovalDismiss: (callback) => bridge().onMcpApprovalDismiss(callback),
   respondMcpApproval: (id, allow) => bridge().respondMcpApproval(id, allow),

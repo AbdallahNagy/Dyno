@@ -175,7 +175,7 @@ public static class SqlEngine
         {
             if (environment?.IsStale == true)
                 return new SqlProblemDto(SqlProblemCode.Connection, "Dyno could not read the table definitions. Try again.", line);
-            return new SqlProblemDto(SqlProblemCode.Sql, $"{exception.Message.TrimEnd('.')}. If it was added recently, use Refresh tables and columns.", line);
+            return new SqlProblemDto(SqlProblemCode.Sql, $"{exception.Message.TrimEnd('.')}. If it was added recently, refresh the Object Explorer.", line);
         }
 
         var message = SqlOrganizationService.FaultIn(exception) is { } fault ? DataverseErrorFormatter.Format(fault) : exception.Message;

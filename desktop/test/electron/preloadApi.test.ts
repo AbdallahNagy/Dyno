@@ -100,6 +100,9 @@ describe("createPreloadApi", () => {
     ["openSettingsFolder", ["data"], "app-settings-open-folder", ["data"]],
     ["chooseFolder", ["Choose"], "dialog-choose-folder", ["Choose"]],
     ["saveTextFile", ["a.csv", "a,b"], "dialog-save-text-file", ["a.csv", "a,b"]],
+    ["openTextFile", ["sql"], "text-file-open", ["sql"]],
+    ["writeTextFile", ["file-1", "SELECT 1"], "text-file-save", ["file-1", "SELECT 1"]],
+    ["saveTextFileAs", ["sql", "a.sql", "SELECT 1"], "text-file-save-as", ["sql", "a.sql", "SELECT 1"]],
     ["respondMcpApproval", ["req-1", true], "mcp-approval-respond", ["req-1", true]],
     ["getPendingMcpApproval", [], "mcp-approval-pending", []],
     ["takeAddConnectionPrefill", [], "take-add-connection-prefill", []],
@@ -341,6 +344,9 @@ describe("createPreloadApi", () => {
       "openSettingsFolder",
       "chooseFolder",
       "saveTextFile",
+      "openTextFile",
+      "writeTextFile",
+      "saveTextFileAs",
       "onOpenAgents",
     ]);
   });

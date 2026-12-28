@@ -8,6 +8,7 @@ import {
   selectedInCodeEditor,
   selectInCodeEditor,
   setCodeEditorValue,
+  typeInCodeEditor,
   undoInCodeEditor,
 } from "../../../../../../test/support/codeEditor";
 import { legacyConnection } from "../../../../../../test/support/desktopBridge";
@@ -16,6 +17,7 @@ import { renderWithProviders } from "../../../../../../test/support/render";
 import { ConnectionsProvider } from "../../../../shared/connections";
 import { StatusBarProvider, useStatusItems } from "../../../../shared/status";
 import ToolHost from "../../../../shell/tool-runtime/ToolHost";
+import type { ExplorerObjects } from "../../model/explorer";
 import type { SqlRow, SqlRunSnapshot } from "../../model/types";
 import { sqlQueryTool } from "../../tool";
 
@@ -116,9 +118,34 @@ const status = () => screen.getByLabelText("tool statuses");
 
 async function run(sql: string) {
   setCodeEditorValue(await editor(), sql);
-  await waitFor(() => expect(button("Run")).toBeEnabled());
-  fireEvent.click(button("Run"));
+  await waitFor(() => expect(button("Execute")).toBeEnabled());
+  fireEvent.click(button("Execute"));
 }
+
+/** Opens a toolbar menu and picks from it. */
+async function choose(menu: string, item: string | RegExp) {
+  await waitFor(() => expect(button(menu)).toBeEnabled());
+  fireEvent.keyDown(button(menu), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+}
+
+const objects: ExplorerObjects = {
+  tables: [
+    { name: "account", displayName: "Account", sql: "account" },
+    { name: "contact", displayName: "Contact", sql: "contact" },
+  ],
+  recycleBin: [{ name: "account", displayName: "Account", sql: "bin.account" }],
+  metadata: [{ name: "entity", displayName: null, sql: "metadata.entity" }],
+  functions: [
+    { name: "lastxdays", description: "In the last days", parameters: ["value"], sql: "lastxdays" },
+    { name: "today", description: "Today", parameters: [], sql: "today" },
+  ],
+};
+const row = (name: string | RegExp) => screen.getByRole("treeitem", { name });
+const rowNames = () => within(screen.getByRole("tree", { name: "Objects" })).getAllByRole("treeitem").map((item) => item.textContent);
+const expand = (name: string | RegExp) => fireEvent.click(row(name).querySelector("[data-expander]")!);
+const queryTabs = () => within(screen.getByRole("tablist", { name: "Queries" })).getAllByRole("tab").map((item) => item.textContent);
+const press = async (key: string, change: Record<string, unknown> = {}) => fireEvent.keyDown(await editor(), { key, code: `Key${key.toUpperCase()}`, ...change });
 
 const writeText = vi.fn(async () => undefined);
 
@@ -126,7 +153,10 @@ beforeAll(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
 });
-beforeEach(() => writeText.mockClear());
+beforeEach(() => {
+  writeText.mockClear();
+  httpServer.use(http.get(`${API}/objects`, () => HttpResponse.json(objects)));
+});
 afterAll(() => vi.unstubAllGlobals());
 
 describe("SQL Query", () => {
@@ -134,9 +164,9 @@ describe("SQL Query", () => {
     renderTool();
 
     expect(await editor()).toHaveFocus();
-    expect(button("Run")).toBeDisabled();
-    expect(button("Show FetchXML")).toBeDisabled();
-    expect(await screen.findByText("Run a query to see its results")).toBeInTheDocument();
+    expect(button("Execute")).toBeDisabled();
+    expect(button("Format")).toBeDisabled();
+    expect(await screen.findByText("Execute a query to see its results")).toBeInTheDocument();
     expect(status()).toBeEmptyDOMElement();
 
     fireEvent.click(button("Insert example"));
@@ -148,8 +178,8 @@ describe("SQL Query", () => {
     renderTool(null);
     setCodeEditorValue(await editor(), "SELECT 1");
 
-    expect(screen.getByText("Select an environment")).toBeInTheDocument();
-    for (const name of ["Run", "Show FetchXML", "Paste FetchXML", "Refresh tables and columns"]) expect(button(name)).toBeDisabled();
+    expect(screen.getAllByText("Select an environment")).toHaveLength(2);
+    for (const name of ["Execute", "Convert", "Format", "Refresh tables and columns"]) expect(button(name)).toBeDisabled();
     await waitFor(() => expect(status()).toHaveTextContent("No environment selected"));
   });
 
@@ -157,9 +187,7 @@ describe("SQL Query", () => {
     const openExternalUrl = vi.fn(async () => undefined);
     renderTool(dev.id, { openExternalUrl });
 
-    expect(screen.getByRole("contentinfo")).toHaveTextContent("Powered by SQL 4 CDS by Mark Carrington");
-    expect(screen.getByRole("contentinfo")).toHaveTextContent("Read-only. Times are in UTC unless the column is time-zone independent.");
-    fireEvent.click(button("SQL 4 CDS"));
+    fireEvent.click(button("SQL 4 CDS by Mark Carrington"));
     expect(openExternalUrl).toHaveBeenCalledWith("https://github.com/MarkMpn/Sql4Cds");
   });
 
@@ -182,16 +210,17 @@ describe("SQL Query", () => {
     await run("SELECT * FROM account");
 
     const table = await screen.findByRole("table");
-    expect(within(table).getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["accountid", "name", "name", "(No name)"]);
+    expect(within(table).getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Row", "accountid", "name", "name", "(No name)"]);
     const [, first, second] = within(table).getAllByRole("row");
-    expect(within(first!).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["11111111-0000-0000-0000-000000000000", "Contoso", "NULL", ""]);
+    expect(within(first!).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["1", "11111111-0000-0000-0000-000000000000", "Contoso", "NULL", ""]);
     expect(within(second!).getByText("Adventure")).toHaveAttribute("title", "Adventure");
-    expect(screen.getByText("2 rows in 2.3 s", { selector: "[role=status]" })).toBeInTheDocument();
-    await waitFor(() => expect(status()).toHaveTextContent("2 rows in 2.3 s"));
+    expect(screen.getByText(/2 rows in 2\.3 s/, { selector: "[role=status]" })).toBeInTheDocument();
+    await waitFor(() => expect(status()).toHaveTextContent("Query completed successfully · 2 rows · 2.3 s"));
     expect(sidecar.started).toEqual([{ sql: "SELECT * FROM account", maxRows: 5000 }]);
 
     // Only the ID whose table is known can be opened.
-    fireEvent.click(button("Open account record"));
+    expect(screen.queryByRole("button", { name: /^22222222/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTitle("Open this account record in the browser"));
     await waitFor(() => expect(openUrlForConnection).toHaveBeenCalledWith(
       dev.id,
       "https://dev.example.test/main.aspx?etn=account&pagetype=entityrecord&id=11111111-0000-0000-0000-000000000000",
@@ -209,7 +238,7 @@ describe("SQL Query", () => {
 
     expect(await screen.findByText("Stopped at 2 rows. The query has more. Raise the row limit or add a WHERE clause.")).toBeInTheDocument();
     expect(sidecar.started[0]!.maxRows).toBe(1000);
-    await waitFor(() => expect(status()).toHaveTextContent("Stopped at 2 rows"));
+    await waitFor(() => expect(status()).toHaveTextContent("Query completed, with more rows than the limit · 2 rows"));
 
     await waitFor(() => expect(button("Copy")).toBeEnabled());
     fireEvent.click(button("Copy"));
@@ -250,14 +279,14 @@ describe("SQL Query", () => {
     expect(await screen.findByRole("cell", { name: "30" })).toBeInTheDocument();
   });
 
-  it("runs only the selection, with the lines above it left blank", async () => {
+  it("executes only the selection, with the lines above it left blank", async () => {
     const sidecar = new FakeSidecar();
     sidecar.answer(["x"]);
     renderTool();
     setCodeEditorValue(await editor(), "SELECT 1\n\nSELECT 2");
     selectInCodeEditor(await editor(), 10, 18);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Run selection" }));
+    fireEvent.click(button("Execute"));
 
     await waitFor(() => expect(sidecar.started).toEqual([{ sql: "\n\nSELECT 2", maxRows: 5000 }]));
     expect(await editor()).toHaveFocus();
@@ -270,17 +299,17 @@ describe("SQL Query", () => {
     await run("SELECT COUNT(*) FROM account");
 
     expect(await screen.findByText("Reading account, 12,000 records, 8 s")).toBeInTheDocument();
-    await waitFor(() => expect(status()).toHaveTextContent("Running query… 8 s"));
-    expect(button("Run")).toBeDisabled();
+    await waitFor(() => expect(status()).toHaveTextContent("Executing query… 8 s"));
+    expect(button("Execute")).toBeDisabled();
 
-    fireEvent.click(button("Cancel"));
-    expect(button("Cancelling…")).toBeDisabled();
+    fireEvent.click(button("Stop"));
+    expect(button("Stopping…")).toBeDisabled();
     await waitFor(() => expect(sidecar.cancelled).toEqual(["run-1"]));
 
     sidecar.snapshot = { ...finished, status: "cancelled" };
-    expect(await screen.findByText("Query cancelled.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Cancel/ })).not.toBeInTheDocument();
-    await waitFor(() => expect(status()).toHaveTextContent("Query cancelled"));
+    expect(await screen.findByText("Query stopped.")).toBeInTheDocument();
+    expect(button("Stop")).toBeDisabled();
+    await waitFor(() => expect(status()).toHaveTextContent("Query stopped"));
   });
 
   it("keeps finished results next to an error, and leads to its line", async () => {
@@ -357,7 +386,7 @@ describe("SQL Query", () => {
     renderTool();
     await run("SELECT 1");
 
-    expect(await screen.findByText("These results are no longer available. Run the query again.")).toBeInTheDocument();
+    expect(await screen.findByText("These results are no longer available. Execute the query again.")).toBeInTheDocument();
   });
 
   it("drops results when the environment changes, and keeps the SQL", async () => {
@@ -370,7 +399,7 @@ describe("SQL Query", () => {
     fireEvent.click(button("Use Test Org"));
 
     expect(screen.queryByRole("cell", { name: "Contoso" })).not.toBeInTheDocument();
-    expect(await screen.findByText("Run the query again to see results from Test Org.")).toBeInTheDocument();
+    expect(await screen.findByText("Execute the query again to see results from Test Org.")).toBeInTheDocument();
     expect(codeEditorValue(await editor())).toBe("SELECT name FROM account");
     await waitFor(() => expect(sidecar.deleted).toEqual(["run-1"]));
   });
@@ -396,8 +425,7 @@ describe("SQL Query", () => {
     }));
     renderTool();
     setCodeEditorValue(await editor(), "SELECT 1");
-    await waitFor(() => expect(button("Show FetchXML")).toBeEnabled());
-    fireEvent.click(button("Show FetchXML"));
+    await choose("Convert", "SQL to FetchXML");
 
     const output = await screen.findByRole("textbox", { name: "FetchXML" });
     expect(codeEditorValue(output)).toBe("<fetch>\n  <a />\n</fetch>");
@@ -423,8 +451,7 @@ describe("SQL Query", () => {
         : HttpResponse.json({ sql: "SELECT name\r\nFROM   account;", warnings: ["The SQL uses lastxdays."] })));
     renderTool();
     setCodeEditorValue(await editor(), "SELECT 1");
-    await waitFor(() => expect(button("Paste FetchXML")).toBeEnabled());
-    fireEvent.click(button("Paste FetchXML"));
+    await choose("Convert", "FetchXML to SQL…");
 
     const dialog = await screen.findByRole("dialog", { name: "Convert FetchXML to SQL" });
     expect(within(dialog).getByRole("button", { name: "Convert" })).toBeDisabled();
@@ -441,7 +468,6 @@ describe("SQL Query", () => {
     const sql = await editor();
     expect(codeEditorValue(sql)).toBe("SELECT 1\n\nSELECT name\nFROM   account;");
     expect(selectedInCodeEditor(sql)).toBe("SELECT name\nFROM   account;");
-    expect(button("Run selection")).toBeInTheDocument();
     expect(screen.getByText("The SQL uses lastxdays.")).toBeInTheDocument();
     undoInCodeEditor(sql);
     expect(codeEditorValue(sql)).toBe("SELECT 1");
@@ -451,12 +477,291 @@ describe("SQL Query", () => {
     const refreshed = vi.fn();
     httpServer.use(http.post(`${API}/metadata/refresh`, () => {
       refreshed();
+      httpServer.use(http.get(`${API}/objects`, () => HttpResponse.json({ ...objects, tables: [{ name: "new_table", displayName: "New", sql: "new_table" }] })));
       return new HttpResponse(null, { status: 204 });
     }));
     renderTool();
+    await screen.findByRole("treeitem", { name: "Tables" });
+    expand("Tables");
+    expect(row(/^account/)).toBeInTheDocument();
     await act(async () => fireEvent.click(button("Refresh tables and columns")));
 
     expect(await screen.findByText("Tables and columns refreshed.")).toBeInTheDocument();
     expect(refreshed).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("treeitem", { name: /^new_table/ })).toBeInTheDocument();
+  });
+
+  it("formats the SQL as one step that can be undone", async () => {
+    let fail = false;
+    httpServer.use(http.post(`${API}/format`, () =>
+      fail
+        ? HttpResponse.json({ code: "sql", message: "Incorrect syntax near 'fro'.", line: 2 }, { status: 422 })
+        : HttpResponse.json({ sql: "SELECT name\r\nFROM   account;" })));
+    const { container } = renderTool();
+    const sql = await editor();
+    setCodeEditorValue(sql, "select name from account");
+    fireEvent.click(button("Format"));
+
+    await waitFor(() => expect(codeEditorValue(sql)).toBe("SELECT name\nFROM   account;"));
+    undoInCodeEditor(sql);
+    expect(codeEditorValue(sql)).toBe("select name from account");
+
+    fail = true;
+    setCodeEditorValue(sql, "select name\nfro account");
+    await waitFor(() => expect(button("Format")).toBeEnabled());
+    fireEvent.click(button("Format"));
+    expect(await screen.findByText("The SQL could not be formatted. Line 2: Incorrect syntax near 'fro'.")).toBeInTheDocument();
+    expect(container.querySelector(".cm-line.cm-errorLine")).toHaveTextContent("fro account");
+    expect(codeEditorValue(sql)).toBe("select name\nfro account");
+  });
+});
+
+describe("Object Explorer", () => {
+  it("shows the environment's folders, and what is in them", async () => {
+    renderTool();
+    await screen.findByRole("treeitem", { name: "Tables" });
+    expect(rowNames()).toEqual(["Dev Org", "Tables", "Recycle Bin", "Metadata", "Programmability"]);
+
+    expand("Tables");
+    expect(rowNames()).toEqual(["Dev Org", "Tables", "accountAccount", "contactContact", "Recycle Bin", "Metadata", "Programmability"]);
+    expand("Tables");
+    expect(rowNames()).toHaveLength(5);
+  });
+
+  it("puts a name into the query on double-click, at the cursor", async () => {
+    httpServer.use(http.get(`${API}/objects/columns`, ({ request }) => {
+      const { searchParams } = new URL(request.url);
+      expect([searchParams.get("schema"), searchParams.get("table")]).toEqual(["dbo", "account"]);
+      return HttpResponse.json([{ name: "name", displayName: "Account Name", type: "String", sql: "name" }, { name: "key", displayName: null, type: "String", sql: "[key]" }]);
+    }));
+    renderTool();
+    await screen.findByRole("treeitem", { name: "Tables" });
+    const sql = await editor();
+    setCodeEditorValue(sql, "SELECT\nFROM");
+    selectInCodeEditor(sql, 11, 11);
+
+    expand("Tables");
+    // One click only selects.
+    fireEvent.click(row(/^account/));
+    expect(row(/^account/)).toHaveAttribute("aria-selected", "true");
+    expect(codeEditorValue(sql)).toBe("SELECT\nFROM");
+    fireEvent.doubleClick(row(/^account/));
+    expect(codeEditorValue(sql)).toBe("SELECT\nFROM account");
+    expect(sql).toHaveFocus();
+
+    expand(/^account/);
+    selectInCodeEditor(sql, 6, 6);
+    fireEvent.doubleClick(await screen.findByRole("treeitem", { name: /^key/ }));
+    expect(codeEditorValue(sql)).toBe("SELECT [key]\nFROM account");
+
+    // The cursor waits for the number of days.
+    setCodeEditorValue(sql, "WHERE createdon =");
+    selectInCodeEditor(sql, 17, 17);
+    expand("Programmability");
+    expand("Filter Functions");
+    fireEvent.doubleClick(row("lastxdays"));
+    typeInCodeEditor(sql, "7");
+    expect(codeEditorValue(sql)).toBe("WHERE createdon = lastxdays(7)");
+  });
+
+  it("selects the top rows of a table in the blank query, and then in a new one", async () => {
+    const sidecar = new FakeSidecar();
+    sidecar.answer(["Contoso"]);
+    renderTool();
+    await screen.findByRole("treeitem", { name: "Recycle Bin" });
+    expand("Recycle Bin");
+    fireEvent.click(button("Select Top 1000 Rows from account"));
+
+    expect(await screen.findByRole("cell", { name: "Contoso" })).toBeInTheDocument();
+    expect(queryTabs()).toEqual(["Query 1"]);
+    expect(sidecar.started.map(({ sql }) => sql)).toEqual(["SELECT TOP 1000 *\nFROM bin.account"]);
+
+    fireEvent.contextMenu(row(/^account/));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Select Top 1000 Rows" }));
+    await waitFor(() => expect(sidecar.started).toHaveLength(2));
+    expect(queryTabs()).toEqual(["Query 1", "Query 2"]);
+    // Nobody wrote it, so there is nothing to lose.
+    expect(screen.queryByLabelText("Unsaved changes")).not.toBeInTheDocument();
+  });
+
+  it("filters by name and display name", async () => {
+    renderTool();
+    await screen.findByRole("treeitem", { name: "Tables" });
+    const filter = screen.getByLabelText("Filter tables and functions");
+
+    fireEvent.change(filter, { target: { value: "ACC" } });
+    expect(rowNames()).toEqual(["Dev Org", "Tables", "accountAccount", "Recycle Bin", "accountAccount"]);
+    fireEvent.change(filter, { target: { value: "lastx" } });
+    expect(rowNames()).toEqual(["Dev Org", "Programmability", "Filter Functions", "lastxdays"]);
+    fireEvent.change(filter, { target: { value: "nope" } });
+    expect(rowNames()).toEqual(["Dev Org", "Nothing has this name."]);
+  });
+
+  it("works with the keyboard", async () => {
+    renderTool();
+    await screen.findByRole("treeitem", { name: "Tables" });
+    const tree = screen.getByRole("tree", { name: "Objects" });
+    const current = () => document.getElementById(tree.getAttribute("aria-activedescendant")!)?.textContent;
+    act(() => tree.focus());
+    expect(current()).toBe("Dev Org");
+
+    for (const [key, expected] of [
+      ["ArrowDown", "Tables"], ["ArrowRight", "Tables"], ["ArrowRight", "accountAccount"], ["End", "Programmability"],
+      ["Home", "Dev Org"], ["ArrowDown", "Tables"], ["ArrowDown", "accountAccount"],
+    ] as const) {
+      fireEvent.keyDown(tree, { key });
+      expect(current()).toBe(expected);
+    }
+    fireEvent.keyDown(tree, { key: "Enter" });
+    expect(codeEditorValue(await editor())).toBe("account");
+    fireEvent.keyDown(tree, { key: "ArrowLeft" });
+    expect(current()).toBe("Tables");
+    fireEvent.keyDown(tree, { key: "ArrowLeft" });
+    expect(rowNames()).toHaveLength(5);
+  });
+
+  it("says what went wrong, and that a refresh tries again", async () => {
+    let fail = true;
+    httpServer.use(
+      http.get(`${API}/objects`, () => (fail ? HttpResponse.json({ code: "connection", message: "The server did not answer." }, { status: 502 }) : HttpResponse.json(objects))),
+      http.post(`${API}/metadata/refresh`, () => new HttpResponse(null, { status: 204 })),
+    );
+    renderTool();
+    expect(await screen.findByText("The server did not answer. Refresh to try again.")).toBeInTheDocument();
+
+    fail = false;
+    fireEvent.click(button("Refresh tables and columns"));
+    expect(await screen.findByRole("treeitem", { name: "Tables" })).toBeInTheDocument();
+  });
+
+  it("can be hidden, and explains itself", async () => {
+    renderTool();
+    fireEvent.click(await screen.findByRole("button", { name: "How to use the Object Explorer" }));
+    expect(await screen.findByRole("dialog", { name: "Using the Object Explorer" })).toHaveTextContent("Recycle Bin");
+    fireEvent.click(button("Close"));
+
+    fireEvent.click(button("Object Explorer"));
+    expect(screen.queryByRole("tree")).not.toBeInTheDocument();
+  });
+});
+
+describe("queries and files", () => {
+  it("keeps several queries, each with its own SQL and results", async () => {
+    const sidecar = new FakeSidecar();
+    sidecar.answer(["Contoso"]);
+    renderTool();
+    await run("SELECT 1");
+    await screen.findByRole("cell", { name: "Contoso" });
+
+    fireEvent.click(button("New Query"));
+    expect(queryTabs()).toEqual(["Query 1", "Query 2"]);
+    expect(codeEditorValue(await editor())).toBe("");
+    expect(screen.queryByRole("cell", { name: "Contoso" })).not.toBeInTheDocument();
+    await waitFor(() => expect(status()).toBeEmptyDOMElement());
+
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Query 2" }), { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: /^Query 1/ })).toHaveAttribute("aria-selected", "true");
+    expect(codeEditorValue(await editor())).toBe("SELECT 1");
+    expect(screen.getByRole("cell", { name: "Contoso" })).toBeInTheDocument();
+    expect(sidecar.deleted).toEqual([]);
+
+    // A blank query closes without a question. The last one leaves a new blank one.
+    fireEvent.click(button("Close Query 2"));
+    expect(queryTabs()).toEqual(["Query 1"]);
+  });
+
+  it("saves a query as a file, and after that to the same file", async () => {
+    const saveTextFileAs = vi.fn(async () => ({ id: "file-1", name: "accounts.sql" }));
+    const writeTextFile = vi.fn(async () => undefined);
+    renderTool(dev.id, { saveTextFileAs, writeTextFile });
+    setCodeEditorValue(await editor(), "SELECT 1");
+    expect(screen.getByLabelText("Unsaved changes")).toBeInTheDocument();
+
+    fireEvent.click(button("Save query"));
+    expect(await screen.findByText("Saved accounts.sql.")).toBeInTheDocument();
+    expect(saveTextFileAs).toHaveBeenCalledWith("sql", "Query 1.sql", "SELECT 1");
+    expect(queryTabs()).toEqual(["accounts.sql"]);
+    expect(screen.queryByLabelText("Unsaved changes")).not.toBeInTheDocument();
+
+    setCodeEditorValue(await editor(), "SELECT 2");
+    await press("s", { ctrlKey: true });
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledWith("file-1", "SELECT 2"));
+    await waitFor(() => expect(screen.queryByLabelText("Unsaved changes")).not.toBeInTheDocument());
+
+    // The key's place on the keyboard counts, so this works while typing Arabic.
+    fireEvent.keyDown(await editor(), { key: "س", code: "KeyS", ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(saveTextFileAs).toHaveBeenLastCalledWith("sql", "accounts.sql", "SELECT 2"));
+  });
+
+  it("opens a saved query, and shows one that is already open instead of opening it twice", async () => {
+    const openTextFile = vi.fn(async () => ({ id: "file-1", name: "accounts.sql", content: "SELECT 1\nFROM account" }));
+    renderTool(dev.id, { openTextFile });
+    await editor();
+
+    fireEvent.click(button("Open a saved query"));
+    await waitFor(() => expect(queryTabs()).toEqual(["accounts.sql"]));
+    expect(codeEditorValue(await editor())).toBe("SELECT 1\nFROM account");
+    expect(screen.queryByLabelText("Unsaved changes")).not.toBeInTheDocument();
+
+    setCodeEditorValue(await editor(), "SELECT 2");
+    await press("n", { ctrlKey: true });
+    await press("o", { ctrlKey: true });
+    await waitFor(() => expect(openTextFile).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole("tab", { name: /^accounts\.sql/ })).toHaveAttribute("aria-selected", "true"));
+    expect(codeEditorValue(await editor())).toBe("SELECT 2");
+  });
+
+  it("asks before it drops changes", async () => {
+    const saveTextFileAs = vi.fn(async (): Promise<{ id: string; name: string } | null> => null);
+    renderTool(dev.id, { saveTextFileAs });
+    setCodeEditorValue(await editor(), "SELECT 1");
+
+    fireEvent.click(button("Close Query 1"));
+    let dialog = await screen.findByRole("dialog", { name: "Save changes?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(codeEditorValue(await editor())).toBe("SELECT 1");
+
+    // Cancelling the save dialog keeps the query too.
+    fireEvent.click(button("Close Query 1"));
+    dialog = await screen.findByRole("dialog", { name: "Save changes?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(saveTextFileAs).toHaveBeenCalledOnce();
+    expect(codeEditorValue(await editor())).toBe("SELECT 1");
+
+    fireEvent.click(button("Close Query 1"));
+    dialog = await screen.findByRole("dialog", { name: "Save changes?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Don't save" }));
+    expect(queryTabs()).toEqual(["Query 2"]);
+    expect(codeEditorValue(await editor())).toBe("");
+  });
+
+  it("says why a file could not be opened or saved", async () => {
+    renderTool(dev.id, {
+      openTextFile: async () => { throw new Error("Error invoking remote method 'text-file-open': Error: This file is larger than 5 MB."); },
+      saveTextFileAs: async () => { throw new Error("Error invoking remote method 'text-file-save-as': Error: EACCES: permission denied"); },
+    });
+    setCodeEditorValue(await editor(), "SELECT 1");
+
+    fireEvent.click(button("Open a saved query"));
+    expect(await screen.findByText("The file could not be opened. This file is larger than 5 MB.")).toBeInTheDocument();
+    fireEvent.click(button("Save query"));
+    expect(await screen.findByText("The query could not be saved. EACCES: permission denied")).toBeInTheDocument();
+    expect(screen.getByLabelText("Unsaved changes")).toBeInTheDocument();
+  });
+
+  it("executes on F5, but not from a dialog", async () => {
+    const sidecar = new FakeSidecar();
+    sidecar.answer(["x"]);
+    renderTool();
+    setCodeEditorValue(await editor(), "SELECT 1");
+    await waitFor(() => expect(button("Execute")).toBeEnabled());
+
+    fireEvent.click(button("How to use the Object Explorer"));
+    fireEvent.keyDown(await screen.findByRole("dialog"), { key: "F5" });
+    fireEvent.click(button("Close"));
+    fireEvent.keyDown(await editor(), { key: "F5" });
+    expect(await screen.findByRole("cell", { name: "x" })).toBeInTheDocument();
+    expect(sidecar.started).toHaveLength(1);
   });
 });

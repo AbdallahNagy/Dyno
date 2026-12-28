@@ -33,6 +33,13 @@ export interface CodeEditorHandle {
   goToLine(line: number): void;
   /** Adds text at the end after a blank line, and selects it. One undo removes it. */
   append(text: string): void;
+  /**
+   * Puts a word in place of the selection, or at the cursor, with a space where it would touch another word.
+   * `cursorBack` leaves the cursor that many characters before its end.
+   */
+  insertWord(word: string, cursorBack?: number): void;
+  /** Replaces the whole text. One undo brings it back. */
+  replaceAll(text: string): void;
 }
 
 export interface CodeEditorProps {

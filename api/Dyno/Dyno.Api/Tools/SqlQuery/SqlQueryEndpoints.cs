@@ -56,6 +56,19 @@ public static class SqlQueryEndpoints
                 ? ToHttp(new SqlProblemDto(SqlProblemCode.Sql, problem))
                 : await Convert(ctx, environments, (environment, service) => SqlConversions.ToSql(body.FetchXml!, environment, service)));
 
+        group.MapPost("/format", async (SqlTextBody body) =>
+        {
+            if (string.IsNullOrWhiteSpace(body.Sql)) return ToHttp(new SqlProblemDto(SqlProblemCode.Sql, "Enter a query."));
+            var (sql, problem) = await SqlThread.Run(() => SqlFormatter.Format(body.Sql));
+            return problem is null ? Results.Ok(new { sql }) : ToHttp(problem);
+        });
+
+        group.MapGet("/objects", (HttpContext ctx, SqlEnvironments environments) =>
+            Read(ctx, environments, (environment, _) => SqlObjectExplorer.Objects(environment)));
+
+        group.MapGet("/objects/columns", (string table, string? schema, HttpContext ctx, SqlEnvironments environments) =>
+            Read(ctx, environments, (environment, _) => SqlObjectExplorer.Columns(environment, schema, table)));
+
         group.MapPost("/complete", async (CompleteBody body, HttpContext ctx, SqlEnvironments environments) =>
         {
             var connection = ctx.GetDataverseConnectionContext();
@@ -88,8 +101,19 @@ public static class SqlQueryEndpoints
     private static async Task<SqlProblemDto?> CheckAsync(string? sql) =>
         string.IsNullOrWhiteSpace(sql) ? new SqlProblemDto(SqlProblemCode.Sql, "Enter a query.") : await SqlThread.Run(() => SqlStaticCheck.Check(sql));
 
-    /// <summary>Runs a conversion on its own connection, and gives up when it takes too long or the app no longer waits for it.</summary>
-    private static async Task<IResult> Convert<T>(HttpContext ctx, SqlEnvironments environments, Func<SqlEnvironment, SqlOrganizationService, T> convert)
+    /// <summary>Runs a conversion on its own connection.</summary>
+    private static Task<IResult> Convert<T>(HttpContext ctx, SqlEnvironments environments, Func<SqlEnvironment, SqlOrganizationService, T> convert)
+    {
+        var connection = ctx.GetDataverseConnectionContext();
+        return Read(ctx, environments, (environment, guard) =>
+        {
+            using var service = environments.Connect(connection, environment, guard);
+            return convert(environment, service);
+        });
+    }
+
+    /// <summary>Reads table definitions, and gives up when it takes too long or the app no longer waits for it.</summary>
+    private static async Task<IResult> Read<T>(HttpContext ctx, SqlEnvironments environments, Func<SqlEnvironment, SqlRunGuard, T> read)
     {
         var connection = ctx.GetDataverseConnectionContext();
         var guard = new SqlRunGuard(ShortLimits);
@@ -103,9 +127,8 @@ public static class SqlQueryEndpoints
             {
                 using var use = environments.Get(connection, guard.StopToken);
                 environment = use.Environment;
-                using var service = environments.Connect(connection, environment, guard);
                 using var _ = guard.Enter();
-                return Results.Ok(convert(environment, service));
+                return Results.Ok(read(environment, guard));
             }
             catch (Exception ex)
             {

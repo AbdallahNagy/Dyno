@@ -35,10 +35,14 @@ const editorTheme = EditorView.theme({
   ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.25rem" },
   ".cm-content": { caretColor: "var(--color-fg-strong)", padding: "8px 0" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--color-fg-strong)" },
-  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
-    backgroundColor: "var(--color-accent-soft)",
+  // The long selector is CodeMirror's own for a focused editor. A shorter one loses to it, and its light violet
+  // makes the text unreadable in the dark theme.
+  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {
+    backgroundColor: "color-mix(in srgb, var(--color-accent) 35%, transparent)",
   },
   ".cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--color-hover) 50%, transparent)" },
+  // The active line is drawn over the selection and would pale it.
+  "&.cm-hasSelection .cm-activeLine": { backgroundColor: "transparent" },
   ".cm-gutters": {
     backgroundColor: "var(--color-canvas)",
     color: "var(--color-fg-muted)",
@@ -156,6 +160,7 @@ export default function CodeMirrorEditor({
             ? [new LanguageSupport(MSSQL.language), syntaxHighlighting(sqlHighlight)]
             : [xml(), syntaxHighlighting(xmlHighlight)],
           editorTheme,
+          EditorView.editorAttributes.of((view) => (view.state.selection.main.empty ? null : { class: "cm-hasSelection" })),
           // Before the general keys, so Tab and Enter accept a suggestion while the list is open.
           suggest ? codeSuggestions((...args) => callbacks.current.suggest!(...args), suggestingLabel) : [],
           keymap.of([
@@ -222,6 +227,40 @@ export default function CodeMirrorEditor({
           userEvent: "input.paste",
           scrollIntoView: true,
         });
+      },
+      insertWord: (word, cursorBack = 0) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const { from, to } = view.state.selection.main;
+        const before = view.state.sliceDoc(Math.max(0, from - 1), from);
+        const after = view.state.sliceDoc(to, to + 1);
+        // After "(", "." or a line start the word follows directly.
+        const start = before === "" || /[\s(.[]/.test(before) ? "" : " ";
+        const end = /[\w[@#]/.test(after) ? " " : "";
+        view.dispatch({
+          changes: { from, to, insert: start + word + end },
+          selection: { anchor: from + start.length + word.length - cursorBack },
+          annotations: isolateHistory.of("full"),
+          userEvent: "input.paste",
+          scrollIntoView: true,
+        });
+        view.focus();
+      },
+      replaceAll: (text) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const { doc, selection } = view.state;
+        const replacement = view.state.toText(text);
+        if (replacement.eq(doc)) return;
+        const line = Math.min(doc.lineAt(selection.main.head).number, replacement.lines);
+        view.dispatch({
+          changes: { from: 0, to: doc.length, insert: replacement },
+          selection: { anchor: replacement.line(line).from },
+          annotations: isolateHistory.of("full"),
+          userEvent: "input.paste",
+          scrollIntoView: true,
+        });
+        view.focus();
       },
     }),
     [],

@@ -9,7 +9,7 @@ export { DataTable } from "../../../desktop/src/ui/shared/ui/DataTable";
 export { EmptyState } from "../../../desktop/src/ui/shared/ui/EmptyState";
 export { Field } from "../../../desktop/src/ui/shared/ui/Field";
 export { Input, Select, Textarea } from "../../../desktop/src/ui/shared/ui/Input";
-export { Menu, type MenuItem } from "../../../desktop/src/ui/shared/ui/Menu";
+export { ContextMenu, Menu, type MenuItem } from "../../../desktop/src/ui/shared/ui/Menu";
 export { Modal } from "../../../desktop/src/ui/shared/ui/Modal";
 export { ProgressBar } from "../../../desktop/src/ui/shared/ui/ProgressBar";
 export { SearchInput } from "../../../desktop/src/ui/shared/ui/SearchInput";

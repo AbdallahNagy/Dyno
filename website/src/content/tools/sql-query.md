@@ -4,7 +4,9 @@ seoDescription: "Run SQL SELECT statements against Dataverse and Dynamics 365. J
 xrmToolBoxEquivalent: "SQL 4 CDS"
 features:
   - Run SELECT statements with joins, grouping, subqueries, and temporary tables
+  - Browse tables, columns, the recycle bin, and metadata in the Object Explorer, and double-click to insert a name
   - Get suggestions for tables, columns, joins, and functions as you type
+  - Keep several queries open, save them as .sql files, and format them
   - Query tables, columns, and relationships through metadata tables
   - Export results to CSV or copy them to a spreadsheet
   - Convert SQL to FetchXML without running it, and FetchXML to SQL
@@ -13,13 +15,25 @@ features:
 
 ## Ask Dataverse questions in SQL
 
-SQL Query lets you query Dataverse and Dynamics 365 with the SQL you already know. Write a SELECT statement, press Ctrl+Enter, and read the result in a grid. Joins, `GROUP BY`, subqueries, common table expressions, and temporary tables all work, so you can answer in one query what would take several FetchXML queries and a spreadsheet.
+SQL Query lets you query Dataverse and Dynamics 365 with the SQL you already know. Write a SELECT statement, press F5 or Ctrl+Enter, and read the result in a grid. Joins, `GROUP BY`, subqueries, common table expressions, and temporary tables all work, so you can answer in one query what would take several FetchXML queries and a spreadsheet.
 
-A script can hold several statements. Each one gets its own result set, and you can select part of the script to run only that. An error names its line, and one click takes you there. While you type, the editor suggests tables, columns with their display names, and ready-made joins from the relationships in your environment.
+A script can hold several statements. Each one gets its own result set, and you can select part of the script to execute only that. An error names its line, and one click takes you there. While you type, the editor suggests tables, columns with their display names, and ready-made joins from the relationships in your environment.
+
+## Find your way with the Object Explorer
+
+The Object Explorer lists every table in the environment with its columns and display names. Double-click a name to put it into your query at the cursor, or click the green arrow on a table to see its first 1,000 rows. Three more folders hold what is hard to find elsewhere:
+
+- **Recycle Bin**: deleted records that can still be read, such as `SELECT * FROM bin.account`.
+- **Metadata**: tables about your tables, such as `metadata.attribute` for every column.
+- **Programmability**: Dataverse filters for the WHERE clause, such as `createdon = lastxdays(7)`.
+
+## Queries are files
+
+Open as many queries as you need, each with its own results. Save one as a `.sql` file and open it again later, here or in another SQL editor. Format lays out a query with one clause per line and keeps your comments.
 
 ## SQL and FetchXML, both ways
 
-Show FetchXML turns your SQL into FetchXML without running it, ready for a view, a plug-in, or a flow. When FetchXML can only do part of the work, the tool says so. In the other direction, paste FetchXML and get SQL that is easier to read and change.
+Convert turns your SQL into FetchXML without executing it, ready for a view, a plug-in, or a flow. When FetchXML can only do part of the work, the tool says so. It also works in the other direction: paste FetchXML and get SQL that is easier to read and change.
 
 ## Read-only, with limits
 

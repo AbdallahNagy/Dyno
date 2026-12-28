@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { desktopBridge, type McpStatusInfo } from "../../platform/desktopBridge";
-import { bridgeErrorMessage } from "../community-tools/bridgeErrorMessage";
+import { bridgeErrorMessage } from "../../platform/bridgeErrorMessage";
 
 export interface AgentsState {
   /** Null until the first read finishes, or when it failed. */

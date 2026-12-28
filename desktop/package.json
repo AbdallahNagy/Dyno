@@ -18,7 +18,7 @@
     "test:coverage": "npm run transpile:electron && node scripts/vitest.mjs run --coverage",
     "test:smoke": "npm run transpile:electron && npm run build:renderer && npm run test:smoke:run",
     "eval:mcp": "node test/live/mcp/cli.ts",
-    "test:smoke:run": "playwright test test/smoke/app.spec.ts test/smoke/communityTool.spec.ts test/smoke/findInTab.spec.ts test/smoke/dinoRun.spec.ts",
+    "test:smoke:run": "playwright test test/smoke/app.spec.ts test/smoke/communityTool.spec.ts test/smoke/findInTab.spec.ts test/smoke/dinoRun.spec.ts test/smoke/sqlQueryFiles.spec.ts",
     "typecheck": "tsc -b && tsc --project tsconfig.test.json",
     "lint": "eslint .",
     "check": "npm run typecheck && npm run lint -- --max-warnings 0 && npm test && npm run build:renderer && npm run test:smoke:run",

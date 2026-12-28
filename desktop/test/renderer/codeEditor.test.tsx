@@ -87,11 +87,12 @@ describe("CodeEditor loading", () => {
 describe("CodeEditor for SQL", () => {
   const sql = () => screen.getByRole("textbox", { name: "SQL" });
 
-  it("colors SQL with the theme tokens, and leaves XML as it was", () => {
+  it("colors SQL with the theme tokens, and leaves XML as it was", async () => {
     const { container } = render(<CodeEditor aria-label="SQL" language="sql" value="SELECT 'x', 1 -- note" />);
     const styled = (text: string) => [...container.querySelectorAll("span")].find((span) => span.textContent === text);
+    // On a busy computer the editor colors the rest of the text a moment later.
+    await waitFor(() => expect(new Set(["SELECT", "'x'", "1", "-- note"].map((text) => styled(text)?.className)).size).toBe(4));
     expect(styled("SELECT")?.className).toBeTruthy();
-    expect(new Set(["SELECT", "'x'", "1", "-- note"].map((text) => styled(text)?.className)).size).toBe(4);
 
     render(<CodeEditor aria-label="XML" value="SELECT 1" />);
     expect(screen.getByRole("textbox", { name: "XML" }).querySelector("span")).toBeNull();
@@ -131,6 +132,26 @@ describe("CodeEditor for SQL", () => {
     act(() => ref.current!.goToLine(99));
     typeInCodeEditor(sql(), "x");
     expect(codeEditorValue(sql())).toBe("SELECT 1\nx");
+  });
+
+  it("inserts a word with spaces where it would touch another, and replaces the text in one step", () => {
+    const ref = createRef<CodeEditorHandle>();
+    render(<CodeEditor ref={ref} aria-label="SQL" language="sql" value="SELECT a.x,y" />);
+
+    selectInCodeEditor(sql(), 9, 10);
+    act(() => ref.current!.insertWord("name"));
+    expect(codeEditorValue(sql())).toBe("SELECT a.name,y");
+    expect(sql()).toHaveFocus();
+    selectInCodeEditor(sql(), 14, 14);
+    act(() => ref.current!.insertWord("f()", 1));
+    expect(codeEditorValue(sql())).toBe("SELECT a.name, f() y");
+    typeInCodeEditor(sql(), "7");
+    expect(codeEditorValue(sql())).toBe("SELECT a.name, f(7) y");
+
+    act(() => ref.current!.replaceAll("SELECT\r\n1"));
+    expect(codeEditorValue(sql())).toBe("SELECT\n1");
+    undoInCodeEditor(sql());
+    expect(codeEditorValue(sql())).toBe("SELECT a.name, f(7) y");
   });
 
   it("suggests while typing and inserts the choice", async () => {

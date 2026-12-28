@@ -72,3 +72,17 @@ public sealed record SqlSuggestionDto(string Text, string Label, string? Detail,
 
 /// <param name="ReplaceLength">How many characters before the cursor an accepted suggestion replaces.</param>
 public sealed record SqlSuggestionsDto(IReadOnlyList<SqlSuggestionDto> Items, int ReplaceLength);
+
+/// <param name="Sql">The name as it goes into a query, such as "bin.account".</param>
+public sealed record SqlExplorerTableDto(string Name, string? DisplayName, string Sql);
+
+public sealed record SqlExplorerColumnDto(string Name, string? DisplayName, string? Type, string Sql);
+
+public sealed record SqlExplorerFunctionDto(string Name, string? Description, IReadOnlyList<string> Parameters, string Sql);
+
+/// <param name="RecycleBin">Tables that keep deleted records. Empty when the environment has none, or no recycle bin.</param>
+public sealed record SqlExplorerDto(
+    IReadOnlyList<SqlExplorerTableDto> Tables,
+    IReadOnlyList<SqlExplorerTableDto> RecycleBin,
+    IReadOnlyList<SqlExplorerTableDto> Metadata,
+    IReadOnlyList<SqlExplorerFunctionDto> Functions);

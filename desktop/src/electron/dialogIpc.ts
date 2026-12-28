@@ -2,9 +2,9 @@
 // The renderer never names a path: it gets back the folder the user picked, or hands over text to save where the
 // user says.
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent, OpenDialogOptions, SaveDialogOptions } from "electron";
+import { plainFileName } from "./fileNames.js";
 
 const MAX_TITLE_LENGTH = 200;
-const MAX_FILE_NAME_LENGTH = 150;
 
 export interface DialogIpcDeps {
   ipcMain: Pick<IpcMain, "handle">;
@@ -12,12 +12,6 @@ export interface DialogIpcDeps {
   showOpenDialog(window: BrowserWindow, options: OpenDialogOptions): Promise<{ canceled: boolean; filePaths: string[] }>;
   showSaveDialog(window: BrowserWindow, options: SaveDialogOptions): Promise<{ canceled: boolean; filePath?: string }>;
   writeText(path: string, content: string): Promise<void>;
-}
-
-/** The last segment of a suggested name, without characters Windows refuses. */
-function plainFileName(name: string): string {
-  const last = name.split(/[\\/]/).pop() ?? "";
-  return last.replace(/[<>:"|?*\p{Cc}]/gu, "_").trim().slice(0, MAX_FILE_NAME_LENGTH) || "export.txt";
 }
 
 export function registerDialogIpc(deps: DialogIpcDeps) {
