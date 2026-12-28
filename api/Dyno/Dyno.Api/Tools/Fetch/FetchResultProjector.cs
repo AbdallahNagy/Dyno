@@ -22,7 +22,7 @@ public static class FetchResultProjector
         var columns = only ?? list
             .SelectMany(entity => entity.Attributes.Keys)
             .Distinct()
-            .OrderBy(key => key)
+            .OrderBy(key => key, StringComparer.Ordinal)
             .ToList();
 
         var columnTypes = columns.ToDictionary(

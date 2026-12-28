@@ -235,7 +235,7 @@ public sealed class PluginStepPlanner : IComponentPlanner<PluginStepApplySpec>
     {
         if (!ImageMessageProperties.TryGet(message, out var property))
             throw Invalid($"Step {stepName}: message {message} does not take images.");
-        var attributes = image.Attributes is { Count: > 0 } a ? string.Join(",", a.Select(x => x.Trim().ToLowerInvariant()).Order()) : "";
+        var attributes = image.Attributes is { Count: > 0 } a ? string.Join(",", a.Select(x => x.Trim().ToLowerInvariant()).Order(StringComparer.Ordinal)) : "";
         var type = image.Type switch { ImageType.Pre => RegistrationOptionValues.ImagePre, ImageType.Post => RegistrationOptionValues.ImagePost, _ => RegistrationOptionValues.ImageBoth };
         var target = $"{stepName}/{image.Name}";
         Entity? existing = null;
@@ -277,7 +277,7 @@ public sealed class PluginStepPlanner : IComponentPlanner<PluginStepApplySpec>
 
         var same = existing.GetAttributeValue<string>("entityalias") == alias
             && existing.GetAttributeValue<OptionSetValue>("imagetype")?.Value == type
-            && string.Join(",", (existing.GetAttributeValue<string>("attributes") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.ToLowerInvariant()).Order()) == attributes;
+            && string.Join(",", (existing.GetAttributeValue<string>("attributes") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.ToLowerInvariant()).Order(StringComparer.Ordinal)) == attributes;
         if (same) return;
         steps.Add(new PlanStep
         {
@@ -317,7 +317,7 @@ public sealed class PluginStepPlanner : IComponentPlanner<PluginStepApplySpec>
     private static int? Code(Entity? row, string column) => row?.GetAttributeValue<OptionSetValue>(column)?.Value;
 
     private static string Normalize(string? columns) =>
-        string.Join(",", (columns ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(c => c.ToLowerInvariant()).Order());
+        string.Join(",", (columns ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(c => c.ToLowerInvariant()).Order(StringComparer.Ordinal));
 
     private static string Describe(Entity wanted, StepDefinition definition) =>
         $"{definition.Message}{(definition.Table is null ? "" : $" of {definition.Table}")}; {definition.Stage}; {(definition.Mode ?? StepMode.Sync).ToString().ToLowerInvariant()}; rank {wanted["rank"]}"

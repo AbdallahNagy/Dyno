@@ -6,7 +6,8 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>Dyno.Api</RootNamespace>
         <AssemblyName>Dyno.Api</AssemblyName>
-        <InvariantGlobalization>true</InvariantGlobalization>
+        <!-- Culture data is on because libraries need real cultures. SidecarCulture keeps the output culture-neutral. -->
+        <InvariantGlobalization>false</InvariantGlobalization>
     </PropertyGroup>
 
     <!-- Self-contained, single-file publish for sidecar distribution.
@@ -21,7 +22,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.PowerPlatform.Dataverse.Client" Version="1.2.10" />
+        <PackageReference Include="Microsoft.PowerPlatform.Dataverse.Client" Version="1.2.27" />
     </ItemGroup>
 
     <!-- Deprecated: Dyno.Api.exe with the mcp-connector switch runs the same relay as Dyno.McpConnector.exe, so MCP
