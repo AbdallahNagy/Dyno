@@ -168,7 +168,7 @@ public static class SqlEngine
             NotSupportedQueryFragmentException { Errors: [var first, ..] } => first,
             _ => null,
         };
-        int? line = error is { LineNumber: > 0 } ? error.LineNumber : null;
+        int? line = LineOf(exception) ?? (error is { LineNumber: > 0 } ? error.LineNumber : null);
 
         // 207 is an unknown column and 208 an unknown table.
         if (error is { Number: 207 or 208 })
@@ -180,5 +180,20 @@ public static class SqlEngine
 
         var message = SqlOrganizationService.FaultIn(exception) is { } fault ? DataverseErrorFormatter.Format(fault) : exception.Message;
         return new SqlProblemDto(SqlProblemCode.Sql, message, line);
+    }
+
+    /// <summary>
+    /// The line of the part that is wrong. The engine's own line number is where the statement starts, which is not
+    /// much help in a statement of many lines.
+    /// </summary>
+    private static int? LineOf(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is NotSupportedQueryFragmentException { Fragment.StartLine: > 0 and var line })
+                return line;
+        }
+
+        return null;
     }
 }

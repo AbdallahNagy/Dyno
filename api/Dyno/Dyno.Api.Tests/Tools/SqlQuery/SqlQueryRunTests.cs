@@ -103,6 +103,9 @@ public sealed class SqlQueryRunTests
     [InlineData("SELECT 1\nSELECT 1 / 0", 2)]
     [InlineData("SELECT 1\n\nSELECT nope FROM account", 3)]
     [InlineData("\n\n\nSELECT name FROM nope", 4)]
+    [InlineData("SELECT name\nFROM account\nWHERE nope = 1", 3)]
+    [InlineData("SELECT 1\nSELECT a.name\nFROM account a\nINNER JOIN nope n ON n.id = a.accountid", 4)]
+    [InlineData("SELECT name\nFROM account\nWHERE accountid IN (\n  SELECT nope FROM account)", 4)]
     public void An_error_names_its_line(string sql, int line)
     {
         using var runner = new SqlRunner(new FakeSqlDataverse());

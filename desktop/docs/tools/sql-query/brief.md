@@ -757,3 +757,10 @@ Found and fixed there: pasted FetchXML was converted but never reached the edito
 - **Writes past the static check:** proved with fakes only, as planned. No write was attempted live.
 - **Changing the environment of an open tab:** covered by a test only, because only one connection could be used.
 - **A live query through the packaged sidecar:** the live checks used the development build.
+
+### After the second quality check
+
+- **Packaged sidecar:** the published single-file sidecar ran live queries through the app in AB400 · dev, read-only: counts, join with grouping, `IN`, `EXISTS`, `NOT EXISTS`, column comparison, ordering by a joined table, row limit, metadata tables, several result sets, both conversions and suggestions. The totals agreed with each other. A count of 61,368 rows took 4.7 s.
+- **Error lines:** an error inside a statement of several lines was reported on the line where the statement starts. It now names the line of the part that is wrong. Three test cases cover it, and it was rechecked live.
+- **Tests:** `Dyno.Api.Tests` 1,436 passed, `Dyno.McpConnector.Tests` 23 passed.
+- **On-premises 9.1:** the finished tool has not run there yet. The test server could not be reached on the network on 28 Dec 2026.
