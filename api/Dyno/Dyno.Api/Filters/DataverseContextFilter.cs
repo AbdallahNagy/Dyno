@@ -18,7 +18,7 @@ public class DataverseContextFilter(IConnectionStore connectionStore) : IEndpoin
         var http = ctx.HttpContext;
 
         var auth = http.Request.Headers.Authorization.FirstOrDefault();
-        var token = auth?.StartsWith("Bearer ") == true
+        var token = auth?.StartsWith("Bearer ", StringComparison.Ordinal) == true
             ? auth["Bearer ".Length..]
             : null;
         var envUrl = http.Request.Headers["X-Environment-Url"].FirstOrDefault();

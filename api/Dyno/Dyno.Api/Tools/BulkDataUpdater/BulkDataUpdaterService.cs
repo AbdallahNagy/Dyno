@@ -38,7 +38,7 @@ public sealed partial class BulkDataUpdaterService(IBulkDataUpdaterClient client
                 UpdateMultiple = updateMultiple,
                 BlockedReason = BlockedReason(metadata),
                 Columns = attributes
-                    .OrderBy(a => BulkDataUpdaterColumns.Label(a.DisplayName) ?? a.LogicalName, StringComparer.CurrentCultureIgnoreCase)
+                    .OrderBy(a => BulkDataUpdaterColumns.Label(a.DisplayName) ?? a.LogicalName, StringComparer.OrdinalIgnoreCase)
                     .Select(BulkDataUpdaterColumns.ToDto)
                     .ToList(),
                 States = BulkDataUpdaterStatus.States(name, attributes),

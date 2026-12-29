@@ -24,6 +24,8 @@ using Dyno.Api.Tools.WorkflowActivities;
 using Dyno.Api.Tools.PluginRegistration.Inspection;
 using Dyno.Api.Tools.PluginRegistration.Services;
 
+SidecarCulture.UseInvariant();
+
 // ── stdio connector mode ─────────────────────────────────────────────────────
 // Deprecated. MCP client setups made before Dyno.McpConnector.exe existed start this executable with
 // --mcp-connector. A client keeps it running, which locks the installed file and blocks app updates, so the

@@ -13,7 +13,7 @@ public class DataverseTargetContextFilter(IConnectionStore connectionStore) : IE
         var http = ctx.HttpContext;
 
         var auth = http.Request.Headers["X-Target-Authorization"].FirstOrDefault();
-        var token = auth?.StartsWith("Bearer ") == true
+        var token = auth?.StartsWith("Bearer ", StringComparison.Ordinal) == true
             ? auth["Bearer ".Length..]
             : null;
         var envUrl = http.Request.Headers["X-Target-Environment-Url"].FirstOrDefault();

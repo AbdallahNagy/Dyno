@@ -1446,8 +1446,8 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             var existing = current?.Keys?.FirstOrDefault(k => string.Equals(k.LogicalName ?? k.SchemaName, logical, StringComparison.OrdinalIgnoreCase));
             if (existing is not null)
             {
-                var now = (existing.KeyAttributes ?? []).Select(c => c.ToLowerInvariant()).Order().ToList();
-                if (!now.SequenceEqual(columns.Order()))
+                var now = (existing.KeyAttributes ?? []).Select(c => c.ToLowerInvariant()).Order(StringComparer.Ordinal).ToList();
+                if (!now.SequenceEqual(columns.Order(StringComparer.Ordinal)))
                 {
                     Steps.Add(PlanStep.Blocked("createKey", logical,
                         $"Key {logical} is on {string.Join(", ", now)}; a key's columns are fixed once created. Remove the key and apply again."));
