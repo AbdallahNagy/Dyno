@@ -38,7 +38,10 @@ export async function writeWholeFile(path: string, content: Buffer): Promise<voi
       });
       throw error;
     }
-  } finally {
-    await file.close();
+  } catch (error) {
+    // What went wrong first is what the user must know.
+    await file.close().catch(() => undefined);
+    throw error;
   }
+  await file.close();
 }

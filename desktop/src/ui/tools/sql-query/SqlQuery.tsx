@@ -100,7 +100,7 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
     const editor = shown();
     if (!editor?.isBlank()) return add({ text, execute, file });
     if (file) update(latest.current.active, inFile(file));
-    editor.load(text, execute);
+    editor.load(text, execute, file ?? null);
   };
 
   const insert = (text: string, cursorBack: number) => {
@@ -121,7 +121,7 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
         return showToast(`${file.name} was changed since you opened it. Your own changes are still here. Use Save as… to keep both versions.`, "info");
       }
       update(known.key, inFile(file));
-      editors.current.get(known.key)?.load(file.content, false);
+      editors.current.get(known.key)?.load(file.content, false, file);
     } catch (error) {
       showToast(`The file could not be opened. ${bridgeErrorMessage(error)}`, "error");
     }
@@ -132,7 +132,7 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
     for (const other of latest.current.documents) {
       if (other.key === key || other.fileId !== file.id) continue;
       update(other.key, { fileId: null, fileVersion: "" });
-      editors.current.get(other.key)?.forgetSaved();
+      editors.current.get(other.key)?.unlink();
     }
   };
 
@@ -151,7 +151,8 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
     shown()?.focus();
   };
   const saveAndClose = async (key: number) => {
-    const saved = await editors.current.get(key)?.save();
+    // Whoever cancels, or chooses not to save, no longer wants a save that is still waiting for a slow drive.
+    const saved = await editors.current.get(key)?.save(() => latest.current.closing === key);
     // A slow save leaves time to cancel and type on. Then the query stays.
     if (latest.current.closing !== key) return;
     if (!saved) setClosing(null);
@@ -209,7 +210,7 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
     if (!command && !event.shiftKey && key === "F5") shown()?.execute();
     else if (command && !event.shiftKey && key === "n") add();
     else if (command && !event.shiftKey && key === "o") void open();
-    else if (command && key === "s") void shown()?.save(event.shiftKey);
+    else if (command && key === "s") void (event.shiftKey ? shown()?.saveAs() : shown()?.save());
     else return;
     event.preventDefault();
   };

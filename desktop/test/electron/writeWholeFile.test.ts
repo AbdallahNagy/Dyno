@@ -48,6 +48,11 @@ describe("writeWholeFile", () => {
     writeFileSync(path, "old content");
     const file = await fs.open(path, "r+");
     vi.spyOn(file, "write").mockRejectedValue(failure("EIO"));
+    const close = file.close.bind(file);
+    vi.spyOn(file, "close").mockImplementationOnce(async () => {
+      await close();
+      throw failure("EIO");
+    });
     vi.mocked(fs.open).mockResolvedValueOnce(file);
     await expect(writeWholeFile(path, Buffer.from("new"))).rejects.toThrow("a.sql was only written in part and may be damaged. Use Save as… to write it again.");
   });

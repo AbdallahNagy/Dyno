@@ -24,6 +24,7 @@ import { type SqlRun, useSqlRun } from "../api/useSqlRun";
 import { problemOf } from "../model/problem";
 import { isBlankQuery, type SavedQuery } from "../model/queries";
 import { selectionSql, statusText } from "../model/text";
+import { SaveQueue, type SaveActions } from "../model/saveQueue";
 import type { FetchXmlToSql, SqlMessage } from "../model/types";
 import { type Conversion, FetchXmlTab } from "./FetchXmlTab";
 import { MessagesTab } from "./MessagesTab";
@@ -51,14 +52,16 @@ export type QueryDraft = Pick<SavedQuery, "text" | "savedText" | "rowLimit">;
 /** What the tool can do to the query that is showing. */
 export interface QueryEditorHandle {
   execute(): void;
-  save(asNew?: boolean): Promise<boolean>;
+  /** Whether it was saved. `wanted` is asked when it is this save's turn, which can be much later. */
+  save(wanted?: () => boolean): Promise<boolean>;
+  saveAs(): Promise<boolean>;
   insert(text: string, cursorBack: number): void;
   /** Whether nothing would be lost if other SQL took this query's place. */
   isBlank(): boolean;
   /** Shows other SQL instead, as if this query had just been opened with it. */
-  load(text: string, execute: boolean): void;
-  /** Counts everything as unsaved, because the query's file now holds something else. */
-  forgetSaved(): void;
+  load(text: string, execute: boolean, file: TextFile | null): void;
+  /** The query's file now holds something else, so the query has no file and is unsaved. */
+  unlink(): void;
   focus(): void;
 }
 
@@ -147,69 +150,62 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const latest = useRef({ document, sql });
-  latest.current = { document, sql };
-  // Saves can take long, and more can be asked for in the meantime. Each has a number, in the order of asking.
-  const saves = useRef({ asked: 0, moved: 0, last: Promise.resolve<unknown>(undefined) });
-  /** `text` is what the user asked to save. What was typed later is not part of it. */
-  const writeFile = async (number: number, asNew: boolean, text: string) => {
-    // A later Save as… has already written this text, or newer text, to the file the query has now.
-    const isOver = () => number < saves.current.moved;
-    if (isOver()) return true;
-    const { document } = latest.current;
-    const toOwnFile = document.fileId !== null && !asNew;
-    try {
-      let file: TextFile | null;
-      if (toOwnFile) {
-        const slow = setTimeout(() => showToast(`Still saving ${document.name}. The drive is slow to answer.`, "info"), SLOW_SAVE_MS);
-        const version = await desktopBridge.writeTextFile(document.fileId!, text, document.fileVersion).finally(() => clearTimeout(slow));
-        file = { id: document.fileId!, name: document.name, version };
-      } else {
-        file = await desktopBridge.saveTextFileAs("sql", /\.sql$/i.test(document.name) ? document.name : `${document.name}.sql`, text);
-        if (!file) return false;
-      }
-      // At once, because the next save needs the new version.
+  const actions: SaveActions = {
+    write: (file, text) => {
+      const slow = setTimeout(() => showToast(`Still saving ${file.name}. The drive is slow to answer.`, "info"), SLOW_SAVE_MS);
+      return desktopBridge.writeTextFile(file.id, text, file.version).finally(() => clearTimeout(slow));
+    },
+    saveAs: (text) => desktopBridge.saveTextFileAs("sql", /\.sql$/i.test(document.name) ? document.name : `${document.name}.sql`, text),
+    // At once, because whoever waits for the save looks at what is unsaved.
+    onSaved: (file, text) =>
       flushSync(() => {
-        if (!toOwnFile) onFileReplaced(document.key, file);
-        if (isOver()) return;
-        if (!toOwnFile) saves.current.moved = number;
         onSaved(document.key, file);
         setSavedSql(text);
-      });
-      showToast(`Saved ${file.name}.`, "success");
-      return true;
+      }),
+    onReplaced: (file) => flushSync(() => onFileReplaced(document.key, file)),
+  };
+  const latest = useRef({ sql, actions });
+  latest.current = { sql, actions };
+  const [saves] = useState(
+    () =>
+      new SaveQueue(document.fileId === null ? null : { id: document.fileId, name: document.name, version: document.fileVersion }, {
+        write: (...args) => latest.current.actions.write(...args),
+        saveAs: (...args) => latest.current.actions.saveAs(...args),
+        onSaved: (...args) => latest.current.actions.onSaved(...args),
+        onReplaced: (...args) => latest.current.actions.onReplaced(...args),
+      }),
+  );
+  const report = async (saving: Promise<TextFile | null>) => {
+    try {
+      const file = await saving;
+      if (file) showToast(`Saved ${file.name}.`, "success");
+      return file !== null;
     } catch (error) {
       showToast(`The query could not be saved. ${bridgeErrorMessage(error)}`, "error");
       return false;
     }
   };
-  // One after the other. Only Save as… does not wait, because it is the way out when a drive does not answer. What is
-  // asked for after it waits for it, because it says which file the query has from then on.
-  const save = (asNew = false): Promise<boolean> => {
-    const { asked, last } = saves.current;
-    const text = latest.current.sql;
-    const write = () => writeFile(asked + 1, asNew, text);
-    const saving = asNew ? write() : last.then(write);
-    saves.current.asked = asked + 1;
-    saves.current.last = asNew ? saving.then((saved) => (saved ? undefined : last)) : saving;
-    return saving;
-  };
+  const save = (wanted?: () => boolean) => report(saves.save(latest.current.sql, wanted));
+  const saveAs = () => report(saves.saveAs(latest.current.sql));
 
   useImperativeHandle(ref, () => ({
     execute: handleExecute,
     save,
+    saveAs,
     insert: (text, cursorBack) => editor.current?.insertWord(text, cursorBack),
     isBlank: () => isBlankQuery({ ...document, text: sql, savedText: savedSql }),
-    load: (text, runIt) => {
-      // This is other SQL now, so a save that is still running says nothing about it.
-      saves.current.moved = ++saves.current.asked;
+    load: (text, runIt, file) => {
+      saves.startOver(file);
       setSql(text);
       setSavedSql(text);
       setErrorLine(null);
       if (runIt && connectionId) execute(text);
       else editor.current?.focus();
     },
-    forgetSaved: () => setSavedSql(""),
+    unlink: () => {
+      saves.startOver(null);
+      setSavedSql("");
+    },
     focus: () => editor.current?.focus(),
   }));
 
@@ -276,7 +272,7 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
           }
           items={[
             { label: "Save", shortcut: "Ctrl+S", onSelect: () => void save() },
-            { label: "Save as…", shortcut: "Ctrl+Shift+S", onSelect: () => void save(true) },
+            { label: "Save as…", shortcut: "Ctrl+Shift+S", onSelect: () => void saveAs() },
           ]}
         />
       </div>

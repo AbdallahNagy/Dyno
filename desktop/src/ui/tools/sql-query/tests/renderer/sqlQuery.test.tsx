@@ -1119,6 +1119,33 @@ describe("queries and files", () => {
     expect(writeTextFile.mock.calls).toEqual([["copy.sql", "copy text 2", "s1"], ["copy.sql", "copy text 2", "v2"]]);
   });
 
+  it.each(["Don't save", "Cancel", "the tool closes"])("writes nothing to the first file when a slow Save as… ends after: %s", async (choice) => {
+    const slow = slowSaveAs();
+    const writeTextFile = vi.fn(async () => "v2");
+    renderTool(dev.id, { openTextFile: openFile, saveTextFileAs: slow.saveTextFileAs, writeTextFile });
+    await editor();
+    fireEvent.click(button("Open a saved query"));
+    await waitFor(() => expect(queryTabs()).toEqual(["a.sql"]));
+    setCodeEditorValue(await editor(), "copy text");
+    await slow.ask("copy.sql");
+    setCodeEditorValue(await editor(), "copy text 2");
+    if (choice === "the tool closes") {
+      await press("s", { ctrlKey: true });
+      fireEvent.click(button("Close the tool"));
+      await slow.answer("copy.sql");
+      await waitFor(() => expect(writeTextFile.mock.calls).toEqual([["copy.sql", "copy text 2", "s1"]]));
+      return;
+    }
+    fireEvent.click(button("Close a.sql"));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    fireEvent.click(dialog.getByRole("button", { name: choice }));
+    await slow.answer("copy.sql");
+    expect(writeTextFile).not.toHaveBeenCalled();
+    if (choice === "Cancel") expect(screen.getByRole("tab", { name: /^copy\.sql/ })).toContainElement(screen.getByLabelText("Unsaved changes"));
+    else expect(screen.getByText("No query is open")).toBeInTheDocument();
+  });
+
   it("stays with the file of the last Save as… when an earlier one answers late", async () => {
     const slow = slowSaveAs();
     const writeTextFile = vi.fn(async () => "v2");
@@ -1166,7 +1193,9 @@ describe("queries and files", () => {
     setCodeEditorValue(await editor(), "SELECT 'experiment'");
     await finish();
 
-    expect(writeTextFile).toHaveBeenCalledOnce();
+    // The second save was asked for before that, for the first file.
+    await waitFor(() => expect(writeTextFile.mock.calls).toEqual([["file-1", "SELECT 2", "v1"], ["file-1", "SELECT 2", "v2"]]));
+    expect(queryTabs()).toEqual(["copy.sql"]);
     expect(screen.getByLabelText("Unsaved changes")).toBeInTheDocument();
   });
 
