@@ -7,6 +7,26 @@ export function rowsText(rows: number): string {
   return `${count.format(rows)} ${rows === 1 ? "row" : "rows"}`;
 }
 
+export const DEFAULT_ROW_LIMIT = 1_000;
+/** The sidecar keeps no more rows than this of one result. */
+export const HIGHEST_ROW_LIMIT = 100_000;
+
+export function rowLimitText(limit: number): string {
+  return count.format(limit);
+}
+
+/** The row limit someone typed, such as "2500" or "2,500", within what is possible. Null when it is not a number. */
+export function parseRowLimit(text: string): number | null {
+  const digits = text.replace(/[\s,]/g, "");
+  return /^\d+$/.test(digits) ? Math.min(Math.max(Number(digits), 1), HIGHEST_ROW_LIMIT) : null;
+}
+
+/** Said above rows that are only the first ones. */
+export function truncatedText(rows: number): string {
+  const advice = rows < HIGHEST_ROW_LIMIT ? "Raise the row limit or add a WHERE clause." : "Add a WHERE clause to see them.";
+  return `Stopped at ${rowsText(rows)}. The query has more. ${advice}`;
+}
+
 /** How long a finished query took. */
 export function durationText(ms: number): string {
   const seconds = ms / 1000;

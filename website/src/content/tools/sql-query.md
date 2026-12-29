@@ -39,7 +39,7 @@ Convert turns your SQL into FetchXML without executing it, ready for a view, a p
 
 This version only reads. INSERT, UPDATE, DELETE, and EXEC on your tables are refused before anything is sent to Dataverse. You see what your own security roles allow, as in the app.
 
-Dyno keeps the first 1,000, 5,000, or 10,000 rows of each result and tells you when there are more. It stops a query that reads more than 100,000 records or runs longer than five minutes, so a missing WHERE clause does not tie up your environment. You can cancel a query at any time.
+Dyno shows the first 1,000 rows of each result and tells you when there are more. Type any other row limit up to 100,000. It stops a query that reads more than about 100,000 records or runs longer than five minutes, so a missing WHERE clause does not tie up your environment. You can cancel a query at any time.
 
 ## When to use it
 

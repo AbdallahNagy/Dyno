@@ -86,6 +86,22 @@ public sealed class SqlQueryRunTests
         Assert.Equal((24, true), runner.Run("SELECT name FROM account", 24).ResultSets.Select(set => (set.RowCount, set.Truncated)).Single());
     }
 
+    [Theory]
+    [InlineData(null, 1_000)]
+    [InlineData(0, 1)]
+    [InlineData(37, 37)]
+    [InlineData(5_000_000, 100_000)]
+    public void Any_row_limit_works_up_to_the_highest(int? asked, int rows)
+    {
+        using var runner = new SqlRunner(new FakeSqlDataverse { Accounts = 112_000 });
+
+        var run = runner.Run("SELECT name FROM account", asked, set: 0);
+
+        Assert.Null(run.Error);
+        Assert.Equal((rows, true), (Assert.Single(run.ResultSets).RowCount, run.ResultSets[0].Truncated));
+        Assert.Equal(rows, run.Page!.Rows.Count);
+    }
+
     [Fact]
     public void Temporary_tables_work_without_a_write()
     {

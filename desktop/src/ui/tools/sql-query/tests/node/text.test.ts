@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { columnWidth, durationText, exportedText, progressText, rowsText, selectionSql, toTsv } from "../../model/text";
+import { columnWidth, durationText, exportedText, parseRowLimit, progressText, rowsText, selectionSql, toTsv, truncatedText } from "../../model/text";
 
 describe("SQL Query text", () => {
   it("counts rows", () => {
     expect(rowsText(0)).toBe("0 rows");
     expect(rowsText(1)).toBe("1 row");
     expect(rowsText(1204)).toBe("1,204 rows");
+  });
+
+  it("reads a typed row limit", () => {
+    expect(["250", " 2,500 ", "0", "9999999"].map(parseRowLimit)).toEqual([250, 2_500, 1, 100_000]);
+    expect(["", "abc", "-5", "1.5"].map(parseRowLimit)).toEqual([null, null, null, null]);
   });
 
   it("says how long a query took", () => {
@@ -18,6 +23,11 @@ describe("SQL Query text", () => {
     expect(progressText({ table: "account", records: 12_000, waitSeconds: null }, 8_400)).toBe("Reading account, 12,000 records, 8 s");
     expect(progressText({ table: "account", records: 0, waitSeconds: 20 }, 8_400)).toBe("Dataverse is limiting requests. Continuing in 20 s.");
     expect(progressText(null, 900)).toBe("Executing query… 0 s");
+  });
+
+  it("suggests a higher row limit only when there is one", () => {
+    expect(truncatedText(1_000)).toBe("Stopped at 1,000 rows. The query has more. Raise the row limit or add a WHERE clause.");
+    expect(truncatedText(100_000)).toBe("Stopped at 100,000 rows. The query has more. Add a WHERE clause to see them.");
   });
 
   it("says when an export holds only the first rows", () => {

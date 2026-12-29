@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Play, Save, Square } from "lucide-react";
 import { Group, Panel, Separator } from "react-resizable-panels";
@@ -15,7 +15,6 @@ import {
   type CodeEditorHandle,
   type CodeSelection,
   Menu,
-  Select,
   Tabs,
   Tooltip,
   useToast,
@@ -23,17 +22,16 @@ import {
 import { convertToFetchXml, formatSql, suggest } from "../api/sqlQueryApi";
 import { type SqlRun, useSqlRun } from "../api/useSqlRun";
 import { problemOf } from "../model/problem";
-import { selectionSql, statusText } from "../model/text";
+import { DEFAULT_ROW_LIMIT, selectionSql, statusText } from "../model/text";
 import type { FetchXmlToSql, SqlMessage } from "../model/types";
 import { type Conversion, FetchXmlTab } from "./FetchXmlTab";
 import { MessagesTab } from "./MessagesTab";
 import { PasteFetchXmlModal } from "./PasteFetchXmlModal";
 import { ProblemAlert } from "./ProblemAlert";
 import { ResultsTab } from "./ResultsTab";
+import { RowLimitInput } from "./RowLimitInput";
 import { ToolbarDivider } from "./ToolbarDivider";
 
-const ROW_LIMITS = [1_000, 5_000, 10_000];
-const DEFAULT_ROW_LIMIT = 5_000;
 const EXAMPLE = "SELECT TOP 10 name, createdon FROM account ORDER BY createdon DESC";
 
 type OutputTab = "results" | "messages" | "fetchxml";
@@ -75,7 +73,6 @@ interface QueryEditorProps {
 export function QueryEditor({ ref, id, document, connectionId, active, toolbar, onUnsavedChange, onSaved }: QueryEditorProps) {
   const connection = useConnection(connectionId);
   const { showToast } = useToast();
-  const rowLimitId = useId();
   const editor = useRef<CodeEditorHandle>(null);
   const [sql, setSql] = useState(document.text);
   const [savedSql, setSavedSql] = useState(document.text);
@@ -275,16 +272,7 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
         </Button>
       </Tooltip>
       <ToolbarDivider />
-      <label htmlFor={rowLimitId} className="whitespace-nowrap text-xs text-fg-muted">
-        Row limit
-      </label>
-      <Select id={rowLimitId} className="w-20 py-1 text-xs" value={rowLimit} onChange={(event) => setRowLimit(Number(event.target.value))}>
-        {ROW_LIMITS.map((limit) => (
-          <option key={limit} value={limit}>
-            {limit.toLocaleString("en-US")}
-          </option>
-        ))}
-      </Select>
+      <RowLimitInput value={rowLimit} onChange={setRowLimit} />
     </>
   );
 

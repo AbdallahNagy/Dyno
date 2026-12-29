@@ -6,13 +6,16 @@ namespace Dyno.Api.Tools.SqlQuery;
 /// </summary>
 public sealed record SqlQueryLimits
 {
-    public const int DefaultMaxRows = 5_000;
-    public const int HighestMaxRows = 10_000;
+    public const int DefaultMaxRows = 1_000;
+    public const int HighestMaxRows = 100_000;
 
     public static SqlQueryLimits Default { get; } = new();
 
-    /// <summary>Records read from Dataverse.</summary>
-    public int RecordsRead { get; init; } = 100_000;
+    /// <summary>
+    /// Records read from Dataverse. One page of 5,000 more than the highest row limit, because only the next page shows
+    /// that a table has more rows than that.
+    /// </summary>
+    public int RecordsRead { get; init; } = HighestMaxRows + 5_000;
     public int Requests { get; init; } = 500;
     public TimeSpan RunTime { get; init; } = TimeSpan.FromMinutes(5);
     /// <summary>A loop can return any number of result sets.</summary>

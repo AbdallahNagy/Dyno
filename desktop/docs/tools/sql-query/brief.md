@@ -380,7 +380,7 @@ Scope is the capability list in `### What it does`, cut to the read-only first v
 - **Toolbar, left:**
   - `Button` secondary `Show FetchXML`
   - `Button` secondary `Paste FetchXML`
-  - `Select` with the visible label `Row limit`: `1,000`, `5,000` (default) and `10,000`. It applies to each result set from the next run.
+  - `Row limit`: a number field, 1,000 by default and at most 100,000. It applies to each result set from the next run.
   - `Button` ghost, icon only (`RotateCw`), `aria-label` and `Tooltip` `Refresh tables and columns`. It clears remembered metadata for this environment, so a column added a minute ago can be queried and suggested. Success toast: `Tables and columns refreshed.`
 - **Toolbar, end:** `Button` primary `Run`. While a query runs, `Run` is disabled and a secondary `Cancel` appears to its left, so a double-click on `Run` cannot cancel.
 - **Footer:** one row in `text-xs text-fg-muted`.
@@ -519,7 +519,7 @@ Option A still holds. Where this section and the earlier ones disagree, follow t
 
 | Limit | Start with |
 |---|---|
-| Rows kept per result set | 5,000, or the user's choice up to 10,000 |
+| Rows kept per result set | 1,000, or any number the user types up to 100,000 |
 | Rows read per run | 100,000 |
 | Requests per run | 500 |
 | Run time | 5 minutes |
@@ -650,7 +650,7 @@ Where sections above disagree, these apply:
 #### Behavior taken from the brief
 
 - **Two layers keep it read-only.** A static check walks the parsed SQL and refuses everything it does not know, before anything is sent. INSERT, UPDATE and DELETE must name a temporary table or table variable directly, or an alias of a `#temp` table in the statement's own FROM that nothing else in the statement is called. No alias or `WITH` name may start with `#`. The adapter then allows only the listed read messages and the parameters a read needs. The first refusal or limit is final for the run, so `TRY...CATCH` cannot continue past it.
-- **Limits:** 1,000, 5,000 or 10,000 rows per result set; 100,000 records, 500 requests and 5 minutes per run; 100 result sets; 1,000 messages of up to 10,000 characters each and 1,000,000 together. A run keeps up to 200 MB of results. All finished runs together keep up to 400 MB, and those not read for longest go first. Reading 100,000 records of six columns with an in-memory sort took about 198 MB on fakes, so 100,000 stays.
+- **Limits:** 1,000 rows per result set, or any number up to 100,000; 105,000 records, 500 requests and 5 minutes per run; 100 result sets; 1,000 messages of up to 10,000 characters each and 1,000,000 together. A run keeps up to 200 MB of results. All finished runs together keep up to 400 MB, and those not read for longest go first. Reading 100,000 records of six columns with an in-memory sort took about 198 MB on fakes, so the limit stays near that. The 5,000 more are one page: at a row limit of 100,000, only the next page shows that there are more rows.
 - A result set is shown only when the engine finished it or the row limit ended it. Cancelled, stopped and failed ones are dropped.
 - The adapter waits out throttling, renews the token once, and keeps the original connection error. The token issued last is used, and one that Dataverse refused is replaced by any other.
 - **Cancel and the time limit hold from the start of a run**, also while the connection opens and while the engine plans. When the engine has not ended 3 seconds after a stop, the run ends without it.
@@ -771,7 +771,7 @@ The user asked for the look of SQL 4 CDS in Power Platform ToolBox (29 Dec 2026)
 
 #### Layout
 
-- Toolbar: Object Explorer on or off, **New Query**, open, save with **Save as…**, **Execute**, stop, **Convert** (SQL to FetchXML, FetchXML to SQL), **Format**, row limit. The credit is a link on the right.
+- Toolbar: Object Explorer on or off, **New Query**, open, save with **Save as…**, **Execute**, stop, **Convert** (SQL to FetchXML, FetchXML to SQL), **Format**, row limit (a field that takes any number up to 100,000). The credit is a link on the right.
 - **Execute** always has this name. With a selection it executes only that, and its tooltip says so. F5 and Ctrl+Enter do the same. Ctrl+N, Ctrl+O, Ctrl+S and Ctrl+Shift+S work by the place of the key, so they also work with an Arabic layout.
 - Left: the Object Explorer. Right: a strip of open queries, the editor, and the output tabs.
 - The state, rows and time of the query are in the app's status bar. The tool has no footer of its own.
@@ -783,6 +783,7 @@ Left out from Power Platform ToolBox: the connection picker (Dyno has its own), 
 
 - Each query keeps its SQL, undo steps, results and messages. One in the background goes on running.
 - A dot marks unsaved changes. Closing such a query asks whether to save. SQL that the tool wrote itself, such as a top 1,000, is not unsaved.
+- Closing the last query opens no other one. The query buttons go away, and **New Query**, open, and the top 1,000 rows of a table start the next one.
 - Closing the whole tool tab, or Dyno, does not ask. No Dyno tool has a guard for that yet.
 
 #### Object Explorer
@@ -825,4 +826,7 @@ Read-only, in the development build:
 - Every example in the help ran: `bin.account`, `metadata.attribute`, `lastxdays` with `equserid`. `[on]('2025-01-01')` ran too.
 - Format, one undo of it, F5, and closing an unsaved query worked. Both themes were looked at.
 - Saving through the Windows dialog wrote the file with its mark and line ends. Opening was checked in a smoke test that answers the dialog, not through the Windows dialog itself.
-- Not checked: an on-premises server, where the Recycle Bin folder should be missing.
+- Row limits of 37 and 2,750 stopped there. A limit of 100,000 showed all 61,368 rows of `solutioncomponent` in 6 seconds, and stopped a `UNION ALL` of it at 100,000 rows in 10 seconds. The grid still scrolled to the last row at once.
+- Closing the last query left none open, with the focus on **New Query**, and Ctrl+N opened one.
+- The user ran the tool on an on-premises server and reported that it works. What was run there is not recorded.
+- Not checked by itself: an on-premises server, where the Recycle Bin folder should be missing.

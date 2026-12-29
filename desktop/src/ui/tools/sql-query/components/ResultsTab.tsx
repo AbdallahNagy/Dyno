@@ -6,7 +6,7 @@ import { Alert, Button, EmptyState, Select, Spinner, useToast } from "../../../s
 import { readCsv, readRows } from "../api/sqlQueryApi";
 import type { SqlRun } from "../api/useSqlRun";
 import { isGone, problemOf } from "../model/problem";
-import { durationText, exportedText, progressText, rowsText, toTsv } from "../model/text";
+import { durationText, exportedText, progressText, rowsText, toTsv, truncatedText } from "../model/text";
 import { ResultGrid } from "./ResultGrid";
 
 /** Marks the file as UTF-8, which Excel needs to show anything but plain English letters. */
@@ -66,7 +66,7 @@ function ResultSets({ run, progress, onExpired }: { run: SqlRun; progress: React
   const rows = useQuery({
     queryKey: ["sql-query", "rows", id, chosen],
     queryFn: () => readRows(run.connectionId, id, chosen),
-    // A finished result set never changes. Up to 10,000 rows are not worth keeping once the tab moves on.
+    // A finished result set never changes. Up to 100,000 rows are not worth keeping once the tab moves on.
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
@@ -142,7 +142,7 @@ function ResultSets({ run, progress, onExpired }: { run: SqlRun; progress: React
       </div>
       {set.truncated ? (
         <Alert tone="warn" className="m-2 shrink-0">
-          Stopped at {rowsText(set.rowCount)}. The query has more. Raise the row limit or add a WHERE clause.
+          {truncatedText(set.rowCount)}
         </Alert>
       ) : null}
       <div className="min-h-0 flex-1">

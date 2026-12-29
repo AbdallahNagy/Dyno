@@ -4,7 +4,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { bridgeErrorMessage } from "../../platform/bridgeErrorMessage";
 import { desktopBridge, type TextFile } from "../../platform/desktopBridge";
 import { useConnection, useTabConnection } from "../../shared/connections";
-import { Button, ToastProvider, Toolbar, ToolSurface, Tooltip, useToast } from "../../shared/ui";
+import { Button, EmptyState, ToastProvider, Toolbar, ToolSurface, Tooltip, useToast } from "../../shared/ui";
 import { CloseQueryModal } from "./components/CloseQueryModal";
 import { ObjectExplorer } from "./components/ObjectExplorer";
 import { type QueryDocument, QueryEditor, type QueryEditorHandle } from "./components/QueryEditor";
@@ -59,6 +59,12 @@ function SqlQueryPage() {
     editor.load(text, execute);
   };
 
+  const insert = (text: string, cursorBack: number) => {
+    const editor = shown();
+    if (editor) editor.insert(text, cursorBack);
+    else showToast("No query is open. Press New Query first.", "info");
+  };
+
   const open = async () => {
     try {
       const file = await desktopBridge.openTextFile("sql");
@@ -77,9 +83,9 @@ function SqlQueryPage() {
     setClosing(null);
     const index = documents.findIndex((document) => document.key === key);
     const left = documents.filter((document) => document.key !== key);
-    const next = left[index] ?? left[left.length - 1] ?? blank(++lastKey.current);
-    setDocuments(left.length > 0 ? left : [next]);
-    if (key === active) setActive(next.key);
+    const next = left[index] ?? left[left.length - 1];
+    setDocuments(left);
+    if (key === active && next) setActive(next.key);
   };
   const close = (key: number) => (unsaved.has(key) ? setClosing(key) : remove(key));
 
@@ -152,7 +158,7 @@ function SqlQueryPage() {
               <ObjectExplorer
                 connectionId={connectionId}
                 connectionName={connection?.displayName ?? "This environment"}
-                onInsert={(text, cursorBack) => shown()?.insert(text, cursorBack)}
+                onInsert={insert}
                 onSelectTop={(table) => show(selectTopSql(table), { execute: true })}
               />
             </Panel>
@@ -164,13 +170,22 @@ function SqlQueryPage() {
             />
           ) : null}
           <Panel id="sql-queries" minSize="40%" className="flex min-h-0 min-w-0 flex-col">
-            <QueryTabs
-              tabs={documents.map(({ key, name }) => ({ key, name, unsaved: unsaved.has(key) }))}
-              active={active}
-              panelId={panelId}
-              onSelect={setActive}
-              onClose={close}
-            />
+            {documents.length > 0 ? (
+              <QueryTabs
+                tabs={documents.map(({ key, name }) => ({ key, name, unsaved: unsaved.has(key) }))}
+                active={active}
+                panelId={panelId}
+                onSelect={setActive}
+                onClose={close}
+              />
+            ) : (
+              <EmptyState
+                className="h-full"
+                title="No query is open"
+                // Focused, so that the shortcuts still work after the last query closed.
+                action={<Button variant="secondary" autoFocus onClick={() => add()}>New Query</Button>}
+              />
+            )}
             <div className="relative min-h-0 flex-1">
               {documents.map((document) => (
                 <QueryEditor

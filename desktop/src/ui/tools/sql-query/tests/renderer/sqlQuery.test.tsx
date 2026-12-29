@@ -216,7 +216,7 @@ describe("SQL Query", () => {
     expect(within(second!).getByText("Adventure")).toHaveAttribute("title", "Adventure");
     expect(screen.getByText(/2 rows in 2\.3 s/, { selector: "[role=status]" })).toBeInTheDocument();
     await waitFor(() => expect(status()).toHaveTextContent("Query completed successfully · 2 rows · 2.3 s"));
-    expect(sidecar.started).toEqual([{ sql: "SELECT * FROM account", maxRows: 5000 }]);
+    expect(sidecar.started).toEqual([{ sql: "SELECT * FROM account", maxRows: 1000 }]);
 
     // Only the ID whose table is known can be opened.
     expect(screen.queryByRole("button", { name: /^22222222/ })).not.toBeInTheDocument();
@@ -233,11 +233,11 @@ describe("SQL Query", () => {
     httpServer.use(http.get(`${API}/queries/run-1/results/0.csv`, () => new HttpResponse("name\r\nContoso\r\nZoë\r\n", { headers: { "Content-Type": "text/csv" } })));
     const saveTextFile = vi.fn(async () => true);
     renderTool(dev.id, { saveTextFile });
-    fireEvent.change(screen.getByLabelText("Row limit"), { target: { value: "1000" } });
+    fireEvent.change(screen.getByLabelText("Row limit"), { target: { value: "2,500" } });
     await run("SELECT name FROM account");
 
     expect(await screen.findByText("Stopped at 2 rows. The query has more. Raise the row limit or add a WHERE clause.")).toBeInTheDocument();
-    expect(sidecar.started[0]!.maxRows).toBe(1000);
+    expect(sidecar.started[0]!.maxRows).toBe(2500);
     await waitFor(() => expect(status()).toHaveTextContent("Query completed, with more rows than the limit · 2 rows"));
 
     await waitFor(() => expect(button("Copy")).toBeEnabled());
@@ -288,7 +288,7 @@ describe("SQL Query", () => {
 
     fireEvent.click(button("Execute"));
 
-    await waitFor(() => expect(sidecar.started).toEqual([{ sql: "\n\nSELECT 2", maxRows: 5000 }]));
+    await waitFor(() => expect(sidecar.started).toEqual([{ sql: "\n\nSELECT 2", maxRows: 1000 }]));
     expect(await editor()).toHaveFocus();
   });
 
@@ -665,7 +665,7 @@ describe("queries and files", () => {
     expect(screen.getByRole("cell", { name: "Contoso" })).toBeInTheDocument();
     expect(sidecar.deleted).toEqual([]);
 
-    // A blank query closes without a question. The last one leaves a new blank one.
+    // A blank query closes without a question.
     fireEvent.click(button("Close Query 2"));
     expect(queryTabs()).toEqual(["Query 1"]);
   });
@@ -732,8 +732,63 @@ describe("queries and files", () => {
     fireEvent.click(button("Close Query 1"));
     dialog = await screen.findByRole("dialog", { name: "Save changes?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Don't save" }));
+    expect(await screen.findByText("No query is open")).toBeInTheDocument();
+  });
+
+  it("opens nothing by itself after the last query closed", async () => {
+    const sidecar = new FakeSidecar();
+    sidecar.answer(["x"]);
+    renderTool();
+    await editor();
+
+    fireEvent.click(button("Close Query 1"));
+    expect(screen.getByText("No query is open")).toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "Queries" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "SQL" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Execute" })).not.toBeInTheDocument();
+
+    // A name has nowhere to go, and says so.
+    await screen.findByRole("treeitem", { name: "Tables" });
+    expand("Tables");
+    fireEvent.doubleClick(row(/^account/));
+    expect(await screen.findByText("No query is open. Press New Query first.")).toBeInTheDocument();
+    expect(screen.getByText("No query is open")).toBeInTheDocument();
+
+    // The shortcuts still work.
+    expect(document.activeElement).toHaveTextContent("New Query");
+    fireEvent.keyDown(document.activeElement!, { key: "n", code: "KeyN", ctrlKey: true });
     expect(queryTabs()).toEqual(["Query 2"]);
     expect(codeEditorValue(await editor())).toBe("");
+
+    fireEvent.click(button("Close Query 2"));
+    fireEvent.click(button("Select Top 1000 Rows from account"));
+    expect(queryTabs()).toEqual(["Query 3"]);
+    await waitFor(() => expect(sidecar.started.map(({ sql }) => sql)).toEqual(["SELECT TOP 1000 *\nFROM account"]));
+  });
+
+  it("takes any row limit, and keeps the last one when the text is not a number", async () => {
+    const sidecar = new FakeSidecar();
+    sidecar.answer(["x"]);
+    renderTool();
+    setCodeEditorValue(await editor(), "SELECT 1");
+    await waitFor(() => expect(button("Execute")).toBeEnabled());
+    const limit = () => screen.getByLabelText("Row limit");
+    expect(limit()).toHaveValue("1,000");
+
+    // F5 uses the number while the cursor is still in the field.
+    fireEvent.change(limit(), { target: { value: "2750" } });
+    fireEvent.keyDown(limit(), { key: "F5" });
+    await waitFor(() => expect(sidecar.started.map(({ maxRows }) => maxRows)).toEqual([2750]));
+    fireEvent.blur(limit());
+    expect(limit()).toHaveValue("2,750");
+
+    fireEvent.change(limit(), { target: { value: "many" } });
+    fireEvent.blur(limit());
+    expect(limit()).toHaveValue("2,750");
+
+    fireEvent.change(limit(), { target: { value: "5000000" } });
+    fireEvent.keyDown(limit(), { key: "Enter" });
+    expect(limit()).toHaveValue("100,000");
   });
 
   it("says why a file could not be opened or saved", async () => {
