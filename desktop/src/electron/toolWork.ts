@@ -19,6 +19,14 @@ export interface ToolWork {
   data: unknown;
 }
 
+function inDataFolder(change: () => void): void {
+  try {
+    change();
+  } catch (error) {
+    throw plainFileError(error, "Dyno's data folder");
+  }
+}
+
 export function createToolWorkStore(folder: string, now: () => number = Date.now) {
   const pathOf = (toolId: string, id: string) => join(folder, toolId, id + EXTENSION);
 
@@ -44,15 +52,11 @@ export function createToolWorkStore(folder: string, now: () => number = Date.now
 
     save(toolId: string, id: string, connectionId: string | null, data: unknown): void {
       if ((JSON.stringify(data) ?? "").length > MAX_CHARACTERS) throw new Error("This is larger than 20 MB.");
-      try {
-        writeJsonFile(pathOf(toolId, id), { savedAt: now(), connectionId, data });
-      } catch (error) {
-        throw plainFileError(error, "Dyno's data folder");
-      }
+      inDataFolder(() => writeJsonFile(pathOf(toolId, id), { savedAt: now(), connectionId, data }));
     },
 
     remove(toolId: string, id: string): void {
-      rmSync(pathOf(toolId, id), { force: true });
+      inDataFolder(() => rmSync(pathOf(toolId, id), { force: true }));
     },
   };
 }

@@ -15,7 +15,7 @@ import { fakeToolWork } from "../../../../../../test/support/toolWork";
 import { legacyConnection } from "../../../../../../test/support/desktopBridge";
 import { httpServer } from "../../../../../../test/support/httpServer";
 import { renderWithProviders } from "../../../../../../test/support/render";
-import type { TextFile } from "../../../../platform/desktopBridge";
+import type { DesktopBridge, TextFile } from "../../../../platform/desktopBridge";
 import { ConnectionsProvider } from "../../../../shared/connections";
 import { StatusBarProvider, useStatusItems } from "../../../../shared/status";
 import ToolHost from "../../../../shell/tool-runtime/ToolHost";
@@ -908,6 +908,20 @@ describe("queries and files", () => {
     expect(codeEditorValue(await editor())).toBe("SELECT 4");
   });
 
+  it("knows a save that finished after the tool closed", async () => {
+    const writeTextFile = vi.fn(async () => "v3");
+    renderTool(dev.id, {
+      ...fakeToolWork({ version: 1, active: 0, queries: [{ name: "a.sql", fileId: "a", fileVersion: "v1", text: "SELECT 2", savedText: "SELECT 1", rowLimit: 1000 }] }),
+      reopenTextFile: async () => ({ id: "a", name: "a.sql", version: "v2", content: "SELECT 2" }),
+      writeTextFile,
+    });
+    expect(codeEditorValue(await editor())).toBe("SELECT 2");
+    expect(screen.queryByLabelText("Unsaved changes")).not.toBeInTheDocument();
+    setCodeEditorValue(await editor(), "SELECT 3");
+    await press("s", { ctrlKey: true });
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledWith("a", "SELECT 3", "v2"));
+  });
+
   it("does not wait long for a file on a slow drive", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -986,6 +1000,74 @@ describe("queries and files", () => {
     await act(async () => finish());
     await waitFor(() => expect(writeTextFile.mock.calls).toEqual([["file-1", "SELECT 2", "v1"], ["file-1", "SELECT 3", "v2"]]));
     await waitFor(() => expect(screen.queryByLabelText("Unsaved changes")).not.toBeInTheDocument());
+  });
+
+  /** Opens a file whose first save ends only when the test says so. */
+  async function openSlowFile(bridge: Record<string, unknown> = {}) {
+    let finish!: () => void;
+    const writeTextFile = vi.fn<DesktopBridge["writeTextFile"]>(async () => "v9");
+    writeTextFile.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return "v2";
+    });
+    renderTool(dev.id, { openTextFile: async () => ({ id: "file-1", name: "accounts.sql", version: "v1", content: "SELECT 1" }), writeTextFile, ...bridge });
+    await editor();
+    fireEvent.click(button("Open a saved query"));
+    await waitFor(() => expect(queryTabs()).toEqual(["accounts.sql"]));
+    setCodeEditorValue(await editor(), "SELECT 2");
+    return { writeTextFile, finish: () => act(async () => finish()) };
+  }
+
+  it.each([
+    ["the user went on typing", "SELECT 3"],
+    ["the user only changed their mind", "SELECT 2"],
+  ])("keeps a query whose closing was cancelled while it was still saving, when %s", async (_name, text) => {
+    const { writeTextFile, finish } = await openSlowFile();
+    fireEvent.click(button("Close accounts.sql"));
+    const dialog = await screen.findByRole("dialog", { name: "Save changes?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledOnce());
+    expect(within(dialog).getByRole("button", { name: "Saving…" })).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    setCodeEditorValue(await editor(), text);
+    await finish();
+
+    expect(await screen.findByText("Saved accounts.sql.")).toBeInTheDocument();
+    expect(queryTabs()).toEqual(["accounts.sql"]);
+    expect(codeEditorValue(await editor())).toBe(text);
+  });
+
+  it("asks again about what was typed during a save that was to close the query", async () => {
+    const { writeTextFile, finish } = await openSlowFile();
+    fireEvent.click(button("Close accounts.sql"));
+    let dialog = await screen.findByRole("dialog", { name: "Save changes?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledOnce());
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    setCodeEditorValue(await editor(), "SELECT 3");
+    fireEvent.click(button("Close accounts.sql"));
+    await finish();
+
+    dialog = await screen.findByRole("dialog", { name: "Save changes?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("No query is open")).toBeInTheDocument();
+    expect(writeTextFile).toHaveBeenLastCalledWith("file-1", "SELECT 3", "v2");
+  });
+
+  it("can save as another file while the first one does not answer", async () => {
+    const { writeTextFile, finish } = await openSlowFile({ saveTextFileAs: async () => ({ id: "file-2", name: "copy.sql", version: "c1" }) });
+    await press("s", { ctrlKey: true });
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledOnce());
+    await press("s", { ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(queryTabs()).toEqual(["copy.sql"]));
+
+    // Later saves go to the new file, and the old one does not come back.
+    setCodeEditorValue(await editor(), "SELECT 3");
+    await press("s", { ctrlKey: true });
+    await waitFor(() => expect(writeTextFile).toHaveBeenLastCalledWith("file-2", "SELECT 3", "c1"));
+    await finish();
+    expect(queryTabs()).toEqual(["copy.sql"]);
+    expect(screen.queryByLabelText("Unsaved changes")).not.toBeInTheDocument();
   });
 
   it("shows a query as unsaved when another one replaced its file", async () => {

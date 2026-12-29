@@ -70,8 +70,8 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
   const editors = useRef(new Map<number, QueryEditorHandle>());
   const drafts = useRef(new Map<number, QueryDraft>());
   // A file dialog or a slow save can end long after it started. These say how things are by then.
-  const latest = useRef({ documents, active });
-  latest.current = { documents, active };
+  const latest = useRef({ documents, active, closing });
+  latest.current = { documents, active, closing };
   const shown = () => editors.current.get(latest.current.active);
   const hasChanges = (key: number) => {
     const draft = drafts.current.get(key);
@@ -150,6 +150,13 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
     drafts.current.delete(key);
     // The button that had the focus is gone, and the keys must go on working.
     shown()?.focus();
+  };
+  const saveAndClose = async (key: number) => {
+    const saved = await editors.current.get(key)?.save();
+    // A slow save leaves time to cancel and type on. Then the query stays.
+    if (latest.current.closing !== key) return;
+    if (!saved) setClosing(null);
+    else if (!hasChanges(key)) remove(key);
   };
   const close = (key: number) => (hasChanges(key) ? setClosing(key) : remove(key));
 
@@ -309,7 +316,7 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
           name={closingDocument.name}
           onCancel={() => setClosing(null)}
           onDiscard={() => remove(closingDocument.key)}
-          onSave={() => void editors.current.get(closingDocument.key)?.save().then((saved) => (saved ? remove(closingDocument.key) : setClosing(null)))}
+          onSave={() => saveAndClose(closingDocument.key)}
         />
       ) : null}
     </div>

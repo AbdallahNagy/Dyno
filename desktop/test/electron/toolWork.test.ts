@@ -1,7 +1,7 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createToolWorkStore, registerToolWorkIpc } from "../../src/electron/toolWork";
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown;
@@ -58,6 +58,16 @@ describe("saved work of tools", () => {
     call("tool-work-save", "sql-query", A, null, "small");
     expect(() => call("tool-work-save", "sql-query", A, null, "x".repeat(20_000_001))).toThrow(/20 MB/);
     expect(call("tool-work-list", "sql-query")).toMatchObject([{ data: "small" }]);
+  });
+
+  it("names no folders when the disk refuses", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // Folders are in the way of the files.
+    mkdirSync(join(folder, "sql-query", `${A}.json`), { recursive: true });
+    for (const change of [() => call("tool-work-save", "sql-query", A, null, 1), () => call("tool-work-remove", "sql-query", A)]) {
+      expect(change).toThrow(/^Dyno's data folder /);
+      expect(change).not.toThrow(folder);
+    }
   });
 
   it("takes only known tools and ids, from the main window", () => {

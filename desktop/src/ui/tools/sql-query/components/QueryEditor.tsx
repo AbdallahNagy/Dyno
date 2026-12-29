@@ -35,6 +35,8 @@ import { ToolbarDivider } from "./ToolbarDivider";
 
 const EXAMPLE = "SELECT TOP 10 name, createdon FROM account ORDER BY createdon DESC";
 
+const SLOW_SAVE_MS = 3_000;
+
 type OutputTab = "results" | "messages" | "fetchxml";
 
 /** One open query. All but the name and the file only say how it starts. */
@@ -149,8 +151,11 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
     try {
       let file: TextFile | null;
       if (document.fileId && !asNew) {
-        const version = await desktopBridge.writeTextFile(document.fileId, sql, document.fileVersion);
+        const slow = setTimeout(() => showToast(`Still saving ${document.name}. The drive is slow to answer.`, "info"), SLOW_SAVE_MS);
+        const version = await desktopBridge.writeTextFile(document.fileId, sql, document.fileVersion).finally(() => clearTimeout(slow));
         file = { id: document.fileId, name: document.name, version };
+        // Save as… has given the query another file in the meantime.
+        if (latest.current.document.fileId !== document.fileId) return true;
       } else {
         file = await desktopBridge.saveTextFileAs("sql", /\.sql$/i.test(document.name) ? document.name : `${document.name}.sql`, sql);
         if (!file) return false;
@@ -170,7 +175,13 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
   };
   // One after the other, so that pressing Ctrl+S again while a slow drive is still writing saves the newer text last.
   const lastSave = useRef<Promise<unknown>>(Promise.resolve());
-  const save = (asNew = false): Promise<boolean> => {
+  const save = async (asNew = false): Promise<boolean> => {
+    // This is the way out when the drive does not answer, so it does not wait, and later saves go to the new file.
+    if (asNew) {
+      const saved = await writeFile(true);
+      if (saved) lastSave.current = Promise.resolve();
+      return saved;
+    }
     const saving = lastSave.current.then(() => writeFile(asNew));
     lastSave.current = saving;
     return saving;

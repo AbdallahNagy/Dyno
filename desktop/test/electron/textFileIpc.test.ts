@@ -159,6 +159,25 @@ describe("text files", () => {
     expect(disk.get("a.sql")!.toString()).toBe("SELECT 'first'");
   });
 
+  it("reads a file again only after a save of it ended", async () => {
+    disk.set("a.sql", Buffer.from("SELECT 1"));
+    const { id, version } = await open("a.sql");
+    let finish!: () => void;
+    write.mockImplementationOnce(async (path, content) => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      disk.set(path, content);
+    });
+    const saving = call("text-file-save", id, "SELECT 2", version);
+    await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+    const opened = open("a.sql");
+    const reopened = call("text-file-reopen", id);
+    finish();
+
+    const saved = await saving;
+    expect(await opened).toMatchObject({ content: "SELECT 2", version: saved });
+    expect(await reopened).toMatchObject({ content: "SELECT 2", version: saved });
+  });
+
   it("keeps a file it cannot reach now, and names no folders in errors", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     disk.set("D:\\secret folder\\a.sql", Buffer.from("SELECT 1"));

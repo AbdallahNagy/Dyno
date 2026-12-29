@@ -136,18 +136,19 @@ export function registerTextFileIpc(deps: TextFileIpcDeps) {
   const bytesOf = (file: Omit<KnownFile, "id">, content: string) =>
     encode(content.replace(/\r\n?|\n/g, file.lineEnd), file.encoding);
 
-  // Two saves of one file must not run at the same time, or the older text could land last.
-  const writing = new Map<string, Promise<unknown>>();
+  // One thing at a time for each file. Otherwise older text could land last, or a read could bring back what a save has
+  // just replaced.
+  const busy = new Map<string, Promise<unknown>>();
   const inTurn = async <T>(path: string, work: () => Promise<T>): Promise<T> => {
     const key = path.toLowerCase();
-    const turn = (writing.get(key) ?? Promise.resolve()).then(work, work);
-    writing.set(key, turn);
+    const turn = (busy.get(key) ?? Promise.resolve()).then(work, work);
+    busy.set(key, turn);
     try {
       return await turn;
     } catch (error) {
       throw plainFileError(error, basename(path));
     } finally {
-      if (writing.get(key) === turn) writing.delete(key);
+      if (busy.get(key) === turn) busy.delete(key);
     }
   };
 
@@ -160,11 +161,7 @@ export function registerTextFileIpc(deps: TextFileIpcDeps) {
     });
     const path = result.filePaths[0];
     if (result.canceled || !path) return null;
-    try {
-      return await read(path);
-    } catch (error) {
-      throw plainFileError(error, basename(path));
-    }
+    return inTurn(path, () => read(path));
   });
 
   // For work that goes on in a later session. Null when the file is gone or was never picked.
@@ -172,12 +169,11 @@ export function registerTextFileIpc(deps: TextFileIpcDeps) {
     mainWindowFor(event);
     const file = typeof id === "string" ? files.get(id) : undefined;
     if (!file) return null;
-    try {
-      return await read(file.path);
-    } catch (error) {
-      if (isMissing(error)) return null;
-      throw plainFileError(error, basename(file.path));
-    }
+    return inTurn(file.path, () =>
+      read(file.path).catch((error: unknown) => {
+        if (isMissing(error)) return null;
+        throw error;
+      }));
   });
 
   // `version` is what the text was based on. Gives back the version it became.
