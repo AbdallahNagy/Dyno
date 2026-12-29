@@ -11,6 +11,7 @@ import {
   typeInCodeEditor,
   undoInCodeEditor,
 } from "../../../../../../test/support/codeEditor";
+import { fakeToolWork } from "../../../../../../test/support/toolWork";
 import { legacyConnection } from "../../../../../../test/support/desktopBridge";
 import { httpServer } from "../../../../../../test/support/httpServer";
 import { renderWithProviders } from "../../../../../../test/support/render";
@@ -85,14 +86,18 @@ function Statuses() {
 
 function Host({ connectionId }: { connectionId: string | null }) {
   const [connection, setConnection] = useState(connectionId);
+  const [open, setOpen] = useState(true);
   return (
     <ConnectionsProvider>
       <StatusBarProvider>
         <button onClick={() => setConnection(test.id)}>Use Test Org</button>
-        <ToolHost
-          tab={{ id: "sql-query-1", toolId: "sql-query", title: "SQL Query", connectionId: connection ?? "" }}
-          definition={sqlQueryTool}
-        />
+        <button onClick={() => setOpen(!open)}>{open ? "Close the tool" : "Open the tool"}</button>
+        {open ? (
+          <ToolHost
+            tab={{ id: "sql-query-1", toolId: "sql-query", title: "SQL Query", connectionId: connection ?? "" }}
+            definition={sqlQueryTool}
+          />
+        ) : null}
         <Statuses />
       </StatusBarProvider>
     </ConnectionsProvider>
@@ -186,6 +191,7 @@ describe("SQL Query", () => {
   it("credits SQL 4 CDS and links to it", async () => {
     const openExternalUrl = vi.fn(async () => undefined);
     renderTool(dev.id, { openExternalUrl });
+    await editor();
 
     fireEvent.click(button("SQL 4 CDS by Mark Carrington"));
     expect(openExternalUrl).toHaveBeenCalledWith("https://github.com/MarkMpn/Sql4Cds");
@@ -233,6 +239,7 @@ describe("SQL Query", () => {
     httpServer.use(http.get(`${API}/queries/run-1/results/0.csv`, () => new HttpResponse("name\r\nContoso\r\nZoë\r\n", { headers: { "Content-Type": "text/csv" } })));
     const saveTextFile = vi.fn(async () => true);
     renderTool(dev.id, { saveTextFile });
+    await editor();
     fireEvent.change(screen.getByLabelText("Row limit"), { target: { value: "2,500" } });
     await run("SELECT name FROM account");
 
@@ -757,13 +764,118 @@ describe("queries and files", () => {
     // The shortcuts still work.
     expect(document.activeElement).toHaveTextContent("New Query");
     fireEvent.keyDown(document.activeElement!, { key: "n", code: "KeyN", ctrlKey: true });
-    expect(queryTabs()).toEqual(["Query 2"]);
+    expect(queryTabs()).toEqual(["Query 1"]);
     expect(codeEditorValue(await editor())).toBe("");
 
-    fireEvent.click(button("Close Query 2"));
+    fireEvent.click(button("Close Query 1"));
     fireEvent.click(button("Select Top 1000 Rows from account"));
-    expect(queryTabs()).toEqual(["Query 3"]);
+    expect(queryTabs()).toEqual(["Query 1"]);
     await waitFor(() => expect(sidecar.started.map(({ sql }) => sql)).toEqual(["SELECT TOP 1000 *\nFROM account"]));
+  });
+
+  it("numbers a new query with the lowest free number", async () => {
+    renderTool();
+    await editor();
+    fireEvent.click(button("New Query"));
+    fireEvent.click(button("New Query"));
+    expect(queryTabs()).toEqual(["Query 1", "Query 2", "Query 3"]);
+
+    fireEvent.click(button("Close Query 2"));
+    fireEvent.click(button("New Query"));
+    expect(queryTabs()).toEqual(["Query 1", "Query 3", "Query 2"]);
+  });
+
+  it("renames a query on double-click, and suggests that name for the file", async () => {
+    const saveTextFileAs = vi.fn(async () => ({ id: "file-1", name: "accounts.sql" }));
+    renderTool(dev.id, { saveTextFileAs });
+    await editor();
+    const name = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Query name" });
+
+    fireEvent.doubleClick(screen.getByRole("tab", { name: "Query 1" }));
+    expect(name()).toHaveFocus();
+    expect([name().selectionStart, name().selectionEnd]).toEqual([0, 7]);
+    fireEvent.change(name(), { target: { value: "  Active   accounts " } });
+    fireEvent.keyDown(name(), { key: "Enter" });
+    expect(queryTabs()).toEqual(["Active accounts"]);
+
+    // Escape and an empty name keep the old one.
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Active accounts" }), { key: "F2" });
+    fireEvent.change(name(), { target: { value: "x" } });
+    fireEvent.keyDown(name(), { key: "Escape" });
+    expect(queryTabs()).toEqual(["Active accounts"]);
+    fireEvent.doubleClick(screen.getByRole("tab", { name: "Active accounts" }));
+    fireEvent.change(name(), { target: { value: " " } });
+    fireEvent.blur(name());
+    expect(queryTabs()).toEqual(["Active accounts"]);
+
+    fireEvent.click(button("Save query"));
+    await waitFor(() => expect(saveTextFileAs).toHaveBeenCalledWith("sql", "Active accounts.sql", ""));
+    await waitFor(() => expect(queryTabs()).toEqual(["accounts.sql"]));
+
+    // From now on it has the name of its file.
+    fireEvent.doubleClick(screen.getByRole("tab", { name: "accounts.sql" }));
+    expect(await screen.findByText("This query is the file accounts.sql. Use Save as… to give it another name.")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Query name" })).not.toBeInTheDocument();
+  });
+
+  it("brings the queries back when the tool opens again", async () => {
+    const sidecar = new FakeSidecar();
+    renderTool(dev.id, fakeToolWork());
+    setCodeEditorValue(await editor(), "SELECT 1");
+    fireEvent.change(screen.getByLabelText("Row limit"), { target: { value: "250" } });
+    fireEvent.click(button("New Query"));
+    fireEvent.doubleClick(screen.getByRole("tab", { name: "Query 2" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Query name" }), { target: { value: "Contacts" } });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Query name" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("tab", { name: /^Query 1/ }));
+
+    // At once: what was typed last must not be lost.
+    fireEvent.click(button("Close the tool"));
+    fireEvent.click(button("Open the tool"));
+    expect(codeEditorValue(await editor())).toBe("SELECT 1");
+    expect(queryTabs()).toEqual(["Query 1", "Contacts"]);
+    expect(screen.getByRole("tab", { name: /^Query 1/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByLabelText("Unsaved changes")).toHaveLength(1);
+    expect(screen.getByLabelText("Row limit")).toHaveValue("250");
+    // Opening must not run anything.
+    expect(sidecar.started).toEqual([]);
+
+    // Closed queries stay closed.
+    fireEvent.click(button("Close Contacts"));
+    fireEvent.click(button("Close Query 1"));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Don't save" }));
+    fireEvent.click(button("Close the tool"));
+    fireEvent.click(button("Open the tool"));
+    expect(codeEditorValue(await editor())).toBe("");
+    expect(queryTabs()).toEqual(["Query 1"]);
+  });
+
+  it("goes on with files, and keeps the text of one that is gone", async () => {
+    const files: Record<string, { id: string; name: string; content: string } | null> = {
+      same: { id: "same", name: "same.sql", content: "SELECT 'new on disk'" },
+      gone: null,
+    };
+    const query = (fileId: string, text: string, savedText: string) => ({ name: `${fileId}.sql`, fileId, text, savedText, rowLimit: 1000 });
+    const writeTextFile = vi.fn(async () => undefined);
+    renderTool(dev.id, {
+      ...fakeToolWork({ version: 1, active: 0, queries: [query("same", "SELECT 1", "SELECT 1"), query("gone", "SELECT 2", "SELECT 2"), query("changed", "SELECT 3b", "SELECT 3")] }),
+      reopenTextFile: async (id: string) => files[id] ?? null,
+      writeTextFile,
+    });
+
+    expect(codeEditorValue(await editor())).toBe("SELECT 'new on disk'");
+    const unsaved = () => screen.getAllByRole("tab").filter((tab) => within(tab).queryByLabelText("Unsaved changes")).map((tab) => tab.textContent);
+    expect(unsaved()).toEqual(["gone.sql", "changed.sql"]);
+
+    fireEvent.click(screen.getByRole("tab", { name: /^changed/ }));
+    await press("s", { ctrlKey: true });
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledWith("changed", "SELECT 3b"));
+  });
+
+  it("says when the queries cannot be kept", async () => {
+    renderTool(dev.id, { saveToolWork: async () => { throw new Error("Error invoking remote method 'tool-work-save': Error: ENOSPC: no space left on device"); } });
+    setCodeEditorValue(await editor(), "SELECT 1");
+    expect(await screen.findByText("Your queries could not be kept for next time. ENOSPC: no space left on device", undefined, { timeout: 3_000 })).toBeInTheDocument();
   });
 
   it("takes any row limit, and keeps the last one when the text is not a number", async () => {

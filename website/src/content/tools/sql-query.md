@@ -6,7 +6,7 @@ features:
   - Run SELECT statements with joins, grouping, subqueries, and temporary tables
   - Browse tables, columns, the recycle bin, and metadata in the Object Explorer, and double-click to insert a name
   - Get suggestions for tables, columns, joins, and functions as you type
-  - Keep several queries open, save them as .sql files, and format them
+  - Keep several queries open, find them again after a restart, save them as .sql files, and format them
   - Query tables, columns, and relationships through metadata tables
   - Export results to CSV or copy them to a spreadsheet
   - Convert SQL to FetchXML without running it, and FetchXML to SQL

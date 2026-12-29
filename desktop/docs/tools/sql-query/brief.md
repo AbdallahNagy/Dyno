@@ -784,7 +784,10 @@ Left out from Power Platform ToolBox: the connection picker (Dyno has its own), 
 - Each query keeps its SQL, undo steps, results and messages. One in the background goes on running.
 - A dot marks unsaved changes. Closing such a query asks whether to save. SQL that the tool wrote itself, such as a top 1,000, is not unsaved.
 - Closing the last query opens no other one. The query buttons go away, and **New Query**, open, and the top 1,000 rows of a table start the next one.
-- Closing the whole tool tab, or Dyno, does not ask. No Dyno tool has a guard for that yet.
+- A new query is called "Query" with the lowest number that no open query has.
+- A double-click on the name, or F2, renames a query. Save then suggests that name. A query that is a file has the name of its file, and **Save as…** gives it another one.
+- Closing the whole tool tab, or Dyno, does not ask, because nothing is lost. The queries come back the next time, with their names, files, row limits and unsaved changes. This uses the shared [saved work](../../saved-work.md) of Dyno. Results and messages are not kept, and nothing runs by itself.
+- A query without changes shows its file as it is on disk now. When the file is gone, its text stays as unsaved changes.
 
 #### Object Explorer
 
@@ -802,7 +805,7 @@ Left out from Power Platform ToolBox: the connection picker (Dyno has its own), 
 
 #### Files
 
-`textFileIpc.ts` opens and saves `.sql` files. The path never leaves the main process: the renderer gets a name and an id. A file keeps its encoding and line ends. A new file is UTF-8 with Windows line ends, and gets a byte order mark when it holds more than plain English letters, because SQL Server Management Studio needs it. A file that is not Unicode, or is larger than 5 MB, is refused with the reason.
+`textFileIpc.ts` opens and saves `.sql` files. The path never leaves the main process: the renderer gets a name and an id. A file keeps its encoding and line ends. A new file is UTF-8 with Windows line ends, and gets a byte order mark when it holds more than plain English letters, because SQL Server Management Studio needs it. A file that is not Unicode, or is larger than 5 MB, is refused with the reason. The main process remembers up to 500 files, so a query stays linked to its file after a restart. It refuses to save over a change that something else made to the file since.
 
 #### Shared changes
 
@@ -828,5 +831,6 @@ Read-only, in the development build:
 - Saving through the Windows dialog wrote the file with its mark and line ends. Opening was checked in a smoke test that answers the dialog, not through the Windows dialog itself.
 - Row limits of 37 and 2,750 stopped there. A limit of 100,000 showed all 61,368 rows of `solutioncomponent` in 6 seconds, and stopped a `UNION ALL` of it at 100,000 rows in 10 seconds. The grid still scrolled to the last row at once.
 - Closing the last query left none open, with the focus on **New Query**, and Ctrl+N opened one.
+- Closing Query 1 and pressing Ctrl+N gave Query 1 again. A renamed query and an unsaved one came back after closing and reopening the tool, without running. A second tool tab started fresh. Coming back after Dyno quits is covered by the smoke test.
 - The user ran the tool on an on-premises server and reported that it works. What was run there is not recorded.
 - Not checked by itself: an on-premises server, where the Recycle Bin folder should be missing.

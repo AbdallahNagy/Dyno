@@ -1,5 +1,31 @@
 import { describe, expect, it } from "vitest";
+import { blankQuery, nextQueryName, parseSavedQueries, toSavedQueries } from "../../model/queries";
 import { columnWidth, durationText, exportedText, parseRowLimit, progressText, rowsText, selectionSql, toTsv, truncatedText } from "../../model/text";
+
+describe("SQL Query's saved queries", () => {
+  const query = { ...blankQuery("Query 1"), text: "SELECT 1", rowLimit: 250 };
+
+  it("gives a new query the lowest free number", () => {
+    expect(nextQueryName([])).toBe("Query 1");
+    expect(nextQueryName(["Query 2", "accounts.sql"])).toBe("Query 1");
+    expect(nextQueryName(["Query 1", "query 2.sql", "Query 4"])).toBe("Query 3");
+  });
+
+  it("keeps nothing when every query is blank", () => {
+    expect(toSavedQueries([], -1)).toBeNull();
+    expect(toSavedQueries([blankQuery("Query 1"), blankQuery("Query 2")], 0)).toBeNull();
+    expect(toSavedQueries([blankQuery("Contacts")], 0)).not.toBeNull();
+  });
+
+  it("reads back what it wrote, and nothing else", () => {
+    const saved = toSavedQueries([query, blankQuery("Query 2")], 1);
+    expect(parseSavedQueries(JSON.parse(JSON.stringify(saved)))).toEqual({ queries: [query, blankQuery("Query 2")], active: 1 });
+    expect(parseSavedQueries({ version: 1, queries: [{ ...query, rowLimit: -1, fileId: 3 }], active: 9 })).toEqual({ queries: [{ ...query, rowLimit: 1_000 }], active: 0 });
+    for (const other of [null, undefined, "x", [], { version: 2, queries: [query] }, { version: 1, queries: [] }, { version: 1, queries: [{ ...query, text: 1 }] }]) {
+      expect(parseSavedQueries(other)).toBeNull();
+    }
+  });
+});
 
 describe("SQL Query text", () => {
   it("counts rows", () => {

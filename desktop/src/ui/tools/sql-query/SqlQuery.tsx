@@ -1,38 +1,50 @@
-import { useCallback, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { FilePlus2, FolderOpen, PanelLeft } from "lucide-react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { bridgeErrorMessage } from "../../platform/bridgeErrorMessage";
 import { desktopBridge, type TextFile } from "../../platform/desktopBridge";
 import { useConnection, useTabConnection } from "../../shared/connections";
+import { useSavedWork, type SavedWork } from "../../shared/workspace";
 import { Button, EmptyState, ToastProvider, Toolbar, ToolSurface, Tooltip, useToast } from "../../shared/ui";
+import { restoreQueries } from "./api/restoreQueries";
 import { CloseQueryModal } from "./components/CloseQueryModal";
 import { ObjectExplorer } from "./components/ObjectExplorer";
-import { type QueryDocument, QueryEditor, type QueryEditorHandle } from "./components/QueryEditor";
+import { type QueryDocument, type QueryDraft, QueryEditor, type QueryEditorHandle } from "./components/QueryEditor";
 import { QueryTabs } from "./components/QueryTabs";
 import { ToolbarDivider } from "./components/ToolbarDivider";
 import { selectTopSql } from "./model/explorer";
+import { blankQuery, cleanQueryName, nextQueryName, type SavedQueries, toSavedQueries } from "./model/queries";
 
 const ENGINE_URL = "https://github.com/MarkMpn/Sql4Cds";
 
 export default function SqlQuery() {
   return (
     <ToastProvider>
-      <SqlQueryPage />
+      <SavedQueriesLoader />
     </ToastProvider>
   );
 }
 
-const blank = (key: number): QueryDocument => ({ key, name: `Query ${key}`, fileId: null, text: "", execute: false });
+function SavedQueriesLoader() {
+  const { showToast } = useToast();
+  const work = useSavedWork<SavedQueries>({
+    restore: restoreQueries,
+    onSaveFailed: (error) => showToast(`Your queries could not be kept for next time. ${bridgeErrorMessage(error)}`, "error"),
+  });
+  return work ? <SqlQueryPage work={work} /> : null;
+}
 
-function SqlQueryPage() {
+function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
   const connectionId = useTabConnection().connectionId || null;
   const connection = useConnection(connectionId);
   const { showToast } = useToast();
   const [exploring, setExploring] = useState(true);
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
-  const lastKey = useRef(1);
-  const [documents, setDocuments] = useState<QueryDocument[]>(() => [blank(1)]);
-  const [active, setActive] = useState(1);
+  const [documents, setDocuments] = useState<QueryDocument[]>(() =>
+    (work.restored?.queries ?? [blankQuery(nextQueryName([]))]).map((query, key) => ({ ...query, key, execute: false })),
+  );
+  const lastKey = useRef(documents.length - 1);
+  const [active, setActive] = useState(work.restored?.active ?? 0);
   const [unsaved, setUnsaved] = useState<ReadonlySet<number>>(new Set());
   const [closing, setClosing] = useState<number | null>(null);
   const id = useId();
@@ -47,7 +59,13 @@ function SqlQueryPage() {
   const add = (start: { text?: string; execute?: boolean; file?: TextFile } = {}) => {
     const key = ++lastKey.current;
     const { text = "", execute = false, file } = start;
-    setDocuments((current) => [...current, { ...blank(key), text, execute, ...(file ? { name: file.name, fileId: file.id } : {}) }]);
+    setDocuments((current) => [
+      ...current,
+      {
+        ...blankQuery(file?.name ?? nextQueryName(current.map(({ name }) => name))),
+        key, execute, text, savedText: text, fileId: file?.id ?? null,
+      },
+    ]);
     setActive(key);
   };
 
@@ -89,7 +107,41 @@ function SqlQueryPage() {
   };
   const close = (key: number) => (unsaved.has(key) ? setClosing(key) : remove(key));
 
-  const handleUnsaved = useCallback((key: number, isUnsaved: boolean) => {
+  const canRename = (key: number) => {
+    const document = documents.find((item) => item.key === key);
+    if (!document?.fileId) return true;
+    showToast(`This query is the file ${document.name}. Use Save as… to give it another name.`, "info");
+    return false;
+  };
+  const rename = (key: number, typed: string) => {
+    const name = cleanQueryName(typed);
+    if (name) update(key, { name });
+  };
+
+  const drafts = useRef(new Map<number, QueryDraft>());
+  const latest = useRef({ documents, active });
+  latest.current = { documents, active };
+  const { changed } = work;
+  const keep = useCallback(
+    () =>
+      changed(() => {
+        const { documents: open, active: showing } = latest.current;
+        return toSavedQueries(
+          open.map(({ key, name, fileId, ...start }) => {
+            const { text, savedText, rowLimit } = drafts.current.get(key) ?? start;
+            return { name, fileId, text, savedText, rowLimit };
+          }),
+          open.findIndex(({ key }) => key === showing),
+        );
+      }),
+    [changed],
+  );
+  useEffect(keep, [keep, documents, active, connectionId]);
+
+  const handleDraft = useCallback((key: number, draft: QueryDraft) => {
+    drafts.current.set(key, draft);
+    keep();
+    const isUnsaved = draft.text !== draft.savedText;
     setUnsaved((current) => {
       if (current.has(key) === isUnsaved) return current;
       const next = new Set(current);
@@ -97,7 +149,7 @@ function SqlQueryPage() {
       else next.delete(key);
       return next;
     });
-  }, []);
+  }, [keep]);
 
   const handleKey = (event: KeyboardEvent) => {
     // A dialog's keys arrive here too, because it is part of the tool.
@@ -177,6 +229,8 @@ function SqlQueryPage() {
                 panelId={panelId}
                 onSelect={setActive}
                 onClose={close}
+                canRename={canRename}
+                onRename={rename}
               />
             ) : (
               <EmptyState
@@ -199,7 +253,7 @@ function SqlQueryPage() {
                   connectionId={connectionId}
                   active={document.key === active}
                   toolbar={toolbar}
-                  onUnsavedChange={handleUnsaved}
+                  onDraftChange={handleDraft}
                   onSaved={(key, file) => update(key, { name: file.name, fileId: file.id })}
                 />
               ))}

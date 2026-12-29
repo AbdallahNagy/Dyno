@@ -22,7 +22,8 @@ import {
 import { convertToFetchXml, formatSql, suggest } from "../api/sqlQueryApi";
 import { type SqlRun, useSqlRun } from "../api/useSqlRun";
 import { problemOf } from "../model/problem";
-import { DEFAULT_ROW_LIMIT, selectionSql, statusText } from "../model/text";
+import { isBlankQuery, type SavedQuery } from "../model/queries";
+import { selectionSql, statusText } from "../model/text";
 import type { FetchXmlToSql, SqlMessage } from "../model/types";
 import { type Conversion, FetchXmlTab } from "./FetchXmlTab";
 import { MessagesTab } from "./MessagesTab";
@@ -36,15 +37,14 @@ const EXAMPLE = "SELECT TOP 10 name, createdon FROM account ORDER BY createdon D
 
 type OutputTab = "results" | "messages" | "fetchxml";
 
-/** One open query. `text` and `execute` only say how it starts. */
-export interface QueryDocument {
+/** One open query. All but the name and the file only say how it starts. */
+export interface QueryDocument extends SavedQuery {
   key: number;
-  name: string;
-  /** Null until the query is saved as a file, or when it was not opened from one. */
-  fileId: string | null;
-  text: string;
   execute: boolean;
 }
+
+/** What the user can change inside the query. */
+export type QueryDraft = Pick<SavedQuery, "text" | "savedText" | "rowLimit">;
 
 /** What the tool can do to the query that is showing. */
 export interface QueryEditorHandle {
@@ -66,18 +66,18 @@ interface QueryEditorProps {
   active: boolean;
   /** Where the showing query puts its buttons. */
   toolbar: HTMLElement | null;
-  onUnsavedChange: (key: number, unsaved: boolean) => void;
+  onDraftChange: (key: number, draft: QueryDraft) => void;
   onSaved: (key: number, file: TextFile) => void;
 }
 
-export function QueryEditor({ ref, id, document, connectionId, active, toolbar, onUnsavedChange, onSaved }: QueryEditorProps) {
+export function QueryEditor({ ref, id, document, connectionId, active, toolbar, onDraftChange, onSaved }: QueryEditorProps) {
   const connection = useConnection(connectionId);
   const { showToast } = useToast();
   const editor = useRef<CodeEditorHandle>(null);
   const [sql, setSql] = useState(document.text);
-  const [savedSql, setSavedSql] = useState(document.text);
+  const [savedSql, setSavedSql] = useState(document.savedText);
   const [selection, setSelection] = useState<CodeSelection | null>(null);
-  const [rowLimit, setRowLimit] = useState(DEFAULT_ROW_LIMIT);
+  const [rowLimit, setRowLimit] = useState(document.rowLimit);
   const [tab, setTab] = useState<OutputTab>("results");
   const [errorLine, setErrorLine] = useState<number | null>(null);
   const [conversion, setConversion] = useState<Conversion | null>(null);
@@ -126,8 +126,10 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
   const failedLine = run?.error?.line ?? null;
   useEffect(() => setErrorLine(failedLine), [run?.id, run?.running, failedLine]);
 
-  const unsaved = sql !== savedSql;
-  useEffect(() => onUnsavedChange(document.key, unsaved), [onUnsavedChange, document.key, unsaved]);
+  useEffect(
+    () => onDraftChange(document.key, { text: sql, savedText: savedSql, rowLimit }),
+    [onDraftChange, document.key, sql, savedSql, rowLimit],
+  );
 
   // Runs once, after the query is on screen. The timer lets React's development double mount start only one.
   useEffect(() => {
@@ -162,7 +164,7 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
     execute: handleExecute,
     save,
     insert: (text, cursorBack) => editor.current?.insertWord(text, cursorBack),
-    isBlank: () => !hasSql && !unsaved && document.fileId === null,
+    isBlank: () => isBlankQuery({ ...document, text: sql, savedText: savedSql }),
     load: (text, runIt) => {
       setSql(text);
       setSavedSql(text);
