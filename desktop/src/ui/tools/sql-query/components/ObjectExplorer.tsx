@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronRight, CircleHelp, Columns3, Database, Folder, FolderOpen, Play, RotateCw, SquareFunction, Table2 } from "lucide-react";
 import { Button, cn, ContextMenu, EmptyState, type MenuItem, SearchInput, Tooltip, useToast } from "../../../shared/ui";
 import { useExplorer } from "../api/useExplorer";
-import { type ExplorerRow, type ExplorerTable, type FolderId, insertionOf } from "../model/explorer";
+import { type ExplorerRow, type ExplorerTable, type FolderId, insertionOf, rowPositions } from "../model/explorer";
 import { problemOf } from "../model/problem";
 import { ExplorerHelp } from "./ExplorerHelp";
 
@@ -81,6 +81,7 @@ function Explorer({ connectionId, connectionName, onInsert, onSelectTop, onHelp 
     estimateSize: () => ROW_HEIGHT,
     overscan: 20,
   });
+  const positions = useMemo(() => rowPositions(rows), [rows]);
   const visible = virtualize
     ? virtualizer.getVirtualItems().map(({ index }) => index)
     : rows.map((_row, index) => index);
@@ -165,7 +166,7 @@ function Explorer({ connectionId, connectionName, onInsert, onSelectTop, onHelp 
           aria-busy={busy}
           aria-activedescendant={selectedIndex >= 0 ? optionId(selectedIndex) : undefined}
           tabIndex={0}
-          className="min-h-0 flex-1 overflow-auto py-1 outline-none"
+          className="min-h-0 flex-1 overflow-auto py-1 focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-focus"
           onKeyDown={handleKey}
           onFocus={(event) => {
             if (event.target === event.currentTarget && selectedIndex < 0) setSelectedId(rows[0]?.id ?? null);
@@ -179,6 +180,8 @@ function Explorer({ connectionId, connectionName, onInsert, onSelectTop, onHelp 
                   key={row.id}
                   id={optionId(index)}
                   row={row}
+                  position={positions[index]!.position}
+                  setSize={positions[index]!.group.size}
                   top={index * ROW_HEIGHT}
                   selected={index === selectedIndex}
                   onSelect={() => setSelectedId(row.id)}
@@ -216,6 +219,8 @@ function parentOf(rows: ExplorerRow[], index: number): number {
 interface RowProps {
   id: string;
   row: ExplorerRow;
+  position: number;
+  setSize: number;
   top: number;
   selected: boolean;
   onSelect: () => void;
@@ -224,7 +229,7 @@ interface RowProps {
   onSelectTop?: () => void;
 }
 
-function Row({ id, row, top, selected, onSelect, onToggle, onActivate, onSelectTop }: RowProps) {
+function Row({ id, row, position, setSize, top, selected, onSelect, onToggle, onActivate, onSelectTop }: RowProps) {
   const expanded = "expanded" in row ? row.expanded : undefined;
   const Icon = iconOf(row);
   const Arrow = expanded ? ChevronDown : ChevronRight;
@@ -234,6 +239,8 @@ function Row({ id, row, top, selected, onSelect, onToggle, onActivate, onSelectT
       id={id}
       role="treeitem"
       aria-level={row.level}
+      aria-posinset={position}
+      aria-setsize={setSize}
       aria-expanded={expanded}
       aria-selected={selected}
       title={titleOf(row)}

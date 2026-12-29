@@ -105,7 +105,7 @@ describe("createPreloadApi", () => {
     ["listToolWork", ["sql-query"], "tool-work-list", ["sql-query"]],
     ["saveToolWork", ["sql-query", "w1", "c1", { a: 1 }], "tool-work-save", ["sql-query", "w1", "c1", { a: 1 }]],
     ["removeToolWork", ["sql-query", "w1"], "tool-work-remove", ["sql-query", "w1"]],
-    ["writeTextFile", ["file-1", "SELECT 1"], "text-file-save", ["file-1", "SELECT 1"]],
+    ["writeTextFile", ["file-1", "SELECT 1", "v1"], "text-file-save", ["file-1", "SELECT 1", "v1"]],
     ["saveTextFileAs", ["sql", "a.sql", "SELECT 1"], "text-file-save-as", ["sql", "a.sql", "SELECT 1"]],
     ["respondMcpApproval", ["req-1", true], "mcp-approval-respond", ["req-1", true]],
     ["getPendingMcpApproval", [], "mcp-approval-pending", []],

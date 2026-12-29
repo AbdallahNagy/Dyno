@@ -20,14 +20,26 @@ export interface SavedWork<T> {
   restored: T | null;
   /**
    * Call after every change. `take` is called when it is time to save, and when the tab or Dyno closes, so it must read
-   * current values from refs. Null means that there is nothing worth keeping.
+   * current values from refs. It returns JSON for `restore` to read, or null when there is nothing worth keeping.
    */
-  changed: (take: () => T | null) => void;
+  changed: (take: () => unknown) => void;
 }
 
 /** Work that an open tab has. Another tab must not open it too. */
 const inUse = new Set<string>();
+/** Counts how often a tab let go of its work. */
+let releases = 0;
 const claimOf = (toolId: string, id: string) => `${toolId}/${id}`;
+
+/** What is on disk, also when a tab is letting go of its work at this moment. */
+async function listWork(toolId: string): Promise<ToolWork[]> {
+  for (;;) {
+    const before = releases;
+    const works = await desktopBridge.listToolWork(toolId);
+    // That tab saved after this list was made, so the list still has its older work.
+    if (before === releases) return works;
+  }
+}
 
 /** Work from the same environment comes first, then the newest. */
 function inOrder(works: ToolWork[], connectionId: string | null): ToolWork[] {
@@ -48,14 +60,20 @@ export function useSavedWork<T>(options: SavedWorkOptions<T>): SavedWork<T> | nu
   useEffect(() => {
     let closed = false;
     let id: string | null = null;
-    /** What is on disk, null for nothing, undefined when unknown. */
+    /** What is on disk, as `textOf` gives it. Null for nothing, undefined when unknown. */
     let written: string | null | undefined = null;
     let failing = false;
-    let take: (() => T | null) | null = null;
+    let take: (() => unknown) | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
+    const textOf = (data: unknown) => JSON.stringify([latest.current.connectionId, data]);
+
+    // Only once: afterwards another tab may have the same work.
     const release = () => {
-      if (id) inUse.delete(claimOf(toolId, id));
+      if (!id) return;
+      inUse.delete(claimOf(toolId, id));
+      id = null;
+      releases++;
     };
 
     const flush = () => {
@@ -64,7 +82,7 @@ export function useSavedWork<T>(options: SavedWorkOptions<T>): SavedWork<T> | nu
       if (!id || !take) return;
       const data = take();
       const connection = latest.current.connectionId;
-      const text = data === null ? null : JSON.stringify([connection, data]);
+      const text = data === null ? null : textOf(data);
       if (text === written) return;
       written = text;
       const saving = data === null ? desktopBridge.removeToolWork(toolId, id) : desktopBridge.saveToolWork(toolId, id, connection, data);
@@ -83,21 +101,25 @@ export function useSavedWork<T>(options: SavedWorkOptions<T>): SavedWork<T> | nu
 
     const load = async () => {
       let restored: T | null = null;
-      const works = await desktopBridge.listToolWork(toolId).catch(() => []);
-      for (const candidate of inOrder(works, latest.current.connectionId)) {
+      const refused = new Set<string>();
+      while (restored === null) {
+        const works = await listWork(toolId).catch(() => []);
         if (closed) return;
-        if (inUse.has(claimOf(toolId, candidate.id))) continue;
+        const candidate = inOrder(works, latest.current.connectionId).find(
+          (work) => !refused.has(work.id) && !inUse.has(claimOf(toolId, work.id)),
+        );
+        if (!candidate) break;
         id = candidate.id;
         inUse.add(claimOf(toolId, id));
+        // Looking at work is no change, so it stays with its environment until there is one.
+        written = textOf(candidate.data);
         restored = await Promise.resolve(candidate.data).then((data) => latest.current.restore(data)).catch(() => null);
-        if (restored !== null) {
-          written = undefined;
-          break;
-        }
+        if (closed) return;
+        if (restored !== null) break;
+        refused.add(candidate.id);
+        written = null;
         release();
-        id = null;
       }
-      if (closed) return release();
       if (!id) {
         id = crypto.randomUUID();
         inUse.add(claimOf(toolId, id));

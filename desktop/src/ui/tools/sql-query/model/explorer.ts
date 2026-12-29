@@ -116,6 +116,16 @@ export function explorerRows({ rootLabel, objects, error, columns, expanded, fil
   return rows;
 }
 
+/** Where each row stands among the rows next to it. Only part of the tree is on the page, so a screen reader must be told. */
+export function rowPositions(rows: readonly ExplorerRow[]): { position: number; group: { size: number } }[] {
+  const groups: { size: number }[] = [];
+  return rows.map(({ level }) => {
+    groups.length = Math.min(groups.length, level + 1);
+    const group = (groups[level] ??= { size: 0 });
+    return { position: ++group.size, group };
+  });
+}
+
 /** What double-clicking the row puts into the query, or null for a row that is no object. */
 export function insertionOf(row: ExplorerRow): { text: string; cursorBack: number } | null {
   switch (row.kind) {

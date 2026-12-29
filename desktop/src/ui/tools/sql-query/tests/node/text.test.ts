@@ -21,6 +21,8 @@ describe("SQL Query's saved queries", () => {
     const saved = toSavedQueries([query, blankQuery("Query 2")], 1);
     expect(parseSavedQueries(JSON.parse(JSON.stringify(saved)))).toEqual({ queries: [query, blankQuery("Query 2")], active: 1 });
     expect(parseSavedQueries({ version: 1, queries: [{ ...query, rowLimit: -1, fileId: 3 }], active: 9 })).toEqual({ queries: [{ ...query, rowLimit: 1_000 }], active: 0 });
+    // The same text is written once.
+    expect(JSON.stringify(toSavedQueries([{ ...query, text: "SELECT 42", savedText: "SELECT 42" }], 0)).match(/SELECT 42/g)).toHaveLength(1);
     for (const other of [null, undefined, "x", [], { version: 2, queries: [query] }, { version: 1, queries: [] }, { version: 1, queries: [{ ...query, text: 1 }] }]) {
       expect(parseSavedQueries(other)).toBeNull();
     }

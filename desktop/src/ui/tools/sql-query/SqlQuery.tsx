@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { FilePlus2, FolderOpen, PanelLeft } from "lucide-react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { bridgeErrorMessage } from "../../platform/bridgeErrorMessage";
 import { desktopBridge, type TextFile } from "../../platform/desktopBridge";
 import { useConnection, useTabConnection } from "../../shared/connections";
 import { useSavedWork, type SavedWork } from "../../shared/workspace";
-import { Button, EmptyState, ToastProvider, Toolbar, ToolSurface, Tooltip, useToast } from "../../shared/ui";
+import { Button, EmptyState, Spinner, ToastProvider, Toolbar, ToolSurface, Tooltip, useToast } from "../../shared/ui";
 import { restoreQueries } from "./api/restoreQueries";
 import { CloseQueryModal } from "./components/CloseQueryModal";
 import { ObjectExplorer } from "./components/ObjectExplorer";
@@ -25,13 +26,30 @@ export default function SqlQuery() {
   );
 }
 
+const inFile = ({ id, name, version }: TextFile) => ({ fileId: id, name, fileVersion: version });
+
 function SavedQueriesLoader() {
   const { showToast } = useToast();
   const work = useSavedWork<SavedQueries>({
     restore: restoreQueries,
-    onSaveFailed: (error) => showToast(`Your queries could not be kept for next time. ${bridgeErrorMessage(error)}`, "error"),
+    onSaveFailed: (error) => showToast(`Your queries are not being kept for next time. ${bridgeErrorMessage(error)} Save them as files before you close this tab.`, "error"),
   });
-  return work ? <SqlQueryPage work={work} /> : null;
+  return work ? <SqlQueryPage work={work} /> : <Restoring />;
+}
+
+/** Only files on a slow drive take long enough to show it. */
+function Restoring() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(setSlow, 400, true);
+    return () => clearTimeout(timer);
+  }, []);
+  return slow ? (
+    <div role="status" className="flex flex-1 items-center justify-center gap-2 text-sm text-fg-muted">
+      <Spinner />
+      Opening your queries…
+    </div>
+  ) : null;
 }
 
 function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
@@ -50,7 +68,15 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
   const id = useId();
   const panelId = (key: number) => `${id}-query-${key}`;
   const editors = useRef(new Map<number, QueryEditorHandle>());
-  const shown = () => editors.current.get(active);
+  const drafts = useRef(new Map<number, QueryDraft>());
+  // A file dialog or a slow save can end long after it started. These say how things are by then.
+  const latest = useRef({ documents, active });
+  latest.current = { documents, active };
+  const shown = () => editors.current.get(latest.current.active);
+  const hasChanges = (key: number) => {
+    const draft = drafts.current.get(key);
+    return draft !== undefined && draft.text !== draft.savedText;
+  };
   const closingDocument = documents.find(({ key }) => key === closing);
 
   const update = (key: number, change: Partial<QueryDocument>) =>
@@ -63,7 +89,7 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
       ...current,
       {
         ...blankQuery(file?.name ?? nextQueryName(current.map(({ name }) => name))),
-        key, execute, text, savedText: text, fileId: file?.id ?? null,
+        key, execute, text, savedText: text, fileId: file?.id ?? null, fileVersion: file?.version ?? "",
       },
     ]);
     setActive(key);
@@ -73,7 +99,7 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
   const show = (text: string, { execute = false, file }: { execute?: boolean; file?: TextFile } = {}) => {
     const editor = shown();
     if (!editor?.isBlank()) return add({ text, execute, file });
-    if (file) update(active, { name: file.name, fileId: file.id });
+    if (file) update(latest.current.active, inFile(file));
     editor.load(text, execute);
   };
 
@@ -87,25 +113,45 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
     try {
       const file = await desktopBridge.openTextFile("sql");
       if (!file) return;
-      const known = documents.find((document) => document.fileId === file.id);
+      const known = latest.current.documents.find((document) => document.fileId === file.id);
       if (!known) return show(file.content, { file });
-      // Changes made here win over the file. Without any, the file may have changed on disk.
-      if (!unsaved.has(known.key)) editors.current.get(known.key)?.load(file.content, false);
       setActive(known.key);
+      if (known.fileVersion === file.version) return;
+      if (hasChanges(known.key)) {
+        return showToast(`${file.name} was changed since you opened it. Your own changes are still here. Use Save as… to keep both versions.`, "info");
+      }
+      update(known.key, inFile(file));
+      editors.current.get(known.key)?.load(file.content, false);
     } catch (error) {
       showToast(`The file could not be opened. ${bridgeErrorMessage(error)}`, "error");
     }
   };
 
-  const remove = (key: number) => {
-    setClosing(null);
-    const index = documents.findIndex((document) => document.key === key);
-    const left = documents.filter((document) => document.key !== key);
-    const next = left[index] ?? left[left.length - 1];
-    setDocuments(left);
-    if (key === active && next) setActive(next.key);
+  const handleSaved = (key: number, file: TextFile) => {
+    update(key, inFile(file));
+    // Save as… can replace the file of another open query, whose text is then in no file any more.
+    for (const other of latest.current.documents) {
+      if (other.key === key || other.fileId !== file.id) continue;
+      update(other.key, { fileId: null, fileVersion: "" });
+      editors.current.get(other.key)?.forgetSaved();
+    }
   };
-  const close = (key: number) => (unsaved.has(key) ? setClosing(key) : remove(key));
+
+  const remove = (key: number) => {
+    const { documents: open, active: showing } = latest.current;
+    const index = open.findIndex((document) => document.key === key);
+    const left = open.filter((document) => document.key !== key);
+    const next = left[index] ?? left[left.length - 1];
+    flushSync(() => {
+      setClosing(null);
+      setDocuments(left);
+      if (key === showing && next) setActive(next.key);
+    });
+    drafts.current.delete(key);
+    // The button that had the focus is gone, and the keys must go on working.
+    shown()?.focus();
+  };
+  const close = (key: number) => (hasChanges(key) ? setClosing(key) : remove(key));
 
   const canRename = (key: number) => {
     const document = documents.find((item) => item.key === key);
@@ -118,18 +164,15 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
     if (name) update(key, { name });
   };
 
-  const drafts = useRef(new Map<number, QueryDraft>());
-  const latest = useRef({ documents, active });
-  latest.current = { documents, active };
   const { changed } = work;
   const keep = useCallback(
     () =>
       changed(() => {
         const { documents: open, active: showing } = latest.current;
         return toSavedQueries(
-          open.map(({ key, name, fileId, ...start }) => {
+          open.map(({ key, name, fileId, fileVersion, ...start }) => {
             const { text, savedText, rowLimit } = drafts.current.get(key) ?? start;
-            return { name, fileId, text, savedText, rowLimit };
+            return { name, fileId, fileVersion, text, savedText, rowLimit };
           }),
           open.findIndex(({ key }) => key === showing),
         );
@@ -254,7 +297,7 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
                   active={document.key === active}
                   toolbar={toolbar}
                   onDraftChange={handleDraft}
-                  onSaved={(key, file) => update(key, { name: file.name, fileId: file.id })}
+                  onSaved={handleSaved}
                 />
               ))}
             </div>

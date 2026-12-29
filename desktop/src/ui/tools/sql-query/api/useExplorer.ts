@@ -55,7 +55,7 @@ export function useExplorer(connectionId: string, rootLabel: string) {
     setRefreshing(true);
     try {
       await refreshMetadata(connectionId);
-      await Promise.all(["objects", "columns"].map((kind) => queryClient.invalidateQueries({ queryKey: ["sql-query", kind, connectionId] })));
+      await Promise.all(["objects", "columns"].map((kind) => queryClient.invalidateQueries({ queryKey: ["sql-query", kind, connectionId] }, { throwOnError: true })));
     } finally {
       setRefreshing(false);
     }

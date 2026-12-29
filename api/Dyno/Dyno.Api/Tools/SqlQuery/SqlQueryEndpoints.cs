@@ -1,4 +1,6 @@
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using Dyno.Api.Filters;
 using Dyno.Api.Services;
 using Dyno.Api.Utils;
@@ -9,6 +11,15 @@ public static class SqlQueryEndpoints
 {
     /// <summary>A conversion or suggestion reads table definitions only, so it gets less than a query.</summary>
     private static readonly SqlQueryLimits ShortLimits = SqlQueryLimits.Default with { Requests = 200, RunTime = TimeSpan.FromMinutes(1) };
+
+    /// <summary>The SQL can no longer be stopped by then, but the user can go on.</summary>
+    private static readonly TimeSpan FormatTime = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Letters such as Arabic ones stay as they are. The default writes six characters for each, which makes a large
+    /// result several times bigger. The app reads this as JSON only, so nothing needs to be safe inside a web page.
+    /// </summary>
+    private static readonly JsonSerializerOptions PlainLetters = new(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static IServiceCollection AddSqlQuery(this IServiceCollection services) =>
         services.AddSingleton<SqlEnvironments>().AddSingleton<SqlQueryRuns>();
@@ -25,7 +36,7 @@ public static class SqlQueryEndpoints
 
         group.MapGet("/queries/{id:guid}", (Guid id, int? set, int? after, int? take, int? messagesAfter, HttpContext ctx, SqlQueryRuns runs) =>
             runs.Get(id, ctx.GetDataverseConnectionContext()) is { } run
-                ? Results.Ok(run.ToDto(messagesAfter ?? 0, set, after ?? 0, take ?? SqlQueryLimits.HighestMaxRows))
+                ? Results.Json(run.ToDto(messagesAfter ?? 0, set, after ?? 0, take ?? SqlQueryLimits.HighestMaxRows), PlainLetters)
                 : Results.NotFound());
 
         group.MapPost("/queries/{id:guid}/cancel", (Guid id, HttpContext ctx, SqlQueryRuns runs) =>
@@ -59,8 +70,15 @@ public static class SqlQueryEndpoints
         group.MapPost("/format", async (SqlTextBody body) =>
         {
             if (string.IsNullOrWhiteSpace(body.Sql)) return ToHttp(new SqlProblemDto(SqlProblemCode.Sql, "Enter a query."));
-            var (sql, problem) = await SqlThread.Run(() => SqlFormatter.Format(body.Sql));
-            return problem is null ? Results.Ok(new { sql }) : ToHttp(problem);
+            try
+            {
+                var (sql, problem) = await SqlThread.Run(() => SqlFormatter.Format(body.Sql)).WaitAsync(FormatTime);
+                return problem is null ? Results.Ok(new { sql }) : ToHttp(problem);
+            }
+            catch (TimeoutException)
+            {
+                return ToHttp(new SqlProblemDto(SqlProblemCode.Limit, "This SQL takes too long to format. Format a smaller part of it."));
+            }
         });
 
         group.MapGet("/objects", (HttpContext ctx, SqlEnvironments environments) =>

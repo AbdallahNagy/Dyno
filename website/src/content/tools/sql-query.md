@@ -17,7 +17,7 @@ features:
 
 SQL Query lets you query Dataverse and Dynamics 365 with the SQL you already know. Write a SELECT statement, press F5 or Ctrl+Enter, and read the result in a grid. Joins, `GROUP BY`, subqueries, common table expressions, and temporary tables all work, so you can answer in one query what would take several FetchXML queries and a spreadsheet.
 
-A script can hold several statements. Each one gets its own result set, and you can select part of the script to execute only that. An error names its line, and one click takes you there. While you type, the editor suggests tables, columns with their display names, and ready-made joins from the relationships in your environment.
+A script can hold several statements. Each one gets its own result set, and you can select part of the script to execute only that. An error names the line where the engine found it, or where its statement starts, and one click takes you there. While you type, the editor suggests tables, columns with their display names, and ready-made joins from the relationships in your environment.
 
 ## Find your way with the Object Explorer
 

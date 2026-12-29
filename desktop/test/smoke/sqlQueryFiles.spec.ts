@@ -1,5 +1,5 @@
 import { _electron as electron, expect, test, type ElectronApplication } from "@playwright/test";
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -85,6 +85,14 @@ test("saves a SQL query to a file, opens one, and has both back after a restart,
     await later.keyboard.press("Control+s");
     await expect(later.getByText("Saved accounts.sql.")).toBeVisible();
     expect(await readFile(saved, "utf8")).toBe("\uFEFFSELECT 1 -- عميل\r\nSELECT 2 -- more");
+
+    // Something else changes the file. Neither copy may be lost, and nothing half written stays in the folder.
+    await writeFile(saved, "SELECT 'theirs'");
+    await later.keyboard.type(" -- mine");
+    await later.keyboard.press("Control+s");
+    await expect(later.getByText(/accounts\.sql was changed since it was opened here\. Use Save as… to keep both versions\./)).toBeVisible();
+    expect(await readFile(saved, "utf8")).toBe("SELECT 'theirs'");
+    expect((await readdir(isolatedUserData.path)).filter((name) => name.includes(".sql"))).toEqual(["accounts.sql", "older.sql"]);
   } finally {
     try {
       await electronApp?.close();

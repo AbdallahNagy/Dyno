@@ -3,6 +3,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { basename } from "node:path";
 import type { BrowserWindow, FileFilter, IpcMain, IpcMainInvokeEvent, OpenDialogOptions, SaveDialogOptions } from "electron";
+import { plainFileError } from "./fileErrors.js";
 import { plainFileName } from "./fileNames.js";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -15,6 +16,11 @@ const KINDS: Record<string, FileFilter> = {
 export interface OpenedTextFile {
   id: string;
   name: string;
+  /**
+   * Says what the file held. Whoever saves gives back the version its text came from, so that a change made in the
+   * meantime is noticed, even when something else in Dyno has read the file again since.
+   */
+  version: string;
   /** Lines end with \n here, whatever the file uses. */
   content: string;
 }
@@ -31,7 +37,9 @@ export interface TextFileIpcDeps {
   known: { load(): unknown; save(files: KnownFile[]): void };
 }
 
-type Encoding = "utf8" | "utf8-bom" | "utf16le" | "utf16be";
+/** "utf8-auto" is a new or plain English file, which gets a mark once it holds other letters. "utf8" never gets one. */
+const ENCODINGS = ["utf8-auto", "utf8", "utf8-bom", "utf16le", "utf16be"] as const;
+type Encoding = (typeof ENCODINGS)[number];
 
 const MOST_KNOWN_FILES = 500;
 
@@ -40,31 +48,32 @@ export interface KnownFile {
   path: string;
   encoding: Encoding;
   lineEnd: "\n" | "\r\n";
-  /** What Dyno last read or wrote. Something else on disk is a change made elsewhere, which must not be lost. */
-  hash: string;
 }
 
-const hashOf = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+const versionOf = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+
+const isMissing = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code === "ENOENT";
 
 function isKnownFile(value: unknown): value is KnownFile {
   const file = value as Partial<KnownFile> | null;
   return (
     typeof file?.id === "string" &&
     typeof file.path === "string" &&
-    typeof file.hash === "string" &&
-    ["utf8", "utf8-bom", "utf16le", "utf16be"].includes(file.encoding as string) &&
+    (ENCODINGS as readonly unknown[]).includes(file.encoding) &&
     ["\n", "\r\n"].includes(file.lineEnd as string)
   );
 }
 
 const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf]);
+const isPlainEnglish = (text: string, bytes: Buffer) => bytes.length === text.length;
 
 function decode(bytes: Buffer): { text: string; encoding: Encoding } {
   if (bytes.subarray(0, 3).equals(UTF8_BOM)) return { text: bytes.toString("utf8", 3), encoding: "utf8-bom" };
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return { text: bytes.toString("utf16le", 2), encoding: "utf16le" };
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return { text: new TextDecoder("utf-16be").decode(bytes), encoding: "utf16be" };
   try {
-    return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes), encoding: "utf8" };
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return { text, encoding: isPlainEnglish(text, bytes) ? "utf8-auto" : "utf8" };
   } catch {
     // Guessing would show the wrong letters, and saving would then write them to the file.
     throw new Error("This file is not saved as Unicode. Save it as UTF-8 in the editor that made it, then open it again.");
@@ -79,10 +88,12 @@ function encode(text: string, encoding: Encoding): Buffer {
       return Buffer.from(`\uFEFF${text}`, "utf16le").swap16();
     case "utf8-bom":
       return Buffer.concat([UTF8_BOM, Buffer.from(text, "utf8")]);
-    default: {
+    case "utf8":
+      return Buffer.from(text, "utf8");
+    case "utf8-auto": {
       // Without the mark, SQL Server Management Studio reads letters such as Arabic ones as something else.
       const bytes = Buffer.from(text, "utf8");
-      return bytes.length === text.length ? bytes : Buffer.concat([UTF8_BOM, bytes]);
+      return isPlainEnglish(text, bytes) ? bytes : Buffer.concat([UTF8_BOM, bytes]);
     }
   }
 }
@@ -102,9 +113,9 @@ export function registerTextFileIpc(deps: TextFileIpcDeps) {
     return filter;
   };
   // One id per file, so that the renderer notices a file it already has open.
-  const remember = ({ path, encoding, lineEnd }: Omit<KnownFile, "id" | "hash">, bytes: Buffer) => {
+  const remember = ({ path, encoding, lineEnd }: Omit<KnownFile, "id">) => {
     const known = [...files.values()].find((file) => file.path.toLowerCase() === path.toLowerCase());
-    const file = { id: known?.id ?? randomUUID(), path, encoding, lineEnd, hash: hashOf(bytes) };
+    const file = { id: known?.id ?? randomUUID(), path, encoding, lineEnd };
     files.delete(file.id);
     files.set(file.id, file);
     try {
@@ -119,13 +130,25 @@ export function registerTextFileIpc(deps: TextFileIpcDeps) {
     if ((await deps.sizeOf(path)) > MAX_BYTES) throw new Error("This file is larger than 5 MB.");
     const bytes = await deps.read(path);
     const { text, encoding } = decode(bytes);
-    const id = remember({ path, encoding, lineEnd: text.includes("\n") && !text.includes("\r\n") ? "\n" : "\r\n" }, bytes);
-    return { id, name: basename(path), content: text.replace(/\r\n?/g, "\n") };
+    const id = remember({ path, encoding, lineEnd: text.includes("\n") && !text.includes("\r\n") ? "\n" : "\r\n" });
+    return { id, name: basename(path), version: versionOf(bytes), content: text.replace(/\r\n?/g, "\n") };
   };
-  const write = async (file: Omit<KnownFile, "id" | "hash">, content: string) => {
-    const bytes = encode(content.replace(/\r\n?|\n/g, file.lineEnd), file.encoding);
-    await deps.write(file.path, bytes);
-    return remember(file, bytes);
+  const bytesOf = (file: Omit<KnownFile, "id">, content: string) =>
+    encode(content.replace(/\r\n?|\n/g, file.lineEnd), file.encoding);
+
+  // Two saves of one file must not run at the same time, or the older text could land last.
+  const writing = new Map<string, Promise<unknown>>();
+  const inTurn = async <T>(path: string, work: () => Promise<T>): Promise<T> => {
+    const key = path.toLowerCase();
+    const turn = (writing.get(key) ?? Promise.resolve()).then(work, work);
+    writing.set(key, turn);
+    try {
+      return await turn;
+    } catch (error) {
+      throw plainFileError(error, basename(path));
+    } finally {
+      if (writing.get(key) === turn) writing.delete(key);
+    }
   };
 
   deps.ipcMain.handle("text-file-open", async (event, kind: unknown): Promise<OpenedTextFile | null> => {
@@ -137,7 +160,11 @@ export function registerTextFileIpc(deps: TextFileIpcDeps) {
     });
     const path = result.filePaths[0];
     if (result.canceled || !path) return null;
-    return read(path);
+    try {
+      return await read(path);
+    } catch (error) {
+      throw plainFileError(error, basename(path));
+    }
   });
 
   // For work that goes on in a later session. Null when the file is gone or was never picked.
@@ -147,32 +174,45 @@ export function registerTextFileIpc(deps: TextFileIpcDeps) {
     if (!file) return null;
     try {
       return await read(file.path);
-    } catch {
-      return null;
+    } catch (error) {
+      if (isMissing(error)) return null;
+      throw plainFileError(error, basename(file.path));
     }
   });
 
-  deps.ipcMain.handle("text-file-save", async (event, id: unknown, content: unknown): Promise<void> => {
+  // `version` is what the text was based on. Gives back the version it became.
+  deps.ipcMain.handle("text-file-save", async (event, id: unknown, content: unknown, version: unknown): Promise<string> => {
     mainWindowFor(event);
     const file = typeof id === "string" ? files.get(id) : undefined;
     if (!file || typeof content !== "string") throw new Error("This file is not open. Use Save as… instead.");
-    const onDisk = await deps.read(file.path).catch(() => null);
-    if (onDisk && hashOf(onDisk) !== file.hash) {
-      throw new Error(`${basename(file.path)} was changed outside Dyno. Use Save as… to keep both versions.`);
-    }
-    await write(file, content);
+    return inTurn(file.path, async () => {
+      const onDisk = await deps.read(file.path).catch((error: unknown) => {
+        // A file that is gone holds nothing to lose. One that cannot be read might.
+        if (isMissing(error)) return null;
+        throw error;
+      });
+      const bytes = bytesOf(file, content);
+      if (onDisk?.equals(bytes)) return versionOf(bytes);
+      if (onDisk && versionOf(onDisk) !== version) {
+        throw new Error(`${basename(file.path)} was changed since it was opened here. Use Save as… to keep both versions.`);
+      }
+      await deps.write(file.path, bytes);
+      return versionOf(bytes);
+    });
   });
 
   deps.ipcMain.handle(
     "text-file-save-as",
-    async (event, kind: unknown, suggestedName: unknown, content: unknown): Promise<{ id: string; name: string } | null> => {
+    async (event, kind: unknown, suggestedName: unknown, content: unknown): Promise<Omit<OpenedTextFile, "content"> | null> => {
       const window = mainWindowFor(event);
       const filter = filterFor(kind);
       if (typeof suggestedName !== "string" || typeof content !== "string") throw new Error("A file needs a name and text");
       const result = await deps.showSaveDialog(window, { defaultPath: plainFileName(suggestedName), filters: [filter] });
       if (result.canceled || !result.filePath) return null;
-      const path = result.filePath;
-      return { id: await write({ path, encoding: "utf8", lineEnd: "\r\n" }, content), name: basename(path) };
+      const file = { path: result.filePath, encoding: "utf8-auto", lineEnd: "\r\n" } as const;
+      const bytes = bytesOf(file, content);
+      await inTurn(file.path, () => deps.write(file.path, bytes));
+      return { id: remember(file), name: basename(file.path), version: versionOf(bytes) };
     },
   );
 }

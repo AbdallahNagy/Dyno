@@ -3,6 +3,7 @@
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from "electron";
+import { plainFileError } from "./fileErrors.js";
 import { readJsonFile, writeJsonFile } from "./jsonFile.js";
 
 const MAX_CHARACTERS = 20_000_000;
@@ -42,8 +43,12 @@ export function createToolWorkStore(folder: string, now: () => number = Date.now
     },
 
     save(toolId: string, id: string, connectionId: string | null, data: unknown): void {
-      if ((JSON.stringify(data) ?? "").length > MAX_CHARACTERS) throw new Error("There is too much to keep. The limit is 20 MB.");
-      writeJsonFile(pathOf(toolId, id), { savedAt: now(), connectionId, data });
+      if ((JSON.stringify(data) ?? "").length > MAX_CHARACTERS) throw new Error("This is larger than 20 MB.");
+      try {
+        writeJsonFile(pathOf(toolId, id), { savedAt: now(), connectionId, data });
+      } catch (error) {
+        throw plainFileError(error, "Dyno's data folder");
+      }
     },
 
     remove(toolId: string, id: string): void {

@@ -319,6 +319,39 @@ public sealed class SqlQueryEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task A_recycle_bin_that_could_not_be_read_is_reported_and_read_again()
+    {
+        _fake.RecycleBin = ["account"];
+        _fake.BeforeAnswer = request =>
+        {
+            if (request is RetrieveMultipleRequest) throw new HttpRequestException("offline");
+        };
+        Assert.Equal(HttpStatusCode.BadGateway, (await _http.GetAsync("/api/sql-query/objects")).StatusCode);
+
+        _fake.BeforeAnswer = null;
+        Assert.Equal([("account", "Account", "bin.account")], Tables(await Get("objects"), "recycleBin"));
+    }
+
+    [Fact]
+    public async Task A_metadata_table_that_does_not_exist_is_named()
+    {
+        var response = await _http.GetAsync("/api/sql-query/objects/columns?schema=metadata&table=nothing");
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal("There is no table metadata.nothing.", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task Rows_are_sent_with_their_letters_and_not_as_codes()
+    {
+        var id = (await Ok("queries", new { sql = "SELECT N'عميل <b> \"x\"' AS text" })).GetProperty("queryId").GetString()!;
+        var run = await Finished(id);
+
+        Assert.Equal("عميل <b> \"x\"", run.GetProperty("page").GetProperty("rows")[0][0].GetString());
+        Assert.Contains("عميل <b>", await _http.GetStringAsync($"/api/sql-query/queries/{id}?set=0"));
+    }
+
+    [Fact]
     public async Task Lists_the_columns_of_a_table_with_the_ones_the_engine_adds()
     {
         var columns = (await Get("objects/columns?table=account")).EnumerateArray()

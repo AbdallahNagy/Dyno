@@ -24,7 +24,10 @@ interface QueryTabsProps {
 export function QueryTabs({ tabs, active, panelId, onSelect, onClose, canRename, onRename }: QueryTabsProps) {
   const strip = useRef<HTMLDivElement>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
-  const focusTab = (key: number) => strip.current?.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus();
+  const tabOf = (key: number) => strip.current?.querySelector<HTMLElement>(`[data-key="${key}"]`);
+  const focusTab = (key: number) => tabOf(key)?.focus();
+  // A new query starts at the end, which many open queries can push out of sight.
+  useEffect(() => tabOf(active)?.parentElement?.scrollIntoView?.({ block: "nearest", inline: "nearest" }), [active]);
   const rename = (key: number) => {
     if (canRename(key)) setRenaming(key);
   };

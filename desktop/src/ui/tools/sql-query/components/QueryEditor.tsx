@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { ChevronDown, Play, Save, Square } from "lucide-react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { bridgeErrorMessage } from "../../../platform/bridgeErrorMessage";
@@ -55,6 +55,9 @@ export interface QueryEditorHandle {
   isBlank(): boolean;
   /** Shows other SQL instead, as if this query had just been opened with it. */
   load(text: string, execute: boolean): void;
+  /** Counts everything as unsaved, because the query's file now holds something else. */
+  forgetSaved(): void;
+  focus(): void;
 }
 
 interface QueryEditorProps {
@@ -139,25 +142,38 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const save = async (asNew = false) => {
+  const latest = useRef({ document, sql });
+  latest.current = { document, sql };
+  const writeFile = async (asNew: boolean) => {
+    const { document, sql } = latest.current;
     try {
+      let file: TextFile | null;
       if (document.fileId && !asNew) {
-        await desktopBridge.writeTextFile(document.fileId, sql);
-        showToast(`Saved ${document.name}.`, "success");
+        const version = await desktopBridge.writeTextFile(document.fileId, sql, document.fileVersion);
+        file = { id: document.fileId, name: document.name, version };
       } else {
-        const suggested = /\.sql$/i.test(document.name) ? document.name : `${document.name}.sql`;
-        const file = await desktopBridge.saveTextFileAs("sql", suggested, sql);
+        file = await desktopBridge.saveTextFileAs("sql", /\.sql$/i.test(document.name) ? document.name : `${document.name}.sql`, sql);
         if (!file) return false;
-        onSaved(document.key, file);
-        showToast(`Saved ${file.name}.`, "success");
       }
-      // What was written, which is not what is on screen when the user typed on.
-      setSavedSql(sql);
+      // At once, because the next save needs the new version.
+      flushSync(() => {
+        onSaved(document.key, file);
+        // What was written, which is not what is on screen when the user typed on.
+        setSavedSql(sql);
+      });
+      showToast(`Saved ${file.name}.`, "success");
       return true;
     } catch (error) {
       showToast(`The query could not be saved. ${bridgeErrorMessage(error)}`, "error");
       return false;
     }
+  };
+  // One after the other, so that pressing Ctrl+S again while a slow drive is still writing saves the newer text last.
+  const lastSave = useRef<Promise<unknown>>(Promise.resolve());
+  const save = (asNew = false): Promise<boolean> => {
+    const saving = lastSave.current.then(() => writeFile(asNew));
+    lastSave.current = saving;
+    return saving;
   };
 
   useImperativeHandle(ref, () => ({
@@ -172,6 +188,8 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
       if (runIt && connectionId) execute(text);
       else editor.current?.focus();
     },
+    forgetSaved: () => setSavedSql(""),
+    focus: () => editor.current?.focus(),
   }));
 
   const showFetchXml = async () => {
@@ -198,15 +216,13 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
     setTab("messages");
   };
 
-  const latestSql = useRef(sql);
-  latestSql.current = sql;
   const format = async () => {
     if (!connectionId || !hasSql) return;
     setFormatting(true);
     try {
       const formatted = await formatSql(connectionId, sql);
       // Whoever typed on in the meantime must not lose that.
-      if (latestSql.current === sql) editor.current?.replaceAll(formatted);
+      if (latest.current.sql === sql) editor.current?.replaceAll(formatted);
     } catch (error) {
       const { message, line } = problemOf(error);
       setErrorLine(line ?? null);

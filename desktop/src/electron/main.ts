@@ -47,6 +47,7 @@ import { loadBetaUpdatesEnabled, saveBetaUpdatesEnabled } from "./betaUpdates.js
 import { loadCrashReportsEnabled, saveCrashReportsEnabled } from "./crashReports.js";
 import { registerAppSettingsIpc } from "./appSettingsIpc.js";
 import { registerDialogIpc } from "./dialogIpc.js";
+import { replaceFile } from "./replaceFile.js";
 import { registerTextFileIpc } from "./textFileIpc.js";
 import { readJsonFile, writeJsonFile } from "./jsonFile.js";
 import { createToolWorkStore, registerToolWorkIpc } from "./toolWork.js";
@@ -452,7 +453,7 @@ app.whenReady().then(async () => {
     showSaveDialog: (window, options) => dialog.showSaveDialog(window, options),
     sizeOf: async (path) => (await stat(path)).size,
     read: (path) => readFile(path),
-    write: (path, content) => writeFile(path, content),
+    write: replaceFile,
     known: { load: () => readJsonFile(textFilesPath), save: (files) => writeJsonFile(textFilesPath, files) },
   });
 

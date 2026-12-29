@@ -171,7 +171,7 @@ export function createPreloadApi(ipcRenderer: PreloadIpcRenderer, argv: readonly
       ipcRenderer.invoke("dialog-save-text-file", suggestedName, content),
     openTextFile: (kind: string) => ipcRenderer.invoke("text-file-open", kind),
     reopenTextFile: (id: string) => ipcRenderer.invoke("text-file-reopen", id),
-    writeTextFile: (id: string, content: string) => ipcRenderer.invoke("text-file-save", id, content),
+    writeTextFile: (id: string, content: string, version: string) => ipcRenderer.invoke("text-file-save", id, content, version),
     saveTextFileAs: (kind: string, suggestedName: string, content: string) =>
       ipcRenderer.invoke("text-file-save-as", kind, suggestedName, content),
     listToolWork: (toolId: string) => ipcRenderer.invoke("tool-work-list", toolId),

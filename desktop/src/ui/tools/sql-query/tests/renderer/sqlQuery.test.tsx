@@ -15,6 +15,7 @@ import { fakeToolWork } from "../../../../../../test/support/toolWork";
 import { legacyConnection } from "../../../../../../test/support/desktopBridge";
 import { httpServer } from "../../../../../../test/support/httpServer";
 import { renderWithProviders } from "../../../../../../test/support/render";
+import type { TextFile } from "../../../../platform/desktopBridge";
 import { ConnectionsProvider } from "../../../../shared/connections";
 import { StatusBarProvider, useStatusItems } from "../../../../shared/status";
 import ToolHost from "../../../../shell/tool-runtime/ToolHost";
@@ -641,6 +642,27 @@ describe("Object Explorer", () => {
     expect(await screen.findByRole("treeitem", { name: "Tables" })).toBeInTheDocument();
   });
 
+  it("does not say that it refreshed when it did not", async () => {
+    renderTool();
+    await screen.findByRole("treeitem", { name: "Tables" });
+    httpServer.use(
+      http.post(`${API}/metadata/refresh`, () => new HttpResponse(null, { status: 204 })),
+      http.get(`${API}/objects`, () => HttpResponse.json({ code: "connection", message: "The server did not answer." }, { status: 502 })),
+    );
+    fireEvent.click(button("Refresh tables and columns"));
+    expect(await screen.findByText("The server did not answer.")).toBeInTheDocument();
+    expect(screen.queryByText("Tables and columns refreshed.")).not.toBeInTheDocument();
+  });
+
+  it("tells screen readers where a row stands", async () => {
+    renderTool();
+    await screen.findByRole("treeitem", { name: "Tables" });
+    expand("Tables");
+    const place = (name: string | RegExp) => ["aria-level", "aria-posinset", "aria-setsize"].map((attribute) => row(name).getAttribute(attribute));
+    expect(place(/^contact/)).toEqual(["3", "2", "2"]);
+    expect(place("Recycle Bin")).toEqual(["2", "2", "4"]);
+  });
+
   it("can be hidden, and explains itself", async () => {
     renderTool();
     fireEvent.click(await screen.findByRole("button", { name: "How to use the Object Explorer" }));
@@ -678,8 +700,8 @@ describe("queries and files", () => {
   });
 
   it("saves a query as a file, and after that to the same file", async () => {
-    const saveTextFileAs = vi.fn(async () => ({ id: "file-1", name: "accounts.sql" }));
-    const writeTextFile = vi.fn(async () => undefined);
+    const saveTextFileAs = vi.fn(async () => ({ id: "file-1", name: "accounts.sql", version: "v1" }));
+    const writeTextFile = vi.fn(async () => "v2");
     renderTool(dev.id, { saveTextFileAs, writeTextFile });
     setCodeEditorValue(await editor(), "SELECT 1");
     expect(screen.getByLabelText("Unsaved changes")).toBeInTheDocument();
@@ -692,16 +714,20 @@ describe("queries and files", () => {
 
     setCodeEditorValue(await editor(), "SELECT 2");
     await press("s", { ctrlKey: true });
-    await waitFor(() => expect(writeTextFile).toHaveBeenCalledWith("file-1", "SELECT 2"));
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledWith("file-1", "SELECT 2", "v1"));
     await waitFor(() => expect(screen.queryByLabelText("Unsaved changes")).not.toBeInTheDocument());
+
+    setCodeEditorValue(await editor(), "SELECT 3");
+    await press("s", { ctrlKey: true });
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledWith("file-1", "SELECT 3", "v2"));
 
     // The key's place on the keyboard counts, so this works while typing Arabic.
     fireEvent.keyDown(await editor(), { key: "س", code: "KeyS", ctrlKey: true, shiftKey: true });
-    await waitFor(() => expect(saveTextFileAs).toHaveBeenLastCalledWith("sql", "accounts.sql", "SELECT 2"));
+    await waitFor(() => expect(saveTextFileAs).toHaveBeenLastCalledWith("sql", "accounts.sql", "SELECT 3"));
   });
 
   it("opens a saved query, and shows one that is already open instead of opening it twice", async () => {
-    const openTextFile = vi.fn(async () => ({ id: "file-1", name: "accounts.sql", content: "SELECT 1\nFROM account" }));
+    const openTextFile = vi.fn(async () => ({ id: "file-1", name: "accounts.sql", version: "v1", content: "SELECT 1\nFROM account" }));
     renderTool(dev.id, { openTextFile });
     await editor();
 
@@ -719,7 +745,7 @@ describe("queries and files", () => {
   });
 
   it("asks before it drops changes", async () => {
-    const saveTextFileAs = vi.fn(async (): Promise<{ id: string; name: string } | null> => null);
+    const saveTextFileAs = vi.fn(async (): Promise<TextFile | null> => null);
     renderTool(dev.id, { saveTextFileAs });
     setCodeEditorValue(await editor(), "SELECT 1");
 
@@ -786,7 +812,7 @@ describe("queries and files", () => {
   });
 
   it("renames a query on double-click, and suggests that name for the file", async () => {
-    const saveTextFileAs = vi.fn(async () => ({ id: "file-1", name: "accounts.sql" }));
+    const saveTextFileAs = vi.fn(async () => ({ id: "file-1", name: "accounts.sql", version: "v1" }));
     renderTool(dev.id, { saveTextFileAs });
     await editor();
     const name = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Query name" });
@@ -851,15 +877,18 @@ describe("queries and files", () => {
   });
 
   it("goes on with files, and keeps the text of one that is gone", async () => {
-    const files: Record<string, { id: string; name: string; content: string } | null> = {
-      same: { id: "same", name: "same.sql", content: "SELECT 'new on disk'" },
+    const files: Record<string, (TextFile & { content: string }) | null> = {
+      same: { id: "same", name: "same.sql", version: "v9", content: "SELECT 'new on disk'" },
       gone: null,
     };
-    const query = (fileId: string, text: string, savedText: string) => ({ name: `${fileId}.sql`, fileId, text, savedText, rowLimit: 1000 });
-    const writeTextFile = vi.fn(async () => undefined);
+    const query = (fileId: string, text: string, savedText: string) => ({ name: `${fileId}.sql`, fileId, fileVersion: "v1", text, savedText, rowLimit: 1000 });
+    const writeTextFile = vi.fn(async () => "v2");
     renderTool(dev.id, {
-      ...fakeToolWork({ version: 1, active: 0, queries: [query("same", "SELECT 1", "SELECT 1"), query("gone", "SELECT 2", "SELECT 2"), query("changed", "SELECT 3b", "SELECT 3")] }),
-      reopenTextFile: async (id: string) => files[id] ?? null,
+      ...fakeToolWork({ version: 1, active: 0, queries: [query("same", "SELECT 1", "SELECT 1"), query("gone", "SELECT 2", "SELECT 2"), query("changed", "SELECT 3b", "SELECT 3"), query("offline", "SELECT 4", "SELECT 4")] }),
+      reopenTextFile: async (id: string) => {
+        if (id === "offline") throw new Error("offline.sql could not be reached (ETIMEDOUT).");
+        return files[id] ?? null;
+      },
       writeTextFile,
     });
 
@@ -869,13 +898,128 @@ describe("queries and files", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: /^changed/ }));
     await press("s", { ctrlKey: true });
-    await waitFor(() => expect(writeTextFile).toHaveBeenCalledWith("changed", "SELECT 3b"));
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledWith("changed", "SELECT 3b", "v1"));
+
+    // What is gone or out of reach is still the same file.
+    fireEvent.click(screen.getByRole("tab", { name: /^gone/ }));
+    await press("s", { ctrlKey: true });
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledWith("gone", "SELECT 2", "v1"));
+    fireEvent.click(screen.getByRole("tab", { name: "offline.sql" }));
+    expect(codeEditorValue(await editor())).toBe("SELECT 4");
+  });
+
+  it("does not wait long for a file on a slow drive", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderTool(dev.id, {
+        ...fakeToolWork({ version: 1, active: 0, queries: [{ name: "slow.sql", fileId: "slow", fileVersion: "v1", text: "SELECT 1", rowLimit: 1000 }] }),
+        reopenTextFile: () => new Promise(() => undefined),
+      });
+      expect(await screen.findByText("Opening your queries…")).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(codeEditorValue(await editor())).toBe("SELECT 1");
+      expect(screen.queryByLabelText("Unsaved changes")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("notices that an open file changed on disk", async () => {
+    let file = { id: "file-1", name: "accounts.sql", version: "v1", content: "SELECT 1" };
+    const writeTextFile = vi.fn(async () => "v3");
+    renderTool(dev.id, { openTextFile: async () => file, writeTextFile });
+    await editor();
+    fireEvent.click(button("Open a saved query"));
+    await waitFor(() => expect(queryTabs()).toEqual(["accounts.sql"]));
+
+    // Nothing was changed here, so the newer text takes its place.
+    file = { ...file, version: "v2", content: "SELECT 2" };
+    fireEvent.click(button("Open a saved query"));
+    await waitFor(async () => expect(codeEditorValue(await editor())).toBe("SELECT 2"));
+
+    setCodeEditorValue(await editor(), "SELECT 'mine'");
+    file = { ...file, version: "v3", content: "SELECT 'theirs'" };
+    fireEvent.click(button("Open a saved query"));
+    expect(await screen.findByText(/^accounts\.sql was changed since you opened it\. Your own changes are still here\./)).toBeInTheDocument();
+    expect(codeEditorValue(await editor())).toBe("SELECT 'mine'");
+    // Seeing the newer file is not the same as agreeing to replace it.
+    await press("s", { ctrlKey: true });
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledWith("file-1", "SELECT 'mine'", "v2"));
+  });
+
+  it("keeps what was typed while the file dialog was open", async () => {
+    let answer!: (file: TextFile & { content: string }) => void;
+    const file = { id: "file-1", name: "accounts.sql", version: "v1", content: "SELECT 1" };
+    const openTextFile = vi.fn(() => new Promise<TextFile & { content: string }>((resolve) => (answer = resolve)));
+    renderTool(dev.id, { openTextFile });
+    await editor();
+    fireEvent.click(button("Open a saved query"));
+    await waitFor(() => expect(openTextFile).toHaveBeenCalledOnce());
+    setCodeEditorValue(await editor(), "SELECT 'typed'");
+    await act(async () => answer(file));
+    expect(queryTabs()).toEqual(["Query 1", "accounts.sql"]);
+
+    fireEvent.click(button("Open a saved query"));
+    await waitFor(() => expect(openTextFile).toHaveBeenCalledTimes(2));
+    setCodeEditorValue(await editor(), "SELECT 'typed too'");
+    await act(async () => answer({ ...file, version: "v2", content: "SELECT 2" }));
+    expect(codeEditorValue(await editor())).toBe("SELECT 'typed too'");
+  });
+
+  it("saves twice in a row with the newest text and version", async () => {
+    let finish!: () => void;
+    const writeTextFile = vi.fn(async () => "v3");
+    writeTextFile.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return "v2";
+    });
+    renderTool(dev.id, { openTextFile: async () => ({ id: "file-1", name: "accounts.sql", version: "v1", content: "SELECT 1" }), writeTextFile });
+    await editor();
+    fireEvent.click(button("Open a saved query"));
+    await waitFor(() => expect(queryTabs()).toEqual(["accounts.sql"]));
+
+    setCodeEditorValue(await editor(), "SELECT 2");
+    await press("s", { ctrlKey: true });
+    setCodeEditorValue(await editor(), "SELECT 3");
+    await press("s", { ctrlKey: true });
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledOnce());
+    await act(async () => finish());
+    await waitFor(() => expect(writeTextFile.mock.calls).toEqual([["file-1", "SELECT 2", "v1"], ["file-1", "SELECT 3", "v2"]]));
+    await waitFor(() => expect(screen.queryByLabelText("Unsaved changes")).not.toBeInTheDocument());
+  });
+
+  it("shows a query as unsaved when another one replaced its file", async () => {
+    renderTool(dev.id, {
+      openTextFile: async () => ({ id: "file-1", name: "accounts.sql", version: "v1", content: "SELECT 1" }),
+      saveTextFileAs: async () => ({ id: "file-1", name: "accounts.sql", version: "v2" }),
+    });
+    await editor();
+    fireEvent.click(button("Open a saved query"));
+    await waitFor(() => expect(queryTabs()).toEqual(["accounts.sql"]));
+    await press("n", { ctrlKey: true });
+    setCodeEditorValue(await editor(), "SELECT 2");
+    await press("s", { ctrlKey: true });
+
+    await waitFor(() => expect(queryTabs()).toEqual(["accounts.sql", "accounts.sql"]));
+    const [replaced, saved] = screen.getAllByRole("tab", { name: /^accounts\.sql/ });
+    expect(within(replaced!).getByLabelText("Unsaved changes")).toBeInTheDocument();
+    expect(within(saved!).queryByLabelText("Unsaved changes")).not.toBeInTheDocument();
+  });
+
+  it("puts the cursor in the query that shows after another one closed", async () => {
+    renderTool();
+    setCodeEditorValue(await editor(), "SELECT 1");
+    fireEvent.click(button("New Query"));
+    button("Close Query 2").focus();
+    fireEvent.click(button("Close Query 2"));
+    expect(await editor()).toHaveFocus();
+    expect(codeEditorValue(await editor())).toBe("SELECT 1");
   });
 
   it("says when the queries cannot be kept", async () => {
-    renderTool(dev.id, { saveToolWork: async () => { throw new Error("Error invoking remote method 'tool-work-save': Error: ENOSPC: no space left on device"); } });
+    renderTool(dev.id, { saveToolWork: async () => { throw new Error("Error invoking remote method 'tool-work-save': Error: The disk is full."); } });
     setCodeEditorValue(await editor(), "SELECT 1");
-    expect(await screen.findByText("Your queries could not be kept for next time. ENOSPC: no space left on device", undefined, { timeout: 3_000 })).toBeInTheDocument();
+    expect(await screen.findByText("Your queries are not being kept for next time. The disk is full. Save them as files before you close this tab.", undefined, { timeout: 3_000 })).toBeInTheDocument();
   });
 
   it("takes any row limit, and keeps the last one when the text is not a number", async () => {
@@ -906,14 +1050,14 @@ describe("queries and files", () => {
   it("says why a file could not be opened or saved", async () => {
     renderTool(dev.id, {
       openTextFile: async () => { throw new Error("Error invoking remote method 'text-file-open': Error: This file is larger than 5 MB."); },
-      saveTextFileAs: async () => { throw new Error("Error invoking remote method 'text-file-save-as': Error: EACCES: permission denied"); },
+      saveTextFileAs: async () => { throw new Error("Error invoking remote method 'text-file-save-as': Error: accounts.sql is read-only, or you have no access to it."); },
     });
     setCodeEditorValue(await editor(), "SELECT 1");
 
     fireEvent.click(button("Open a saved query"));
     expect(await screen.findByText("The file could not be opened. This file is larger than 5 MB.")).toBeInTheDocument();
     fireEvent.click(button("Save query"));
-    expect(await screen.findByText("The query could not be saved. EACCES: permission denied")).toBeInTheDocument();
+    expect(await screen.findByText("The query could not be saved. accounts.sql is read-only, or you have no access to it.")).toBeInTheDocument();
     expect(screen.getByLabelText("Unsaved changes")).toBeInTheDocument();
   });
 

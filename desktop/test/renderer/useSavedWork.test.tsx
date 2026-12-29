@@ -8,6 +8,7 @@ import { fakeToolWork } from "../support/toolWork";
 
 const setText = new Map<string, (text: string) => void>();
 const onSaveFailed = vi.fn();
+let beforeRestore = async (): Promise<void> => undefined;
 
 function Editor({ name, work }: { name: string; work: SavedWork<string> }) {
   const [text, set] = useState(work.restored ?? "");
@@ -20,7 +21,13 @@ function Editor({ name, work }: { name: string; work: SavedWork<string> }) {
 }
 
 function Tool({ name }: { name: string }) {
-  const work = useSavedWork<string>({ restore: (data) => (typeof data === "string" ? data : null), onSaveFailed });
+  const work = useSavedWork<string>({
+    restore: async (data) => {
+      await beforeRestore();
+      return typeof data === "string" ? data : null;
+    },
+    onSaveFailed,
+  });
   return work ? <Editor name={name} work={work} /> : <p>Loading</p>;
 }
 
@@ -107,6 +114,66 @@ describe("useSavedWork", () => {
 
     full = false;
     await close();
+    expect(stored(store)).toEqual(["two@dev"]);
+  });
+
+  it("never gives two open tabs the same work, also when one closed while it was still loading", async () => {
+    const store = fakeToolWork("one");
+    const waiting: (() => void)[] = [];
+    beforeRestore = () => new Promise((resolve) => waiting.push(resolve));
+    const { rerender } = renderWithProviders(<Tabs open={["a@dev"]} />, { bridgeOverrides: store });
+    await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+    rerender(<Tabs open={["b@dev"]} />);
+    const before = waiting.length;
+    await waitFor(() => expect(waiting.length).toBeGreaterThan(before));
+    // "a" is gone and only now finds out. "b" has the work already.
+    await act(async () => waiting.splice(0, before).forEach((go) => go()));
+
+    beforeRestore = async () => undefined;
+    rerender(<Tabs open={["b@dev", "c@dev"]} />);
+    expect(await shown("c")).toBe("(blank)");
+    waiting.forEach((go) => go());
+    expect(await shown("b")).toBe("one");
+  });
+
+  it("gives a tab that opens while another closes what that one had last", async () => {
+    const store = fakeToolWork("old");
+    let hold: Promise<void> | null = null;
+    const listToolWork: typeof store.listToolWork = async (toolId) => {
+      const works = await store.listToolWork(toolId);
+      await hold;
+      return works;
+    };
+    const { rerender } = renderWithProviders(<Tabs open={["a@dev"]} />, { bridgeOverrides: { ...store, listToolWork } });
+    expect(await shown("a")).toBe("old");
+    type("a", "new");
+
+    let release!: () => void;
+    hold = new Promise((resolve) => (release = resolve));
+    rerender(<Tabs open={["a@dev", "b@dev"]} />);
+    await act(async () => undefined);
+    rerender(<Tabs open={["b@dev"]} />);
+    hold = null;
+    release();
+    expect(await shown("b")).toBe("new");
+  });
+
+  it("leaves work with its environment until something changes", async () => {
+    const store = fakeToolWork();
+    const { rerender } = renderWithProviders(<Tabs open={["a@qc"]} />, { bridgeOverrides: store });
+    await shown("a");
+    type("a", "one");
+    rerender(<Tabs open={[]} />);
+
+    rerender(<Tabs open={["b@dev"]} />);
+    expect(await shown("b")).toBe("one");
+    rerender(<Tabs open={[]} />);
+    expect(stored(store)).toEqual(["one@qc"]);
+
+    rerender(<Tabs open={["c@dev"]} />);
+    await shown("c");
+    type("c", "two");
+    rerender(<Tabs open={[]} />);
     expect(stored(store)).toEqual(["two@dev"]);
   });
 });

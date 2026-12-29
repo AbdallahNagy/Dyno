@@ -47,7 +47,8 @@ public static class SqlObjectExplorer
     public static IReadOnlyList<SqlExplorerColumnDto> Columns(SqlEnvironment environment, string? schema, string table)
     {
         var definition = schema == MetadataSchema
-            ? MetaMetadataCache.GetMetadata().First(known => known.LogicalName == table)
+            ? MetaMetadataCache.GetMetadata().FirstOrDefault(known => known.LogicalName == table)
+                ?? throw new InvalidOperationException($"There is no table {MetadataSchema}.{table}.")
             : ((IAttributeMetadataCache)environment.Metadata)[table];
         return definition.Attributes
             .Where(column => column.AttributeOf is null && column.IsValidForRead != false)
