@@ -87,7 +87,7 @@ export function createConnectionResolver(deps: ConnectionResolverDeps): Connecti
       }
       const wanted = name.trim().toLowerCase();
       let matches = all.filter((entry) => entry.displayName.toLowerCase() === wanted);
-      // "PL400 dev", "pl400-dev" and "PL400 / dev" all name "PL400 · dev": people and agents rarely type the dot.
+      // "AB400 dev", "ab400-dev" and "AB400 / dev" all name "AB400 · dev": people and agents rarely type the dot.
       if (matches.length === 0) matches = all.filter((entry) => looseName(entry.displayName) === looseName(name));
       if (matches.length !== 1) {
         throw new AgentToolError(
