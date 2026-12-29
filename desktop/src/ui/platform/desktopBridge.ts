@@ -160,6 +160,14 @@ export interface TextFile {
   name: string;
 }
 
+/** Unfinished work a tool tab left behind. Mirrors ToolWork in src/electron/toolWork.ts. */
+export interface ToolWork {
+  id: string;
+  savedAt: number;
+  connectionId: string | null;
+  data: unknown;
+}
+
 /** The MCP server's state for the Agents dialog. Mirrors McpStatusInfo in src/electron/mcp/mcpIpc.ts. */
 export interface McpStatusInfo {
   enabled: boolean;
@@ -325,10 +333,16 @@ export interface DesktopBridge {
   saveTextFile(suggestedName: string, content: string): Promise<boolean>;
   /** Asks for a file and reads it. `null` when the user cancels. The same file always has the same id. */
   openTextFile(kind: TextFileKind): Promise<TextFile & { content: string } | null>;
-  /** Writes to a file that was opened or saved before, in the encoding it had. */
+  /** Reads a file again that the user picked before, also in an earlier session. `null` when it is gone. */
+  reopenTextFile(id: string): Promise<TextFile & { content: string } | null>;
+  /** Writes to a file that was opened or saved before, in the encoding it had. Refuses when something else changed it. */
   writeTextFile(id: string, content: string): Promise<void>;
   /** Asks where to save the text, writes it there, and says which file it became. `null` when the user cancels. */
   saveTextFileAs(kind: TextFileKind, suggestedName: string, content: string): Promise<TextFile | null>;
+  /** What tabs of this tool left behind, newest first. Tools use `useSavedWork` from shared/workspace instead. */
+  listToolWork(toolId: string): Promise<ToolWork[]>;
+  saveToolWork(toolId: string, id: string, connectionId: string | null, data: unknown): Promise<void>;
+  removeToolWork(toolId: string, id: string): Promise<void>;
   /** An agent call needs the user's answer. */
   onMcpApprovalPresent(callback: (request: McpApprovalRequest) => void): () => void;
   /** An approval request was answered elsewhere or gave up; take its dialog down. */
@@ -425,8 +439,12 @@ export const desktopBridge: DesktopBridge = {
   chooseFolder: (title) => bridge().chooseFolder(title),
   saveTextFile: (suggestedName, content) => bridge().saveTextFile(suggestedName, content),
   openTextFile: (kind) => bridge().openTextFile(kind),
+  reopenTextFile: (id) => bridge().reopenTextFile(id),
   writeTextFile: (id, content) => bridge().writeTextFile(id, content),
   saveTextFileAs: (kind, suggestedName, content) => bridge().saveTextFileAs(kind, suggestedName, content),
+  listToolWork: (toolId) => bridge().listToolWork(toolId),
+  saveToolWork: (toolId, id, connectionId, data) => bridge().saveToolWork(toolId, id, connectionId, data),
+  removeToolWork: (toolId, id) => bridge().removeToolWork(toolId, id),
   onMcpApprovalPresent: (callback) => bridge().onMcpApprovalPresent(callback),
   onMcpApprovalDismiss: (callback) => bridge().onMcpApprovalDismiss(callback),
   respondMcpApproval: (id, allow) => bridge().respondMcpApproval(id, allow),

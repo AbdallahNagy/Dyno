@@ -48,6 +48,8 @@ import { loadCrashReportsEnabled, saveCrashReportsEnabled } from "./crashReports
 import { registerAppSettingsIpc } from "./appSettingsIpc.js";
 import { registerDialogIpc } from "./dialogIpc.js";
 import { registerTextFileIpc } from "./textFileIpc.js";
+import { readJsonFile, writeJsonFile } from "./jsonFile.js";
+import { createToolWorkStore, registerToolWorkIpc } from "./toolWork.js";
 import { BUILT_IN_TOOL_IDS } from "./communityTools/builtInToolIds.js";
 import { registerCommunityToolIpc } from "./communityTools/toolIpc.js";
 import { createToolStore } from "./communityTools/toolStore.js";
@@ -435,6 +437,14 @@ app.whenReady().then(async () => {
     writeText: (path, content) => writeFile(path, content, "utf-8"),
   });
 
+  registerToolWorkIpc({
+    ipcMain,
+    getMainWindow: () => mainWindow,
+    toolIds: BUILT_IN_TOOL_IDS,
+    store: createToolWorkStore(join(app.getPath("userData"), "tool-work")),
+  });
+
+  const textFilesPath = join(app.getPath("userData"), "text-files.json");
   registerTextFileIpc({
     ipcMain,
     getMainWindow: () => mainWindow,
@@ -443,6 +453,7 @@ app.whenReady().then(async () => {
     sizeOf: async (path) => (await stat(path)).size,
     read: (path) => readFile(path),
     write: (path, content) => writeFile(path, content),
+    known: { load: () => readJsonFile(textFilesPath), save: (files) => writeJsonFile(textFilesPath, files) },
   });
 
   const mainWindow = new BrowserWindow(getMainWindowOptions({

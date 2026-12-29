@@ -7,6 +7,7 @@ const handlers = new Map<string, Handler>();
 const disk = new Map<string, Buffer>();
 const mainContents = { id: 1 };
 let picked: string | null;
+let known: unknown;
 const showOpenDialog = vi.fn(async () => ({ canceled: picked === null, filePaths: picked === null ? [] : [picked] }));
 const showSaveDialog = vi.fn(async () => (picked === null ? { canceled: true } : { canceled: false, filePath: picked }));
 const sizeOf = vi.fn(async (path: string) => disk.get(path)!.length);
@@ -22,16 +23,23 @@ beforeEach(() => {
   disk.clear();
   vi.clearAllMocks();
   picked = null;
+  known = undefined;
+  start();
+});
+
+/** Also how a later session starts: only what was saved is left. */
+function start() {
   registerTextFileIpc({
     ipcMain: { handle: (channel: string, handler: Handler) => void handlers.set(channel, handler) } as never,
     getMainWindow: () => ({ webContents: mainContents }) as never,
     showOpenDialog,
     showSaveDialog,
     sizeOf,
-    read: async (path) => disk.get(path)!,
+    read: async (path) => disk.get(path) ?? Promise.reject(new Error("ENOENT")),
     write: async (path, content) => void disk.set(path, content),
+    known: { load: () => known, save: (files) => void (known = JSON.parse(JSON.stringify(files))) },
   });
-});
+}
 
 describe("text files", () => {
   it("opens a file by name, without its path, and saves it back", async () => {
@@ -88,6 +96,40 @@ describe("text files", () => {
     disk.set("a.sql", Buffer.from("SELECT 1"));
     const first = await open("a.sql");
     expect((await open("a.sql")).id).toBe(first.id);
+  });
+
+  it("goes on with a file in a later session", async () => {
+    disk.set("a.sql", Buffer.from("\uFEFFSELECT 1\n", "utf16le"));
+    const { id } = await open("a.sql");
+
+    start();
+    await expect(call("text-file-reopen", id)).resolves.toEqual({ id, name: "a.sql", content: "SELECT 1\n" });
+    await call("text-file-save", id, "SELECT 2\n");
+    expect(disk.get("a.sql")!.toString("utf16le")).toBe("\uFEFFSELECT 2\n");
+
+    disk.delete("a.sql");
+    await expect(call("text-file-reopen", id)).resolves.toBeNull();
+    await expect(call("text-file-reopen", "a.sql")).resolves.toBeNull();
+  });
+
+  it("does not write over a change that something else made", async () => {
+    disk.set("a.sql", Buffer.from("SELECT 1"));
+    const { id } = await open("a.sql");
+    disk.set("a.sql", Buffer.from("SELECT 'theirs'"));
+
+    await expect(call("text-file-save", id, "SELECT 'mine'")).rejects.toThrow("a.sql was changed outside Dyno. Use Save as… to keep both versions.");
+    expect(disk.get("a.sql")!.toString()).toBe("SELECT 'theirs'");
+
+    // A file that is gone holds nothing to lose.
+    disk.delete("a.sql");
+    await call("text-file-save", id, "SELECT 'mine'");
+    expect(disk.get("a.sql")!.toString()).toBe("SELECT 'mine'");
+  });
+
+  it("starts without files when what it remembered is damaged", async () => {
+    known = [{ id: "x", path: 1 }, null, { id: "y", path: "a.sql", hash: "h", encoding: "latin1", lineEnd: "\n" }];
+    start();
+    for (const id of ["x", "y"]) await expect(call("text-file-save", id, "x")).rejects.toThrow(/not open/);
   });
 
   it("does nothing when the user cancels", async () => {

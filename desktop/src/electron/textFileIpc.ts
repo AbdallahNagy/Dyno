@@ -1,6 +1,6 @@
 // IPC to open a text file and save it again, such as a .sql script. Only the main window may ask.
 // Paths stay here. The renderer gets a name to show and an id that only ever means the file the user picked.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { basename } from "node:path";
 import type { BrowserWindow, FileFilter, IpcMain, IpcMainInvokeEvent, OpenDialogOptions, SaveDialogOptions } from "electron";
 import { plainFileName } from "./fileNames.js";
@@ -27,15 +27,34 @@ export interface TextFileIpcDeps {
   sizeOf(path: string): Promise<number>;
   read(path: string): Promise<Buffer>;
   write(path: string, content: Buffer): Promise<void>;
+  /** The files of earlier sessions, so that saved work can go on with them. Newest last. */
+  known: { load(): unknown; save(files: KnownFile[]): void };
 }
 
 type Encoding = "utf8" | "utf8-bom" | "utf16le" | "utf16be";
 
-interface KnownFile {
+const MOST_KNOWN_FILES = 500;
+
+export interface KnownFile {
   id: string;
   path: string;
   encoding: Encoding;
   lineEnd: "\n" | "\r\n";
+  /** What Dyno last read or wrote. Something else on disk is a change made elsewhere, which must not be lost. */
+  hash: string;
+}
+
+const hashOf = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+
+function isKnownFile(value: unknown): value is KnownFile {
+  const file = value as Partial<KnownFile> | null;
+  return (
+    typeof file?.id === "string" &&
+    typeof file.path === "string" &&
+    typeof file.hash === "string" &&
+    ["utf8", "utf8-bom", "utf16le", "utf16be"].includes(file.encoding as string) &&
+    ["\n", "\r\n"].includes(file.lineEnd as string)
+  );
 }
 
 const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf]);
@@ -69,7 +88,8 @@ function encode(text: string, encoding: Encoding): Buffer {
 }
 
 export function registerTextFileIpc(deps: TextFileIpcDeps) {
-  const files = new Map<string, KnownFile>();
+  const loaded = deps.known.load();
+  const files = new Map((Array.isArray(loaded) ? loaded : []).filter(isKnownFile).map((file) => [file.id, file]));
 
   const mainWindowFor = (event: IpcMainInvokeEvent) => {
     const window = deps.getMainWindow();
@@ -82,14 +102,31 @@ export function registerTextFileIpc(deps: TextFileIpcDeps) {
     return filter;
   };
   // One id per file, so that the renderer notices a file it already has open.
-  const remember = (path: string, encoding: Encoding, lineEnd: KnownFile["lineEnd"]) => {
+  const remember = ({ path, encoding, lineEnd }: Omit<KnownFile, "id" | "hash">, bytes: Buffer) => {
     const known = [...files.values()].find((file) => file.path.toLowerCase() === path.toLowerCase());
-    const file = { id: known?.id ?? randomUUID(), path, encoding, lineEnd };
+    const file = { id: known?.id ?? randomUUID(), path, encoding, lineEnd, hash: hashOf(bytes) };
+    files.delete(file.id);
     files.set(file.id, file);
+    try {
+      deps.known.save([...files.values()].slice(-MOST_KNOWN_FILES));
+    } catch (error) {
+      // The file itself is fine. Only the next session will not know it.
+      console.error("Failed to remember an opened file:", error);
+    }
     return file.id;
   };
-  const write = (file: Omit<KnownFile, "id">, content: string) =>
-    deps.write(file.path, encode(content.replace(/\r\n?|\n/g, file.lineEnd), file.encoding));
+  const read = async (path: string): Promise<OpenedTextFile> => {
+    if ((await deps.sizeOf(path)) > MAX_BYTES) throw new Error("This file is larger than 5 MB.");
+    const bytes = await deps.read(path);
+    const { text, encoding } = decode(bytes);
+    const id = remember({ path, encoding, lineEnd: text.includes("\n") && !text.includes("\r\n") ? "\n" : "\r\n" }, bytes);
+    return { id, name: basename(path), content: text.replace(/\r\n?/g, "\n") };
+  };
+  const write = async (file: Omit<KnownFile, "id" | "hash">, content: string) => {
+    const bytes = encode(content.replace(/\r\n?|\n/g, file.lineEnd), file.encoding);
+    await deps.write(file.path, bytes);
+    return remember(file, bytes);
+  };
 
   deps.ipcMain.handle("text-file-open", async (event, kind: unknown): Promise<OpenedTextFile | null> => {
     const window = mainWindowFor(event);
@@ -100,16 +137,29 @@ export function registerTextFileIpc(deps: TextFileIpcDeps) {
     });
     const path = result.filePaths[0];
     if (result.canceled || !path) return null;
-    if ((await deps.sizeOf(path)) > MAX_BYTES) throw new Error("This file is larger than 5 MB.");
-    const { text, encoding } = decode(await deps.read(path));
-    const id = remember(path, encoding, text.includes("\n") && !text.includes("\r\n") ? "\n" : "\r\n");
-    return { id, name: basename(path), content: text.replace(/\r\n?/g, "\n") };
+    return read(path);
+  });
+
+  // For work that goes on in a later session. Null when the file is gone or was never picked.
+  deps.ipcMain.handle("text-file-reopen", async (event, id: unknown): Promise<OpenedTextFile | null> => {
+    mainWindowFor(event);
+    const file = typeof id === "string" ? files.get(id) : undefined;
+    if (!file) return null;
+    try {
+      return await read(file.path);
+    } catch {
+      return null;
+    }
   });
 
   deps.ipcMain.handle("text-file-save", async (event, id: unknown, content: unknown): Promise<void> => {
     mainWindowFor(event);
     const file = typeof id === "string" ? files.get(id) : undefined;
-    if (!file || typeof content !== "string") throw new Error("This file is not open");
+    if (!file || typeof content !== "string") throw new Error("This file is not open. Use Save as… instead.");
+    const onDisk = await deps.read(file.path).catch(() => null);
+    if (onDisk && hashOf(onDisk) !== file.hash) {
+      throw new Error(`${basename(file.path)} was changed outside Dyno. Use Save as… to keep both versions.`);
+    }
     await write(file, content);
   });
 
@@ -122,9 +172,7 @@ export function registerTextFileIpc(deps: TextFileIpcDeps) {
       const result = await deps.showSaveDialog(window, { defaultPath: plainFileName(suggestedName), filters: [filter] });
       if (result.canceled || !result.filePath) return null;
       const path = result.filePath;
-      const file = { path, encoding: "utf8", lineEnd: "\r\n" } as const;
-      await write(file, content);
-      return { id: remember(path, file.encoding, file.lineEnd), name: basename(path) };
+      return { id: await write({ path, encoding: "utf8", lineEnd: "\r\n" }, content), name: basename(path) };
     },
   );
 }

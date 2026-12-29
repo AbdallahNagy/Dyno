@@ -8,6 +8,7 @@
 - Publish status-bar content through `useToolStatus`; never manage status IDs manually.
 - Key connections by `id` and show `displayName` ("Organization · Environment"). Never show a connection id to the user.
 - Open Dataverse pages, such as a record or a solution, with `useOpenInBrowser` from `shared/connections`. It uses the browser and profile the user chose for the connection. Keep `openExternalUrl` for pages that do not belong to an environment.
+- Keep unfinished user work, such as unsaved text or a setup that takes effort, with `useSavedWork` from `shared/workspace`. Do not build another store or use `localStorage` for it. Never put credentials or Dataverse records in it. See [`desktop/docs/saved-work.md`](../../../docs/saved-work.md).
 - Do not access raw Electron APIs, shell contexts, or another tool's internals.
 - Promote code to `shared/` only when it is a shared domain contract or a proven reusable capability.
 - Preserve visible behavior while migrating an existing tool.
