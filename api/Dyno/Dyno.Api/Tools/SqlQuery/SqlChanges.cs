@@ -20,9 +20,10 @@ public enum SqlRowOutcome
 }
 
 /// <summary>
-/// The changes one run may make. Each statement is asked about with its exact number of rows. The user's answer opens
-/// Dataverse for that table, that operation and that many rows, and for nothing else. It also counts what became of
-/// each row, because the engine's own counts leave out rows whose answer never came.
+/// The changes one run may make. The user is asked once, before the first row is sent, and the answer is for the whole
+/// run. Dataverse still opens for one statement at a time: for its table, its operation and the rows it covers, and only
+/// when the script names it. It also counts what became of each row, because the engine's own counts leave out rows whose
+/// answer never came.
 /// </summary>
 public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string environmentUrl, SqlRunGuard guard, TimeProvider clock)
 {
@@ -40,6 +41,15 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
         public bool Ended;
         public int Settled => Changed + Missing + Unknown + (Refused ? 1 : 0);
         public string Name => displayName is null ? table : $"{displayName} ({table})";
+
+        /// <summary>Adds a statement that did the same to the same table.</summary>
+        public void Add(Change other)
+        {
+            rows += other.Rows;
+            Changed += other.Changed;
+            Missing += other.Missing;
+            Unknown += other.Unknown;
+        }
     }
 
     private const int MostCollisions = 5;
@@ -47,6 +57,7 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
     private readonly object _gate = new();
     private readonly List<Change> _changes = [];
     private Change? _open;
+    private bool _allowed;
     private bool _inFlight;
     private int _collisions;
     private bool _ownCount;
@@ -75,8 +86,8 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
     }
 
     /// <summary>
-    /// Waits until the user has allowed or refused the statement. Everything but a clear yes ends the whole script,
-    /// because later statements may build on this one.
+    /// Opens Dataverse for a statement. The first one that has rows waits until the user has allowed or refused the
+    /// changes of the script. Everything but a clear yes ends the whole script.
     /// </summary>
     public bool Ask(string operation, string table, string? displayName, int rows)
     {
@@ -94,9 +105,10 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
 
         var change = new Change(operation, table, displayName, named is [var only] ? only.Line : null, rows);
         // No rows, no question.
-        if (rows > 0 && !WaitForAnswer(change)) return false;
+        if (rows > 0 && !_allowed && !WaitForAnswer(change)) return false;
         lock (_gate)
         {
+            _allowed |= rows > 0;
             _open = change;
             _ownCount = true;
             _collisions = 0;
@@ -136,7 +148,7 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
         {
             if (_open is not { } change) return "The query tried to change data that nobody allowed, so Dyno stopped it.";
             if (SqlMessagePolicy.RefuseChange(request, change.Operation, change.Table) is { } refusal) return refusal;
-            if (change.Settled >= change.Rows) return "The query tried to change more rows than you allowed, so Dyno stopped it.";
+            if (change.Settled >= change.Rows) return "The query tried to change more rows than the statement covers, so Dyno stopped it.";
             // A stop that comes after this line finds the row in flight and waits for it.
             if (guard.Reason is { } reason) return reason.Message;
             _inFlight = true;
@@ -190,12 +202,13 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
     }
 
     /// <summary>
-    /// Ends the statement that was allowed last and reports its counts. No more rows are sent for it. A row still in
+    /// Ends the statement that is open and reports its counts. No more rows are sent for it. A row still in
     /// flight counts as unknown.
     /// </summary>
     public void Close()
     {
         Change? ended;
+        var (kind, text) = ("", "");
         lock (_gate)
         {
             ended = _open;
@@ -204,12 +217,21 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
             _inFlight = false;
             // Kept after a failure, whose count the engine reports next.
             if (ended is null) _ownCount = false;
-            else ended.Ended = true;
+            else
+            {
+                ended.Ended = true;
+                (kind, text) = Describe(ended);
+                // A script can hold thousands of statements, and every poll carries this list.
+                if (_changes.Find(change => change != ended && change.Operation == ended.Operation && change.Table == ended.Table) is { } before)
+                {
+                    before.Add(ended);
+                    _changes.Remove(ended);
+                }
+            }
         }
 
         if (ended is null) return;
         guard.PauseLimits(false);
-        var (kind, text) = Describe(ended);
         Report?.Invoke(kind, text);
     }
 
@@ -220,11 +242,17 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
             lock (_gate)
             {
                 return _asking is (var id, var change) && _answer is null && !guard.IsStopped
-                    ? new SqlConfirmationDto(id, change.Operation, change.Table, change.DisplayName, change.Rows, change.Line, environmentUrl)
+                    ? new SqlConfirmationDto(id, change.Operation, change.Table, change.DisplayName, change.Rows, change.Line, environmentUrl, OthersThan(change), planned.Any(other => other.CanRepeat))
                     : null;
             }
         }
     }
+
+    private List<SqlOtherChangeDto> OthersThan(Change change) =>
+        [.. planned
+            .GroupBy(other => (other.Operation, Table: other.Table.ToLowerInvariant()))
+            .Select(group => new SqlOtherChangeDto(group.Key.Operation, group.Key.Table, group.Count() - (group.Key.Operation == change.Operation && Same(group.Key.Table, change.Table) ? 1 : 0)))
+            .Where(other => other.Statements > 0)];
 
     /// <summary>Ends a statement that ran to its end. True when <see cref="Report"/> gave its count.</summary>
     public bool Complete()
@@ -269,8 +297,8 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
         return answer switch
         {
             true => true,
-            false => Stop(SqlStopKind.Cancelled, "Refused.", $"You did not allow {change.Operation} on {change.Name}. Dyno stopped the query before that statement changed anything."),
-            _ => Stop(SqlStopKind.Limit, $"Nobody answered for {guard.Limits.AnswerWait.TotalMinutes:0.#} minutes whether {change.Operation} on {change.Name} may run. Dyno stopped the query before that statement changed anything."),
+            false => Stop(SqlStopKind.Cancelled, "Refused.", $"You did not allow {change.Operation} on {change.Name}. Dyno stopped the query before it changed anything."),
+            _ => Stop(SqlStopKind.Limit, $"Nobody answered for {guard.Limits.AnswerWait.TotalMinutes:0.#} minutes whether {change.Operation} on {change.Name} may run. Dyno stopped the query before it changed anything."),
         };
     }
 

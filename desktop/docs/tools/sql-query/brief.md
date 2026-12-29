@@ -286,7 +286,7 @@ None covers SQL, so this is a new tool. In v1, convert and copy inside SQL 4 CDS
 
 **Phase 2, data changes** (built, see [Data changes](#data-changes))
 - INSERT, UPDATE and DELETE after the user turns on changes for that tab
-- Confirmation per statement with the exact count, table and environment, and a stronger step on production
+- One confirmation per execution with the exact count, table and environment, and a stronger step on production
 - WHERE required; plug-in bypass and bulk delete unavailable
 - Clear reporting of partial completion
 
@@ -847,7 +847,7 @@ INSERT, UPDATE and DELETE on Dataverse tables (29 Dec 2026). This replaces "read
 
 #### What Dataverse and the engine do
 
-- The engine raises `PreInsert`, `PreUpdate` and `PreDelete` after it has read every row the statement will change, and waits for the handler. The count in the question is therefore exact, and nothing has been sent yet.
+- The engine raises `PreInsert`, `PreUpdate` and `PreDelete` after it has read every row the statement will change, and waits for the handler. The count of the first change is therefore exact, and nothing has been sent yet. The counts of later statements can depend on the first, so nobody knows them at that moment.
 - With batches, the engine goes on after an error in UPDATE and DELETE, and counts too many rows for INSERT. Dyno sets `BatchSize = 1`: one Create, Update or Delete per row, stopping at the first row that fails. This also keeps `CreateMultiple`, `UpdateMultiple`, `DeleteMultiple` and `BulkDelete` out.
 - There is no transaction around a statement. Rows that were changed before an error or a stop stay changed.
 - The engine ignores "does not exist" errors of UPDATE and DELETE, and counts a change by fixed ID without looking whether the record is there. Dyno counts what Dataverse answered to each request. The same codes also stand for a missing record in a lookup. Dyno goes on only when the error names the row's own ID, and reports every other one as the error of that row.
@@ -859,20 +859,21 @@ INSERT, UPDATE and DELETE on Dataverse tables (29 Dec 2026). This replaces "read
 #### Safety
 
 1. **Before running** (`SqlStaticCheck`): changes must be allowed for this query, UPDATE and DELETE need WHERE, and the table and columns must not be refused. EXEC, message functions, `OPENROWSET`, `EXECUTE AS`, dynamic SQL and hints stay refused, so plug-ins cannot be bypassed. Nothing runs when any statement of the script is refused.
-2. **While running** (`SqlOrganizationService`, `SqlMessagePolicy`, `SqlChanges`): Create, Update, Delete and the one kind of `ExecuteTransaction` above pass only while a statement that the user confirmed is running, only for its operation and table, only as many times as the confirmed count, and only with known parameters. Everything else is refused, also inside a batch.
+2. **While running** (`SqlOrganizationService`, `SqlMessagePolicy`, `SqlChanges`): Create, Update, Delete and the one kind of `ExecuteTransaction` above pass only after the user confirmed the run, only while a statement that the script names is running, only for its operation and table, only as many times as the rows it covers, and only with known parameters. Everything else is refused, also inside a batch.
 
 | Question | Decision |
 | --- | --- |
 | Environment | A run keeps the environment it started on. The question shows that environment's URL. An answer that comes with another connection is refused |
-| Row limit | 10,000 rows for one statement. More is refused before the question |
-| Time limit | Waiting for an answer, and changing rows, do not count toward the 5 minutes. The limits on reading never cut a change off partway |
-| No answer | After 10 minutes the query stops without that change |
-| Refused | The query stops there. Earlier statements stay done, and the message says so |
+| How often to ask | Once per execution, before the first row is sent. The answer is for every statement and every pass of a loop in that run, and for nothing after it. The user decided this on 29 Dec 2026: asking per statement meant a question per row for scripts with one statement per record |
+| Row limit | 10,000 rows for one statement, also after the question was answered. There is no limit for a whole run |
+| Time limit | Waiting for an answer, and changing rows, do not count toward the 5 minutes. The limits on reading never cut a statement off partway. They still count between statements, so a script whose changes need more than 500 reads stops there and says what was changed |
+| No answer | After 10 minutes the query stops without changing anything |
+| Refused | The query stops there. It has changed nothing |
 | Sign-in runs out | Dyno waits for the newer token and sends the row again, because Dataverse had not taken it |
 | Service protection limits | Dyno waits as long as Dataverse asks and sends the row again |
 | Connection lost during a row | Not sent again, because Dataverse may have taken it. The report says that this one row may or may not be changed |
 | Stop | Waits up to 30 seconds for the row that is on its way, then ends. The request to stop does not wait for a new sign-in, and is sent up to 5 times. When none arrives, a message says that the query is still running |
-| Query tab, tool tab or an update during a change | Dyno asks. **Stop the change** stops it at once, before any question about unsaved SQL. A change counts as running from the moment it is allowed. The question about a change that has not started counts as no |
+| Query tab, tool tab or an update during a change | Dyno asks. **Stop the change** stops it at once, before any question about unsaved SQL. A change counts as running from the moment it is allowed until the query ends, also between two statements. The question about a change that has not started counts as no |
 | Dyno closed during a change | A Windows message asks. Closing stops the change |
 | The app is gone without closing | The change stops with the sidecar |
 
@@ -882,11 +883,12 @@ INSERT, UPDATE and DELETE on Dataverse tables (29 Dec 2026). This replaces "read
 
 - **Allow changes** is a switch in the toolbar, off for each new or reopened query, and off again when the environment changes. It is never saved.
 - Off, a script with a change is not run: "This query changes data", with **Allow changes** in the message. That turns the switch on. It does not run the query.
-- The question is titled "Update 1,200 rows?" and lists environment with address, table, rows and line. Then: "Dyno changes the rows one by one, with your permissions. Plug-ins, workflows and flows run for each row. There is no undo." DELETE adds that Dataverse can delete related records with them. Changes of more than a minute add an estimate, from the speeds measured below.
+- The question is titled "Update 1,200 rows?" and lists environment with address, table, rows and line. Then: "Dyno changes the rows one by one, with your permissions. Plug-ins, workflows and flows run for each row. There is no undo." DELETE adds: "Deleting a record can also delete records related to it." Changes of more than a minute add an estimate, from the speeds measured below.
+- For a script with several changes or a loop, the title is "Run all changes in this query?". It lists the first change with its rows, and the others by operation and table with the number of statements. It says that Dyno does not ask again during this run, and that the rows of later changes are only known when they run. The button is **Run all changes**.
 - The buttons are **Cancel** and the change itself, such as **Update 1,200 rows**. Cancel has the focus, so the Enter that ran the query does not confirm.
-- On production, or an environment whose kind Dyno does not know, the number of rows must be typed first.
-- While it runs: "Updating Account (account), 55 of 300 rows".
-- After an error or a stop, **What the query changed** says "Updated 55 of 300 rows in Account (account). 245 were not updated."
+- On production, or an environment whose kind Dyno does not know, the number of rows must be typed first. For a script, that is the number of the first change.
+- While it runs: "Updating Account (account), 55 of 300 rows", with "(120 changed before)" after earlier statements, and "120 rows changed so far" between two.
+- After an error or a stop, **What the query changed** says "Updated 55 of 300 rows in Account (account). 245 were not updated." Statements that did the same to the same table are added up. The Messages tab has one line for each.
 - Closing during a change: "Stop changing data?", with **Keep running** and **Stop the change**.
 - A query in the background that waits for an answer shows "?" on its tab. The question opens when the query is shown.
 
@@ -907,7 +909,7 @@ In the development build, on a table and solution made for this and removed afte
 - UPDATE without WHERE, a bypass hint and EXEC were refused before running.
 - An UPDATE that broke an alternate key on its second row said 1 of 5 changed. Dataverse had 1 changed.
 - INSERT of 300 rows from a metadata query took 34 seconds. Stopping an UPDATE said 55 of 300, and Dataverse had 55.
-- Two statements, the first allowed and the second refused: only the first was done.
+- One question per execution: 5 single-row INSERT statements, an INSERT in a loop of 10, 6 UPDATE statements with a DELETE, and 2 DELETE statements each asked once. **Cancel** changed nothing. When the sixth UPDATE failed, the DELETE after it did not run, and the report said 5 of 6 rows.
 - Closing the query tab and the tool tab asked. **Keep running** went on. **Stop the change** left 48 changed rows, which did not grow.
 - Closing Dyno asked. **Keep Dyno open** went on, and closing ended the app and the sidecar. The answers to the Windows message were given by a script.
 - Status, owner, a join, and a WHERE that finds nothing worked.

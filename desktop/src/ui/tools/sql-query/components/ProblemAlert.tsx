@@ -19,7 +19,7 @@ export function ProblemAlert({ problem, onGoToLine, onTryAgain, onAllowChanges =
         title="This query changes data"
         action={<Button variant="secondary" size="sm" onClick={onAllowChanges}>Allow changes</Button>}
       >
-        {message} Allow changes to execute it. Dyno then asks before each statement that changes data.
+        {message} Allow changes to execute it. Dyno then asks once each time you execute it, before it changes anything.
       </Alert>
     ) : (
       <Alert>Changes are allowed now. Execute the query again.</Alert>

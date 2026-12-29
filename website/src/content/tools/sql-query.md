@@ -38,7 +38,7 @@ Convert turns your SQL into FetchXML without executing it, ready for a view, a p
 
 ## Change data, with a question first
 
-A query only reads until you turn on Allow changes for it. Then INSERT, UPDATE, and DELETE work on your tables too. Before each of these statements Dyno shows the environment, the table, and the exact number of rows, and waits for your answer. On a production environment you also type the number of rows.
+A query only reads until you turn on Allow changes for it. Then INSERT, UPDATE, and DELETE work on your tables too. Each time you execute the query, Dyno shows the environment, the table, and the exact number of rows, and waits for your answer before it changes anything. It asks once per execution: for a script with several changes, the question lists them all and gives the row count of the first one. On a production environment you also type the number of rows.
 
 - UPDATE and DELETE need a WHERE clause.
 - One statement changes at most 10,000 rows, one by one. Plug-ins, workflows, and flows run as usual, and there is no way to skip them.

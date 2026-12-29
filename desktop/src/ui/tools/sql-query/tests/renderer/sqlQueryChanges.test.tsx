@@ -23,6 +23,7 @@ const UPDATE = "UPDATE account SET name = 'x' WHERE name = 'y'";
 
 const question: SqlConfirmation = {
   id: "q1", operation: "UPDATE", table: "account", displayName: "Account", rows: 1_200, line: 1, environmentUrl: dev.envUrl,
+  others: [], canRepeat: false,
 };
 const change: SqlChange = {
   operation: "UPDATE", table: "account", displayName: "Account", rows: 1_200, changed: 120, missing: 0, unknown: 0, ended: false,
@@ -109,13 +110,44 @@ describe("SQL Query changing data", () => {
     await waitFor(() => expect(status()).toHaveTextContent("Query completed successfully · 1,200 rows changed"));
   });
 
+  it("asks once for a script with several changes, and says what else it holds", async () => {
+    const sidecar = new FakeSidecar();
+    sidecar.snapshot = {
+      ...asking,
+      confirmation: {
+        ...question, rows: 1, line: null, canRepeat: true,
+        others: [{ operation: "UPDATE", table: "account", statements: 11 }, { operation: "DELETE", table: "contact", statements: 1 }],
+      },
+    };
+    openTool();
+    await runChange();
+
+    const dialog = await screen.findByRole("dialog", { name: "Run all changes in this query?" });
+    for (const text of ["Update 1 row", "Account (account)", "UPDATE on account", "11 statements", "DELETE on contact"]) expect(within(dialog).getByText(text)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("This query has a loop, so a change can run more than once. Dyno does not ask again during this run.");
+    expect(dialog).toHaveTextContent("Dyno changes the rows one by one");
+    expect(dialog).toHaveTextContent("Deleting a record can also delete records related to it. There is no undo.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Run all changes" }));
+    await waitFor(() => expect(sidecar.answered).toEqual([{ confirmationId: "q1", allow: true }]));
+
+    const done: SqlChange = { ...change, rows: 7, changed: 7, ended: true };
+    sidecar.snapshot = { ...changing, changes: [done, { ...change, rows: 2, changed: 1 }] };
+    await waitFor(() => expect(status()).toHaveTextContent("Updating Account (account), 1 of 2 rows (7 changed before)"), { timeout: 3_000 });
+
+    // Between two statements, closing would still cut the script off.
+    sidecar.snapshot = { ...changing, changes: [done] };
+    await waitFor(() => expect(status()).toHaveTextContent("7 rows changed so far"), { timeout: 3_000 });
+    fireEvent.click(button("Close Query 1"));
+    expect(await screen.findByRole("dialog", { name: "Stop changing data?" })).toHaveTextContent("7 rows changed so far");
+  }, 15_000);
+
   it.each(["Cancel", "Close"])("takes %s for a no", async (name) => {
     const sidecar = new FakeSidecar();
     sidecar.snapshot = { ...asking, confirmation: { ...question, operation: "DELETE", rows: 1 } };
     openTool();
     await runChange("DELETE FROM account WHERE name = 'x'");
     const dialog = await screen.findByRole("dialog", { name: "Delete 1 row?" });
-    expect(dialog).toHaveTextContent("Dataverse can delete related records with them");
+    expect(dialog).toHaveTextContent("Deleting a record can also delete records related to it. There is no undo.");
 
     fireEvent.click(within(dialog).getByRole("button", { name }));
 

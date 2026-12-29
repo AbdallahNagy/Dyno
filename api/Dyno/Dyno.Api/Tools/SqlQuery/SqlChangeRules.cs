@@ -3,7 +3,8 @@ namespace Dyno.Api.Tools.SqlQuery;
 /// <summary>A statement of the script that changes a Dataverse table, as <see cref="SqlStaticCheck"/> read it.</summary>
 /// <param name="Operation">"INSERT", "UPDATE" or "DELETE".</param>
 /// <param name="Table">The table's name as the script writes it.</param>
-public sealed record SqlPlannedChange(int Line, string Operation, string Table);
+/// <param name="CanRepeat">Whether the script can jump back, so that the statement may run more than once.</param>
+public sealed record SqlPlannedChange(int Line, string Operation, string Table, bool CanRepeat = false);
 
 /// <summary>
 /// The tables a statement may not change, because the change would not be what the statement says. Checked before the

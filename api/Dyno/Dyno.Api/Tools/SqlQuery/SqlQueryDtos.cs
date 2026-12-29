@@ -32,11 +32,23 @@ public static class SqlProblemCode
 
 public sealed record SqlProblemDto(string Code, string Message, int? Line = null, string? Statement = null);
 
-/// <summary>A question the run waits for: whether this statement may change this many rows.</summary>
+/// <summary>
+/// The one question of a run: whether it may change data. It names the first change with its exact rows. The rows of the
+/// others are not known yet, because they can depend on the first.
+/// </summary>
 /// <param name="Line">Null when more than one statement of the script does the same to the same table.</param>
-public sealed record SqlConfirmationDto(Guid Id, string Operation, string Table, string? DisplayName, int Rows, int? Line, string EnvironmentUrl);
+/// <param name="Others">The other statements of the script that change data. The answer is for them too.</param>
+/// <param name="CanRepeat">Whether the statements may run more than once, because the script has a loop.</param>
+public sealed record SqlConfirmationDto(
+    Guid Id, string Operation, string Table, string? DisplayName, int Rows, int? Line, string EnvironmentUrl, IReadOnlyList<SqlOtherChangeDto> Others, bool CanRepeat);
 
-/// <summary>A statement the user allowed, and what became of its rows so far.</summary>
+/// <summary>How many more statements of the script do this to this table.</summary>
+public sealed record SqlOtherChangeDto(string Operation, string Table, int Statements);
+
+/// <summary>
+/// What became of the rows of the statement that runs now, or of all statements that have ended and did the same to the
+/// same table.
+/// </summary>
 /// <param name="Missing">Records that were gone before their turn.</param>
 /// <param name="Unknown">Rows that were sent and never answered.</param>
 public sealed record SqlChangeDto(string Operation, string Table, string? DisplayName, int Rows, int Changed, int Missing, int Unknown, bool Ended);

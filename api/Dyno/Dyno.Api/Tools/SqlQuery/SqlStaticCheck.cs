@@ -35,7 +35,7 @@ public static class SqlStaticCheck
         // Last, so that nobody turns changes on for a script that cannot run anyway.
         if (!allowChanges && visitor.Changes is [var change, ..])
             return new SqlProblemDto(SqlProblemCode.ChangesOff, $"Line {change.Line} uses {change.Operation}. Nothing was run.", change.Line, change.Operation);
-        changes = visitor.Changes;
+        changes = visitor.CanRepeat ? [.. visitor.Changes.Select(change => change with { CanRepeat = true })] : visitor.Changes;
         return null;
     }
 
@@ -47,9 +47,13 @@ public static class SqlStaticCheck
 
         public List<SqlPlannedChange> Changes { get; } = [];
 
+        /// <summary>Whether the script holds a loop, or a GOTO, which can make one.</summary>
+        public bool CanRepeat { get; private set; }
+
         /// <summary>Everything that is a statement comes through here. Only the ones listed may run.</summary>
         public override void Visit(TSqlStatement node)
         {
+            CanRepeat |= node is WhileStatement or GoToStatement;
             switch (node)
             {
                 case BeginEndBlockStatement or IfStatement or WhileStatement or TryCatchStatement

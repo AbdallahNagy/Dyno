@@ -35,8 +35,6 @@ export interface SqlRun {
 /** A change the user allowed, until the sidecar reports on it. */
 interface Allowed {
   change: SqlChange;
-  /** How many statements had changed data before it. */
-  after: number;
   /** Whether the request with the answer has ended. */
   sent: boolean;
 }
@@ -46,9 +44,7 @@ interface Live {
   id: string | null;
   cancelRequested: boolean;
   ended: boolean;
-  /** Statements that changed data, as of the last poll. */
-  changes: number;
-  /** Whether one of them still runs. */
+  /** Whether it was allowed to change data and still runs. */
   changing: boolean;
   allowed: Allowed | null;
 }
@@ -76,7 +72,7 @@ export function openQuestion(run: SqlRun | null): SqlConfirmation | null {
 
 /** With the change that was just allowed, which counts as running from then on. */
 function withAllowed(snapshot: SqlRunSnapshot, allowed: Allowed | null): SqlRunSnapshot {
-  return allowed ? { ...snapshot, changes: [...snapshot.changes.slice(0, allowed.after), allowed.change] } : snapshot;
+  return allowed ? { ...snapshot, changes: [allowed.change] } : snapshot;
 }
 
 /**
@@ -118,7 +114,7 @@ export function useSqlRun(connectionId: string | null, onStopFailed: () => void)
   const start = useCallback(async (sql: string, maxRows: number, allowChanges: boolean) => {
     if (!connectionId) return;
     drop();
-    const current: Live = { connectionId, id: null, cancelRequested: false, ended: false, changes: 0, changing: false, allowed: null };
+    const current: Live = { connectionId, id: null, cancelRequested: false, ended: false, changing: false, allowed: null };
     live.current = current;
     const isCurrent = () => live.current === current;
     const update = (change: Partial<SqlRun>) => {
@@ -158,10 +154,10 @@ export function useSqlRun(connectionId: string | null, onStopFailed: () => void)
         const read = await readQuery(connectionId, current.id, messages.length);
         failed = 0;
         const ended = read.status !== "running" && read.status !== "cancelling";
-        if (current.allowed && (ended || read.changes.length > current.allowed.after || (read.confirmation && current.allowed === answered))) current.allowed = null;
-        current.changes = read.changes.length;
+        if (current.allowed && (ended || read.changes.length > 0 || (read.confirmation && current.allowed === answered))) current.allowed = null;
         const snapshot = withAllowed(read, current.allowed);
-        current.changing = snapshot.changes.some((change) => !change.ended);
+        // Between two statements too: the next one does not ask.
+        current.changing = !ended && snapshot.changes.length > 0;
         messages.push(...snapshot.messages);
         const change = { snapshot, messages: [...messages], error: snapshot.error };
         if (ended) {
@@ -199,7 +195,7 @@ export function useSqlRun(connectionId: string | null, onStopFailed: () => void)
     if (!current?.id || current.ended) return;
     const { operation, table, displayName, rows } = question;
     const allowed: Allowed | null = allow
-      ? { change: { operation, table, displayName, rows, changed: 0, missing: 0, unknown: 0, ended: false }, after: current.changes, sent: false }
+      ? { change: { operation, table, displayName, rows, changed: 0, missing: 0, unknown: 0, ended: false }, sent: false }
       : null;
     if (allowed) {
       current.allowed = allowed;

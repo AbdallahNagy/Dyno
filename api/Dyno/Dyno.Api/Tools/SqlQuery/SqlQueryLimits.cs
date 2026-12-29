@@ -38,7 +38,7 @@ public sealed record SqlQueryLimits
     public TimeSpan StopWait { get; init; } = TimeSpan.FromSeconds(3);
     /// <summary>Rows one statement may change. Each is a request of its own, so more would take the better part of an hour.</summary>
     public int ChangedRows { get; init; } = 10_000;
-    /// <summary>How long a question whether a statement may change data stays open.</summary>
+    /// <summary>How long the question whether a query may change data stays open.</summary>
     public TimeSpan AnswerWait { get; init; } = TimeSpan.FromMinutes(10);
     /// <summary>How long a stop waits for the row that was already sent, so that the run can say what became of it.</summary>
     public TimeSpan WriteWait { get; init; } = TimeSpan.FromSeconds(30);

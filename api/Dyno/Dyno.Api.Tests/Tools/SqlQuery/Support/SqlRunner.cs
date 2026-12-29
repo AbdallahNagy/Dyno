@@ -35,7 +35,7 @@ public sealed class SqlRunner : IDisposable
         return Runs.Start(Connection, sql, null, changes);
     }
 
-    /// <summary>Runs a query to its end, allowing its one change.</summary>
+    /// <summary>Runs a query to its end, allowing its changes.</summary>
     public SqlRunDto Change(string sql)
     {
         var run = StartChanging(sql);
@@ -43,11 +43,11 @@ public sealed class SqlRunner : IDisposable
         return Finish(run).ToDto();
     }
 
-    /// <summary>Waits until the run asks something, other than what it asked before.</summary>
-    public static SqlConfirmationDto Question(SqlQueryRun run, Guid? before = null)
+    /// <summary>Waits until the run asks something.</summary>
+    public static SqlConfirmationDto Question(SqlQueryRun run)
     {
         SqlConfirmationDto? question = null;
-        Assert.True(SpinWait.SpinUntil(() => (question = run.ToDto().Confirmation) is not null && question.Id != before, TimeSpan.FromSeconds(30)), $"The query asked nothing. {run.ToDto().Error?.Message}");
+        Assert.True(SpinWait.SpinUntil(() => (question = run.ToDto().Confirmation) is not null, TimeSpan.FromSeconds(30)), $"The query asked nothing. {run.ToDto().Error?.Message}");
         return question!;
     }
 

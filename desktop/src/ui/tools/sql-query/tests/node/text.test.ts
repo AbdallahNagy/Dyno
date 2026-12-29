@@ -61,7 +61,7 @@ describe("SQL Query text", () => {
     expect(progressText(at(null, 900))).toBe("Executing query… 0 s");
     expect(progressText(null)).toBe("Executing query… 0 s");
     expect(progressText(at(null, 8_400, [change, { ...change, table: "contact", displayName: null, changed: 118, missing: 2, ended: false }])))
-      .toBe("Updating contact, 120 of 500 rows, 8 s");
+      .toBe("Updating contact, 120 of 500 rows (500 changed before), 8 s");
   });
 
   it("says exactly what a statement changed", () => {

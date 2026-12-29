@@ -48,12 +48,18 @@ export function commandText({ operation, rows }: Pick<SqlChange, "operation" | "
   return `${VERBS[operation].command} ${rowsText(rows)}`;
 }
 
-/** The change that is being made now, for example "Updating Account (account), 120 of 500 rows". */
+/**
+ * What a running query changes now, for example "Updating Account (account), 120 of 500 rows". Between two statements
+ * it says what is done so far, because the next one does not ask. Null when it has changed nothing.
+ */
 export function changingText(snapshot: SqlRunSnapshot | null | undefined): string | null {
-  const change = snapshot?.changes.find(({ ended }) => !ended);
-  if (!change) return null;
+  if (!snapshot || snapshot.changes.length === 0) return null;
+  const change = snapshot.changes.find(({ ended }) => !ended);
+  const before = snapshot.changes.reduce((sum, { ended, changed }) => sum + (ended ? changed : 0), 0);
+  if (!change) return `${rowsText(before)} changed so far`;
   const settled = change.changed + change.missing;
-  return `${VERBS[change.operation].doing} ${tableText(change)}, ${count.format(settled)} of ${rowsText(change.rows)}`;
+  const now = `${VERBS[change.operation].doing} ${tableText(change)}, ${count.format(settled)} of ${rowsText(change.rows)}`;
+  return before > 0 ? `${now} (${count.format(before)} changed before)` : now;
 }
 
 /** What one statement did, for example "Updated 120 of 500 rows in Account (account). 380 were not updated." */

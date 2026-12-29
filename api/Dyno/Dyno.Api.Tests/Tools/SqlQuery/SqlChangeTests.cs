@@ -64,26 +64,76 @@ public sealed class SqlChangeTests
     }
 
     [Fact]
-    public void Each_statement_asks_for_itself_and_an_old_answer_does_not_count()
+    public void One_answer_is_for_every_statement_of_the_run()
     {
         var fake = new FakeSqlDataverse { Accounts = 2 };
         using var runner = new SqlRunner(fake, Limits);
-        var run = runner.StartChanging($"{UpdateAll}\nDELETE FROM account WHERE name = 'x'");
+        var run = runner.StartChanging($"{UpdateAll}\nDELETE FROM account WHERE name = 'x'\n{UpdateAll}\nDELETE FROM Account WHERE name = 'x'");
 
-        var first = SqlRunner.Question(run);
+        var question = SqlRunner.Question(run);
+        Assert.Equal(("UPDATE", 2, false), (question.Operation, question.Rows, question.CanRepeat));
+        Assert.Equal([new SqlOtherChangeDto("UPDATE", "account", 1), new SqlOtherChangeDto("DELETE", "account", 2)], question.Others);
         Assert.False(run.Guard.Changes!.Answer(Guid.NewGuid(), true));
-        Assert.True(run.Guard.Changes.Answer(first.Id, true));
-        Assert.False(run.Guard.Changes.Answer(first.Id, true));
-        var second = SqlRunner.Question(run, first.Id);
-        Assert.Equal(("DELETE", 2), (second.Operation, second.Line));
-        Assert.False(run.Guard.Changes.Answer(first.Id, true));
-        Assert.All(fake.Changes, request => Assert.IsType<UpdateRequest>(request));
+        Assert.Empty(fake.Changes);
 
-        Assert.True(run.Guard.Changes.Answer(second.Id, false));
+        Assert.True(run.Guard.Changes.Answer(question.Id, true));
+        // Would time out if anything else were asked.
         var result = SqlRunner.Finish(run).ToDto();
-        // The first statement stays done.
-        Assert.Equal((SqlRunStatus.Cancelled, 2), (result.Status, Assert.Single(result.Changes).Changed));
+
+        Assert.Equal(SqlRunStatus.Completed, result.Status);
+        Assert.Equal(
+            [new SqlChangeDto("UPDATE", "account", "Account", 4, 4, 0, 0, true), new SqlChangeDto("DELETE", "account", "Account", 4, 4, 0, 0, true)],
+            result.Changes);
+        Assert.Equal(4, result.Messages.Count);
+        Assert.Equal(8, fake.Changes.Count);
+    }
+
+    [Fact]
+    public void A_loop_asks_once_and_the_next_run_asks_again()
+    {
+        var fake = new FakeSqlDataverse { Accounts = 1 };
+        using var runner = new SqlRunner(fake, Limits);
+        const string loop = "DECLARE @i int = 0; WHILE @i < 5 BEGIN INSERT INTO account (name) VALUES ('a'); SET @i = @i + 1; END";
+
+        var run = runner.StartChanging(loop);
+        var question = SqlRunner.Question(run);
+        Assert.True(question.CanRepeat);
+        Assert.Empty(question.Others);
+        run.Guard.Changes!.Answer(question.Id, true);
+        Assert.Equal((5, 5), (SqlRunner.Finish(run).ToDto().Changes[0].Changed, fake.Changes.Count));
+
+        var next = runner.StartChanging(loop);
+        SqlRunner.Question(next);
+        next.Cancel();
+        SqlRunner.Finish(next);
+        Assert.Equal(5, fake.Changes.Count);
+    }
+
+    [Fact]
+    public void A_later_statement_that_fails_is_told_apart_from_the_ones_before()
+    {
+        var fake = new FakeSqlDataverse { Accounts = 3 };
+        FailUpdate(fake, 5, FakeSqlDataverse.Fault(-2147220891, "A plug-in said no."));
+        using var runner = new SqlRunner(fake, Limits);
+
+        var result = runner.Change($"{UpdateAll}; {UpdateAll}; DELETE FROM account WHERE name = 'x'");
+
+        Assert.Equal(SqlRunStatus.Failed, result.Status);
+        Assert.Equal(new SqlChangeDto("UPDATE", "account", "Account", 6, 4, 0, 0, true), Assert.Single(result.Changes));
+        Assert.Equal(["Updated 3 rows in Account (account).", "Updated 1 of 3 rows in Account (account). 2 were not updated."], result.Messages.Take(2).Select(message => message.Text));
         Assert.DoesNotContain(fake.Changes, request => request is DeleteRequest);
+    }
+
+    [Fact]
+    public void An_answer_does_not_lift_the_row_limit_of_a_later_statement()
+    {
+        var fake = new FakeSqlDataverse { Accounts = 11 };
+        using var runner = new SqlRunner(fake, Limits with { ChangedRows = 10 });
+
+        var result = runner.Change($"INSERT INTO account (name) VALUES ('a'); {UpdateAll}");
+
+        Assert.Equal(SqlProblemCode.Limit, result.Error?.Code);
+        Assert.IsType<CreateRequest>(Assert.Single(fake.Changes));
     }
 
     [Fact]

@@ -127,8 +127,8 @@ public sealed class SqlRunGuard(SqlQueryLimits limits, TimeProvider clock)
     }
 
     /// <summary>
-    /// Notes a row that is about to be changed. It does not count towards the requests: the user allowed the exact
-    /// number of rows, and stopping halfway would leave the data half changed.
+    /// Notes a row that is about to be changed. It does not count towards the requests, because stopping
+    /// halfway would leave the data half changed.
     /// </summary>
     public void BeginChange(string table)
     {

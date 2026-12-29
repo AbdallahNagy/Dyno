@@ -21,7 +21,7 @@ export interface SqlProgress {
 
 export type SqlOperation = "INSERT" | "UPDATE" | "DELETE";
 
-/** What the query waits for: whether this statement may change this many rows. */
+/** The one question of a run: whether it may change data. It names the first change, with its exact rows. */
 export interface SqlConfirmation {
   id: string;
   operation: SqlOperation;
@@ -32,9 +32,13 @@ export interface SqlConfirmation {
   line: number | null;
   /** Where the change would be made. */
   environmentUrl: string;
+  /** Other statements of the script that change data. The answer is for them too, and their rows are not known yet. */
+  others: { operation: SqlOperation; table: string; statements: number }[];
+  /** The script has a loop, so its statements may run more than once. */
+  canRepeat: boolean;
 }
 
-/** A statement the user allowed, and what became of its rows so far. */
+/** What became of the rows of the statement that runs now, or of all ended ones that did the same to the same table. */
 export interface SqlChange {
   operation: SqlOperation;
   table: string;
