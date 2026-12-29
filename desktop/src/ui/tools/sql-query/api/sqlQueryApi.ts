@@ -7,6 +7,8 @@ const BASE = "/api/sql-query";
 /** Past the last message: rows only. */
 const NO_MESSAGES = 2_147_483_647;
 const on = (connectionId: string) => ({ meta: { connectionId } });
+/** For stopping a query, which must not wait for somebody to sign in again. */
+const atOnce = (connectionId: string) => ({ meta: { connectionId, anyCachedAuth: true } });
 
 export async function startQuery(connectionId: string, sql: string, maxRows: number, allowChanges: boolean): Promise<string> {
   // A replay after a sign-in error would run the query twice.
@@ -23,7 +25,7 @@ export function readQuery(connectionId: string, queryId: string, messagesAfter: 
 }
 
 export function cancelQuery(connectionId: string, queryId: string): Promise<SqlRunSnapshot> {
-  return apiPost(`${BASE}/queries/${queryId}/cancel`, undefined, on(connectionId));
+  return apiPost(`${BASE}/queries/${queryId}/cancel`, undefined, atOnce(connectionId));
 }
 
 /** Answers what the query waits for. Fails with 409 when it no longer waits. */
@@ -33,7 +35,7 @@ export async function confirmChange(connectionId: string, queryId: string, confi
 
 /** Stops the query if it still runs, and drops its results. */
 export function deleteQuery(connectionId: string, queryId: string): Promise<void> {
-  return apiDelete(`${BASE}/queries/${queryId}`, on(connectionId));
+  return apiDelete(`${BASE}/queries/${queryId}`, atOnce(connectionId));
 }
 
 export async function readRows(connectionId: string, queryId: string, set: number): Promise<SqlRow[]> {

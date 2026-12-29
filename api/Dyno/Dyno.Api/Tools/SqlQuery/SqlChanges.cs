@@ -13,6 +13,8 @@ public enum SqlRowOutcome
     Refused,
     /// <summary>Dataverse did not take the request, so the same row can be sent again.</summary>
     NotTaken,
+    /// <summary>Not taken either, because another request was changing the same data.</summary>
+    Collided,
     /// <summary>The connection failed before the answer. The row may or may not have been changed.</summary>
     Unknown,
 }
@@ -40,13 +42,13 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
         public string Name => displayName is null ? table : $"{displayName} ({table})";
     }
 
-    private const int MostRetries = 5;
+    private const int MostCollisions = 5;
 
     private readonly object _gate = new();
     private readonly List<Change> _changes = [];
     private Change? _open;
     private bool _inFlight;
-    private int _retries;
+    private int _collisions;
     private bool _ownCount;
     private (Guid Id, Change Change)? _asking;
     private bool? _answer;
@@ -97,7 +99,7 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
         {
             _open = change;
             _ownCount = true;
-            _retries = 0;
+            _collisions = 0;
             if (rows > 0) _changes.Add(change);
         }
 
@@ -165,12 +167,12 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
                 case SqlRowOutcome.Unknown:
                     change.Unknown++;
                     break;
-                case SqlRowOutcome.NotTaken:
-                    tooOften = ++_retries > MostRetries;
+                case SqlRowOutcome.Collided:
+                    tooOften = ++_collisions > MostCollisions;
                     break;
             }
 
-            if (outcome != SqlRowOutcome.NotTaken) _retries = 0;
+            if (outcome is not (SqlRowOutcome.NotTaken or SqlRowOutcome.Collided)) _collisions = 0;
         }
 
         if (tooOften) guard.TryStop(SqlStopKind.Limit, "Dataverse could not change a row, because other requests kept changing the same data. Dyno stopped the query. Try again later.");
@@ -288,8 +290,8 @@ public sealed class SqlChanges(IReadOnlyList<SqlPlannedChange> planned, string e
         };
         var rows = change.Rows == 1 ? "row" : "rows";
         var left = change.Rows - change.Changed - change.Missing - change.Unknown;
-        var whole = left == 0 && change.Unknown == 0;
-        var text = whole && change.Missing == 0
+        var whole = change.Changed == change.Rows;
+        var text = whole
             ? $"{verb} {change.Changed:N0} {rows} {place} {change.Name}."
             : $"{verb} {change.Changed:N0} of {change.Rows:N0} {rows} {place} {change.Name}.";
         if (left > 0) text += $" {left:N0} {(left == 1 ? "was" : "were")} not {done}.";

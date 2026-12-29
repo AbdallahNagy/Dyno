@@ -158,7 +158,7 @@ describe("SQL Query changing data", () => {
     const confirm = await screen.findByRole("button", { name: "Update 1,200 rows" });
 
     fireEvent.click(confirm);
-    expect(await screen.findByText(/^Your answer did not arrive, so nothing was changed yet\./)).toBeInTheDocument();
+    expect(await screen.findByText(/^Your answer may not have arrived\. Try again\./)).toBeInTheDocument();
     fireEvent.click(confirm);
     await waitFor(() => expect(sidecar.answered).toHaveLength(1));
   });
@@ -233,10 +233,56 @@ describe("SQL Query changing data", () => {
     fireEvent.click(button("Close Query 1"));
     fireEvent.click(await screen.findByRole("button", { name: "Stop the change" }));
     dialog = await screen.findByRole("dialog", { name: "Save changes?" });
+    // The change stops at once, whatever becomes of the SQL.
+    await waitFor(() => expect(sidecar.cancelled).toEqual(["run-1"]));
     expect(sidecar.deleted).toEqual([]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Don't save" }));
     await waitFor(() => expect(sidecar.deleted).toEqual(["run-1"]));
   });
+
+  it("tries again to stop a change, and says when it cannot", async () => {
+    const sidecar = new FakeSidecar();
+    sidecar.snapshot = changing;
+    openTool();
+    await runChange();
+    await waitFor(() => expect(status()).toHaveTextContent("Updating Account"));
+
+    let tries = 0;
+    httpServer.use(http.post(`${API}/queries/:id/cancel`, () => {
+      tries++;
+      return new HttpResponse(null, { status: 500 });
+    }));
+    fireEvent.click(button("Stop"));
+    expect(await screen.findByText("Query 1 could not be stopped and is still running. Press Stop again.", undefined, { timeout: 10_000 })).toBeInTheDocument();
+    expect(tries).toBe(5);
+
+    httpServer.resetHandlers();
+    const working = new FakeSidecar();
+    fireEvent.click(button("Stop"));
+    await waitFor(() => expect(working.cancelled).toEqual(["run-1"]));
+    await waitFor(() => expect(status()).toHaveTextContent("Query completed"));
+  }, 30_000);
+
+  it("counts a change as running from the moment it is allowed, also when nothing is heard any more", async () => {
+    const sidecar = new FakeSidecar();
+    sidecar.snapshot = asking;
+    openTool();
+    await runChange();
+    const confirm = await screen.findByRole("button", { name: "Update 1,200 rows" });
+    httpServer.use(http.get(`${API}/queries/:id`, () => new HttpResponse(null, { status: 500 })));
+
+    fireEvent.click(confirm);
+    await waitFor(() => expect(sidecar.answered).toHaveLength(1));
+    // Longer than a query that only reads may be silent.
+    await new Promise((resolve) => setTimeout(resolve, 4_000));
+    expect(status()).toHaveTextContent("Updating Account (account), 0 of 1,200 rows");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    fireEvent.click(button("Close Query 1"));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop the change" }));
+    await waitFor(() => expect(sidecar.cancelled).toEqual(["run-1"]));
+    fireEvent.click(await screen.findByRole("button", { name: "Don't save" }));
+    await waitFor(() => expect(sidecar.deleted).toEqual(["run-1"]));
+  }, 30_000);
 });
 
 /** Two tabs of the tool in the real tab state, the way the shell shows them. */

@@ -338,6 +338,8 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
           onStay={() => setStopping(null)}
           onStop={() => {
             setStopping(null);
+            // Now, because the question about unsaved SQL can stay open for long.
+            editors.current.get(stopping)?.stop();
             closeSaved(stopping);
           }}
         />

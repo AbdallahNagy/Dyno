@@ -39,7 +39,7 @@ export function ConfirmChangeModal({ question, connection, onAnswer }: ConfirmCh
     try {
       await onAnswer(allow);
     } catch (error) {
-      setFailure(`Your answer did not arrive, so nothing was changed yet. ${problemOf(error).message}`);
+      setFailure(`Your answer may not have arrived. Try again. ${problemOf(error).message}`);
     }
     setBusy(false);
   };

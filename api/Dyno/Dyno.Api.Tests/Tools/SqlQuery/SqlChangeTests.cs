@@ -148,14 +148,40 @@ public sealed class SqlChangeTests
     public void A_record_that_is_gone_is_counted_and_the_rest_goes_on()
     {
         var fake = new FakeSqlDataverse { Accounts = 5 };
-        FailUpdate(fake, 2, FakeSqlDataverse.Fault(-2147220969, "account With Id = ... Does Not Exist"));
+        var seen = 0;
+        fake.BeforeAnswer = request =>
+        {
+            if (request is UpdateRequest { Target.Id: var id } && Interlocked.Increment(ref seen) == 2)
+                throw FakeSqlDataverse.Fault(-2147220969, $"Entity 'Account' With Id = {id} Does Not Exist");
+        };
         using var runner = new SqlRunner(fake, Limits);
 
         var result = runner.Change(UpdateAll);
 
         Assert.Equal(SqlRunStatus.Completed, result.Status);
         Assert.Equal((4, 1), (result.Changes[0].Changed, result.Changes[0].Missing));
-        Assert.Equal("Updated 4 of 5 rows in Account (account). 1 no longer existed.", Assert.Single(result.Messages).Text);
+        var message = Assert.Single(result.Messages);
+        Assert.Equal((SqlMessageKind.Warning, "Updated 4 of 5 rows in Account (account). 1 no longer existed."), (message.Kind, message.Text));
+    }
+
+    /// <summary>The engine would go on after these codes and say nothing.</summary>
+    [Theory]
+    [InlineData(-2147220969)]
+    [InlineData(-2147185406)]
+    [InlineData(404)]
+    public void Something_else_that_does_not_exist_is_an_error_of_the_row(int code)
+    {
+        var fake = new FakeSqlDataverse { Accounts = 5 };
+        FailUpdate(fake, 2, FakeSqlDataverse.Fault(code, $"Entity 'Contact' With Id = {Guid.NewGuid()} Does Not Exist"));
+        using var runner = new SqlRunner(fake, Limits);
+
+        var result = runner.Change(UpdateAll);
+
+        Assert.Equal(SqlRunStatus.Failed, result.Status);
+        Assert.Contains("Entity 'Contact' With Id", result.Error?.Message);
+        Assert.EndsWith($"(0x{code:X8})", result.Error?.Message);
+        Assert.Equal((1, 0, 2), (result.Changes[0].Changed, result.Changes[0].Missing, fake.Changes.Count));
+        Assert.Equal("Updated 1 of 5 rows in Account (account). 4 were not updated.", result.Messages[0].Text);
     }
 
     [Fact]
@@ -365,6 +391,22 @@ public sealed class SqlChangeTests
 
         Assert.Equal((SqlRunStatus.Completed, 3), (result.Status, result.Changes[0].Changed));
         Assert.Equal(4, fake.Changes.Count);
+    }
+
+    [Fact]
+    public void A_row_can_be_throttled_more_often_than_it_may_collide()
+    {
+        var fake = new FakeSqlDataverse { Accounts = 3 };
+        var throttled = 0;
+        fake.BeforeAnswer = request =>
+        {
+            if (request is UpdateRequest && Interlocked.Increment(ref throttled) <= 8) throw FakeSqlDataverse.Throttled(TimeSpan.FromMilliseconds(5));
+        };
+        using var runner = new SqlRunner(fake, Limits);
+
+        var result = runner.Change(UpdateAll);
+
+        Assert.Equal((SqlRunStatus.Completed, 3), (result.Status, result.Changes[0].Changed));
     }
 
     // The static check refuses these before they run. Here the second layer has to.

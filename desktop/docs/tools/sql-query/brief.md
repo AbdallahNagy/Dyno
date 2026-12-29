@@ -850,7 +850,7 @@ INSERT, UPDATE and DELETE on Dataverse tables (29 Dec 2026). This replaces "read
 - The engine raises `PreInsert`, `PreUpdate` and `PreDelete` after it has read every row the statement will change, and waits for the handler. The count in the question is therefore exact, and nothing has been sent yet.
 - With batches, the engine goes on after an error in UPDATE and DELETE, and counts too many rows for INSERT. Dyno sets `BatchSize = 1`: one Create, Update or Delete per row, stopping at the first row that fails. This also keeps `CreateMultiple`, `UpdateMultiple`, `DeleteMultiple` and `BulkDelete` out.
 - There is no transaction around a statement. Rows that were changed before an error or a stop stay changed.
-- The engine ignores "does not exist" errors of UPDATE and DELETE, and counts a change by fixed ID without looking whether the record is there. Dyno counts what Dataverse answered to each request.
+- The engine ignores "does not exist" errors of UPDATE and DELETE, and counts a change by fixed ID without looking whether the record is there. Dyno counts what Dataverse answered to each request. The same codes also stand for a missing record in a lookup. Dyno goes on only when the error names the row's own ID, and reports every other one as the error of that row.
 - The engine resends one kind of error (-2147188475) without end. Dyno handles repeats itself.
 - Changing a status is an Update on most tables. A table with enforced status transitions, and lead, takes an `ExecuteTransaction` of Updates on one record.
 - Some tables need other messages or mean something else, so Dyno refuses them with advice: `activitypointer`, `listmember`, `principalobjectaccess`, `solutioncomponent`, `audit`, `deleteditemreference`, DELETE on `solution`, UPDATE on `quote`, `salesorder` and `invoice` (the engine reopens and closes closed records), and the status of `incident` and `opportunity`. `importsequencenumber` cannot be set. The list is in `SqlChangeRules.cs`.
@@ -871,8 +871,8 @@ INSERT, UPDATE and DELETE on Dataverse tables (29 Dec 2026). This replaces "read
 | Sign-in runs out | Dyno waits for the newer token and sends the row again, because Dataverse had not taken it |
 | Service protection limits | Dyno waits as long as Dataverse asks and sends the row again |
 | Connection lost during a row | Not sent again, because Dataverse may have taken it. The report says that this one row may or may not be changed |
-| Stop | Waits up to 30 seconds for the row that is on its way, then ends |
-| Query tab, tool tab or an update during a change | Dyno asks. The question about a change that has not started counts as no |
+| Stop | Waits up to 30 seconds for the row that is on its way, then ends. The request to stop does not wait for a new sign-in, and is sent up to 5 times. When none arrives, a message says that the query is still running |
+| Query tab, tool tab or an update during a change | Dyno asks. **Stop the change** stops it at once, before any question about unsaved SQL. A change counts as running from the moment it is allowed. The question about a change that has not started counts as no |
 | Dyno closed during a change | A Windows message asks. Closing stops the change |
 | The app is gone without closing | The change stops with the sidecar |
 
@@ -911,6 +911,8 @@ In the development build, on a table and solution made for this and removed afte
 - Closing the query tab and the tool tab asked. **Keep running** went on. **Stop the change** left 48 changed rows, which did not grow.
 - Closing Dyno asked. **Keep Dyno open** went on, and closing ended the app and the sidecar. The answers to the Windows message were given by a script.
 - Status, owner, a join, and a WHERE that finds nothing worked.
+- A lookup set to a contact that does not exist failed with "Entity 'Contact' With Id = … Does Not Exist" and 0 of 1 changed.
+- **Stop the change** on a query with unsaved SQL stopped it while "Save changes?" was open: 13 of 60 changed, and Dataverse had 13.
 - DELETE of 303 rows took 93 seconds: about 200 rows a minute, against about 500 for INSERT and UPDATE.
 
 Not checked live: the typed confirmation on production, a sign-in that runs out during a question or change (it takes about an hour), service protection limits, and tables with special status rules. Tests on fakes cover them. On-premises was not checked, because only the sandbox may be used.

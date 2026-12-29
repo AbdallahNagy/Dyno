@@ -161,12 +161,17 @@ public sealed partial class SqlOrganizationService : IOrganizationService, IServ
                 if (FaultIn(ex) is { } fault)
                 {
                     var delay = ThrottleDelay(fault);
-                    changes.End(delay is not null || IsConcurrency(fault) ? SqlRowOutcome.NotTaken
-                        : IsMissingRecord(fault) && request is not CreateRequest ? SqlRowOutcome.Missing
+                    var missing = IsNotFound(fault);
+                    var gone = missing && IsAbout(fault, request);
+                    changes.End(delay is not null ? SqlRowOutcome.NotTaken
+                        : IsConcurrency(fault) ? SqlRowOutcome.Collided
+                        : gone ? SqlRowOutcome.Missing
                         : SqlRowOutcome.Refused);
                     if (delay is null)
                     {
                         guard.ThrowIfStopped();
+                        // The engine goes on after these codes, as if the row itself were gone, and nobody would see the error.
+                        if (missing && !gone) throw new FaultException<OrganizationServiceFault>(new OrganizationServiceFault { Message = DataverseErrorFormatter.Format(fault) }, fault.Reason);
                         if (ReferenceEquals(fault, ex)) throw;
                         throw fault;
                     }
@@ -309,9 +314,21 @@ public sealed partial class SqlOrganizationService : IOrganizationService, IServ
         fault.Detail.ErrorCode is unchecked((int)0x80040217) or unchecked((int)0x80041102)
         || (fault.Detail.Message ?? "").Contains("could not find", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The record was deleted before its turn. The engine skips these for UPDATE and DELETE.</summary>
-    private static bool IsMissingRecord(FaultException<OrganizationServiceFault> fault) =>
+    /// <summary>Something does not exist. The engine skips a row of UPDATE or DELETE that fails with one of these.</summary>
+    private static bool IsNotFound(FaultException<OrganizationServiceFault> fault) =>
         fault.Detail.ErrorCode is -2147185406 or -2147220969 or 404;
+
+    /// <summary>Whether the error names the row's own record. The same codes also stand for a lookup's record, or come from a plug-in.</summary>
+    private static bool IsAbout(FaultException<OrganizationServiceFault> fault, OrganizationRequest change) =>
+        RecordOf(change) is { } id && id != Guid.Empty && (fault.Detail.Message ?? "").Contains(id.ToString(), StringComparison.OrdinalIgnoreCase);
+
+    private static Guid? RecordOf(OrganizationRequest change) => change switch
+    {
+        UpdateRequest update => update.Target.Id,
+        DeleteRequest delete => delete.Target.Id,
+        ExecuteTransactionRequest { Requests: [var first, ..] } => RecordOf(first),
+        _ => null,
+    };
 
     /// <summary>Another request changed the same data at the same time. The engine sends the row again after 2 seconds.</summary>
     private static bool IsConcurrency(FaultException<OrganizationServiceFault> fault) => fault.Detail.ErrorCode == -2147188475;

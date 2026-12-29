@@ -62,6 +62,8 @@ export interface QueryActivity {
 /** What the tool can do to the query that is showing. */
 export interface QueryEditorHandle {
   execute(): void;
+  /** Stops the query if it runs. */
+  stop(): void;
   /** Whether it was saved. `wanted` is asked when it is this save's turn, which can be much later. */
   save(wanted?: () => boolean): Promise<boolean>;
   saveAs(): Promise<boolean>;
@@ -114,7 +116,9 @@ export function QueryEditor({ ref, id, document, connectionId, active, visible, 
   /** Never kept: a query that opens again, or moves to another environment, starts by only reading. */
   const [allowChanges, setAllowChanges] = useState(false);
   const allowId = useId();
-  const { run, outdated, start, cancel, answer, markExpired } = useSqlRun(connectionId);
+  const { run, outdated, start, cancel, answer, markExpired } = useSqlRun(connectionId, () =>
+    showToast(`${document.name} could not be stopped and is still running. Press Stop again.`, "error"),
+  );
   const running = run?.running ?? false;
 
   const selected = selection && selection.text.trim() ? selection : null;
@@ -212,6 +216,7 @@ export function QueryEditor({ ref, id, document, connectionId, active, visible, 
 
   useImperativeHandle(ref, () => ({
     execute: handleExecute,
+    stop: cancel,
     save,
     saveAs,
     insert: (text, cursorBack) => editor.current?.insertWord(text, cursorBack),
