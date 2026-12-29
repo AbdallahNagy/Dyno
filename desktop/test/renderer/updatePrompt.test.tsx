@@ -6,7 +6,10 @@ import TitleBar from "../../src/ui/shell/layout/TitleBar";
 import { UpdateDialog } from "../../src/ui/shell/layout/UpdateDialog";
 import { UpdateProvider } from "../../src/ui/shell/layout/UpdateProvider";
 import { releaseNotesToBlocks } from "../../src/ui/shell/layout/updateStatus";
+import { LeaveQuestion } from "../../src/ui/shell/tabs/LeaveQuestion";
+import { ToolRuntimeContext } from "../../src/ui/shell/tool-runtime/ToolRuntimeContext";
 import { StatusBarProvider } from "../../src/ui/shared/status";
+import { useCloseGuard } from "../../src/ui/shared/workspace";
 import { renderWithProviders } from "../support/render";
 
 function renderShell(overrides: Parameters<typeof renderWithProviders>[1] = {}) {
@@ -76,6 +79,38 @@ describe("update prompt", () => {
     const dialog = await screen.findByRole("dialog", { name: "Dyno v0.2.0 is ready to install" });
     expect(within(dialog).getByText("No release notes were provided for this version.")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Restart and update" }));
+    expect(installUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before a restart that would cut off a change of data", async () => {
+    const BusyTool = () => {
+      useCloseGuard("Query 1: Updating Account (account), 2 of 5 rows");
+      return null;
+    };
+    const installUpdate = vi.fn(async () => undefined);
+    const { bridge } = renderWithProviders(
+      <UpdateProvider>
+        <ToolRuntimeContext value={{ toolId: "busy", instanceId: "tab-1", connectionId: null }}>
+          <BusyTool />
+        </ToolRuntimeContext>
+        <UpdateDialog />
+        <LeaveQuestion />
+      </UpdateProvider>,
+      { bridgeOverrides: { installUpdate } },
+    );
+    await act(async () => {
+      bridge.emitUpdateStatusChanged({ state: "downloaded", version: "0.2.0" });
+    });
+    const restart = () => fireEvent.click(screen.getByRole("button", { name: "Restart and update" }));
+
+    restart();
+    const question = await screen.findByRole("dialog", { name: "Stop changing data?" });
+    expect(question).toHaveTextContent("2 of 5 rows");
+    fireEvent.click(within(question).getByRole("button", { name: "Keep running" }));
+    expect(installUpdate).not.toHaveBeenCalled();
+
+    restart();
+    fireEvent.click(await screen.findByRole("button", { name: "Stop the change" }));
     expect(installUpdate).toHaveBeenCalledTimes(1);
   });
 

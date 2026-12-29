@@ -1,5 +1,5 @@
-import type { SqlRun } from "../api/useSqlRun";
-import type { SqlColumn, SqlProgress, SqlResultSet, SqlRow } from "./types";
+import { openQuestion, type SqlRun } from "../api/useSqlRun";
+import type { SqlChange, SqlColumn, SqlOperation, SqlProgress, SqlResultSet, SqlRow, SqlRunSnapshot } from "./types";
 
 const count = new Intl.NumberFormat("en-US");
 
@@ -34,10 +34,52 @@ export function durationText(ms: number): string {
   return `${Math.floor(seconds / 60)} min ${Math.floor(seconds % 60)} s`;
 }
 
+const VERBS: Record<SqlOperation, { command: string; doing: string; done: string; place: string }> = {
+  INSERT: { command: "Insert", doing: "Inserting", done: "inserted", place: "into" },
+  UPDATE: { command: "Update", doing: "Updating", done: "updated", place: "in" },
+  DELETE: { command: "Delete", doing: "Deleting", done: "deleted", place: "from" },
+};
+
+export const tableText = ({ table, displayName }: Pick<SqlChange, "table" | "displayName">) =>
+  displayName ? `${displayName} (${table})` : table;
+
+/** What the user is asked to allow, for example "Update 42 rows". */
+export function commandText({ operation, rows }: Pick<SqlChange, "operation" | "rows">): string {
+  return `${VERBS[operation].command} ${rowsText(rows)}`;
+}
+
+/** The change that is being made now, for example "Updating Account (account), 120 of 500 rows". */
+export function changingText(snapshot: SqlRunSnapshot | null | undefined): string | null {
+  const change = snapshot?.changes.find(({ ended }) => !ended);
+  if (!change) return null;
+  const settled = change.changed + change.missing;
+  return `${VERBS[change.operation].doing} ${tableText(change)}, ${count.format(settled)} of ${rowsText(change.rows)}`;
+}
+
+/** What one statement did, for example "Updated 120 of 500 rows in Account (account). 380 were not updated." */
+export function changeText({ operation, rows, changed, missing, unknown, ended, ...table }: SqlChange): string {
+  const { command, done, place } = VERBS[operation];
+  const verb = command.endsWith("e") ? `${command}d` : `${command}ed`;
+  const left = rows - changed - missing - unknown;
+  const of = changed === rows ? rowsText(rows) : `${count.format(changed)} of ${rowsText(rows)}`;
+  // The last poll came before the end.
+  if (!ended) return `${verb} at least ${of} ${place} ${tableText(table)}. Dyno does not know how many more were ${done}.`;
+  return [
+    `${verb} ${of} ${place} ${tableText(table)}.`,
+    ...(left > 0 ? [`${count.format(left)} ${left === 1 ? "was" : "were"} not ${done}.`] : []),
+    ...(missing > 0 ? [`${count.format(missing)} no longer existed.`] : []),
+    ...(unknown > 0 ? [`For ${count.format(unknown)} Dataverse did not answer, so it may or may not be ${done}.`] : []),
+  ].join(" ");
+}
+
 /** What a running query is doing, for example "Reading account, 12,000 records, 8 s". */
-export function progressText(progress: SqlProgress | null, elapsedMs: number): string {
+export function progressText(snapshot: SqlRunSnapshot | null): string {
+  const progress: SqlProgress | null = snapshot?.progress ?? null;
+  const elapsedMs = snapshot?.elapsedMs ?? 0;
   if (progress?.waitSeconds) return `Dataverse is limiting requests. Continuing in ${progress.waitSeconds} s.`;
   const seconds = `${Math.floor(elapsedMs / 1000)} s`;
+  const changing = changingText(snapshot);
+  if (changing) return `${changing}, ${seconds}`;
   if (!progress?.table) return `Executing query… ${seconds}`;
   return `Reading ${progress.table}, ${count.format(progress.records)} ${progress.records === 1 ? "record" : "records"}, ${seconds}`;
 }
@@ -47,16 +89,21 @@ export function statusText(connectionId: string | null, run: SqlRun | null): str
   if (!connectionId) return "No environment selected";
   if (!run) return null;
   if (run.cancelling) return "Stopping query…";
+  if (openQuestion(run)) return "Waiting for your answer";
+  const changing = run.running ? changingText(run.snapshot) : null;
+  if (changing) return changing;
   if (run.running) return `Executing query… ${Math.floor((run.snapshot?.elapsedMs ?? 0) / 1000)} s`;
   if (run.error) return run.error.line ? `Query failed on line ${run.error.line}` : "Query failed";
   if (run.expired || !run.snapshot) return null;
   if (run.snapshot.status === "cancelled") return "Query stopped";
-  const { resultSets, elapsedMs } = run.snapshot;
+  const { resultSets, elapsedMs, changes } = run.snapshot;
+  const changed = changes.reduce((sum, change) => sum + change.changed, 0);
   const rows = resultSets.reduce((sum, set) => sum + set.rowCount, 0);
   const truncated = resultSets.some((set) => set.truncated);
   return [
     truncated ? "Query completed, with more rows than the limit" : "Query completed successfully",
     ...(resultSets.length > 0 ? [rowsText(rows)] : []),
+    ...(changes.length > 0 ? [`${rowsText(changed)} changed`] : []),
     durationText(elapsedMs),
   ].join(" · ");
 }

@@ -4,14 +4,31 @@ import type { SqlProblem } from "../model/types";
 interface ProblemAlertProps {
   problem: SqlProblem;
   onGoToLine: (line: number) => void;
-  onTryAgain: () => void;
+  /** Null when the same SQL should not simply run again. */
+  onTryAgain: (() => void) | null;
+  /** Null when changes are allowed, or cannot be allowed here. */
+  onAllowChanges?: (() => void) | null;
 }
 
-export function ProblemAlert({ problem, onGoToLine, onTryAgain }: ProblemAlertProps) {
+export function ProblemAlert({ problem, onGoToLine, onTryAgain, onAllowChanges = null }: ProblemAlertProps) {
   const { code, message, line } = problem;
+  if (code === "changesOff") {
+    return onAllowChanges ? (
+      <Alert
+        tone="warn"
+        title="This query changes data"
+        action={<Button variant="secondary" size="sm" onClick={onAllowChanges}>Allow changes</Button>}
+      >
+        {message} Allow changes to execute it. Dyno then asks before each statement that changes data.
+      </Alert>
+    ) : (
+      <Alert>Changes are allowed now. Execute the query again.</Alert>
+    );
+  }
+
   if (code === "notAllowed") {
     return (
-      <Alert tone="warn" title="SQL Query only reads data">
+      <Alert tone="warn" title="SQL Query does not run this">
         {message}
       </Alert>
     );
@@ -19,7 +36,7 @@ export function ProblemAlert({ problem, onGoToLine, onTryAgain }: ProblemAlertPr
 
   if (code === "connection") {
     return (
-      <Alert tone="danger" action={<Button variant="secondary" size="sm" onClick={onTryAgain}>Try again</Button>}>
+      <Alert tone="danger" action={onTryAgain ? <Button variant="secondary" size="sm" onClick={onTryAgain}>Try again</Button> : undefined}>
         {message}
       </Alert>
     );

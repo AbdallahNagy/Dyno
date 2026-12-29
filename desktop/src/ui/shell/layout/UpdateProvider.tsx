@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { desktopBridge, type UpdateStatus } from "../../platform/desktopBridge";
+import { leaveTabs } from "../../shared/workspace";
 import { UpdateContext, type UpdateContextValue } from "./updateContext";
 import { shouldPromptForUpdate } from "./updateStatus";
 
@@ -37,7 +38,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const openDialog = useCallback(() => setDialogOpen(true), []);
   const closeDialog = useCallback(() => setDialogOpen(false), []);
   const download = useCallback(() => void desktopBridge.downloadUpdate(), []);
-  const install = useCallback(() => void desktopBridge.installUpdate(), []);
+  const install = useCallback(() => leaveTabs(null, () => void desktopBridge.installUpdate()), []);
   const retry = useCallback(() => void desktopBridge.checkForUpdates(), []);
 
   const value = useMemo<UpdateContextValue>(

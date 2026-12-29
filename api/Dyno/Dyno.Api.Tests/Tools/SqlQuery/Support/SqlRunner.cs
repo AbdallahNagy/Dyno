@@ -27,6 +27,30 @@ public sealed class SqlRunner : IDisposable
     /// <summary>Runs to the end. Always goes past the static check, so tests can reach the second layer.</summary>
     public SqlRunDto Run(string sql, int? maxRows = null, int? set = null) => Finish(Runs.Start(Connection, sql, maxRows)).ToDto(set: set);
 
+    /// <summary>Starts a query that may change data, after the same check as the endpoint.</summary>
+    public SqlQueryRun StartChanging(string sql)
+    {
+        var (problem, changes) = SqlThread.Run(() => (SqlStaticCheck.Check(sql, true, out var found), found)).GetAwaiter().GetResult();
+        Assert.Null(problem);
+        return Runs.Start(Connection, sql, null, changes);
+    }
+
+    /// <summary>Runs a query to its end, allowing its one change.</summary>
+    public SqlRunDto Change(string sql)
+    {
+        var run = StartChanging(sql);
+        Assert.True(run.Guard.Changes!.Answer(Question(run).Id, true));
+        return Finish(run).ToDto();
+    }
+
+    /// <summary>Waits until the run asks something, other than what it asked before.</summary>
+    public static SqlConfirmationDto Question(SqlQueryRun run, Guid? before = null)
+    {
+        SqlConfirmationDto? question = null;
+        Assert.True(SpinWait.SpinUntil(() => (question = run.ToDto().Confirmation) is not null && question.Id != before, TimeSpan.FromSeconds(30)), $"The query asked nothing. {run.ToDto().Error?.Message}");
+        return question!;
+    }
+
     public static SqlQueryRun Finish(SqlQueryRun run)
     {
         Assert.True(SpinWait.SpinUntil(() => run.IsFinished, TimeSpan.FromSeconds(30)), "The query did not end.");

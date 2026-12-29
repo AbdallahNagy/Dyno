@@ -4,7 +4,7 @@ import { buildDynamicsRecordUrl, useConnection, useOpenInBrowser } from "../../.
 import { desktopBridge } from "../../../platform/desktopBridge";
 import { Alert, Button, EmptyState, Select, Spinner, useToast } from "../../../shared/ui";
 import { readCsv, readRows } from "../api/sqlQueryApi";
-import type { SqlRun } from "../api/useSqlRun";
+import { openQuestion, type SqlRun } from "../api/useSqlRun";
 import { isGone, problemOf } from "../model/problem";
 import { durationText, exportedText, progressText, rowsText, toTsv, truncatedText } from "../model/text";
 import { ResultGrid } from "./ResultGrid";
@@ -32,7 +32,7 @@ export function ResultsTab({ run, connectionId, movedTo, onInsertExample, onExpi
     return (
       <EmptyState
         title="Execute a query to see its results"
-        description="Press F5 or Ctrl+Enter, or select part of the SQL to execute only that. SQL Query only reads data."
+        description="Press F5 or Ctrl+Enter, or select part of the SQL to execute only that. It only reads data, unless you allow changes."
         action={onInsertExample ? <Button variant="secondary" onClick={onInsertExample}>Insert example</Button> : undefined}
       />
     );
@@ -42,7 +42,7 @@ export function ResultsTab({ run, connectionId, movedTo, onInsertExample, onExpi
   const progress = run.running ? (
     <span className="flex items-center gap-2 text-fg-muted" role="status">
       <Spinner size={14} />
-      {run.cancelling ? "Stopping…" : progressText(run.snapshot?.progress ?? null, run.snapshot?.elapsedMs ?? 0)}
+      {run.cancelling ? "Stopping…" : openQuestion(run) ? "Waiting for your answer…" : progressText(run.snapshot)}
     </span>
   ) : null;
 

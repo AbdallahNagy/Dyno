@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { ChevronDown, Play, Save, Square } from "lucide-react";
 import { Group, Panel, Separator } from "react-resizable-panels";
@@ -15,17 +15,19 @@ import {
   type CodeEditorHandle,
   type CodeSelection,
   Menu,
+  Switch,
   Tabs,
   Tooltip,
   useToast,
 } from "../../../shared/ui";
 import { convertToFetchXml, formatSql, suggest } from "../api/sqlQueryApi";
-import { type SqlRun, useSqlRun } from "../api/useSqlRun";
+import { openQuestion, type SqlRun, useSqlRun } from "../api/useSqlRun";
 import { problemOf } from "../model/problem";
 import { isBlankQuery, type SavedQuery } from "../model/queries";
-import { selectionSql, statusText } from "../model/text";
+import { changeText, changingText, selectionSql, statusText } from "../model/text";
 import { SaveQueue, type SaveActions } from "../model/saveQueue";
 import type { FetchXmlToSql, SqlMessage } from "../model/types";
+import { ConfirmChangeModal } from "./ConfirmChangeModal";
 import { type Conversion, FetchXmlTab } from "./FetchXmlTab";
 import { MessagesTab } from "./MessagesTab";
 import { PasteFetchXmlModal } from "./PasteFetchXmlModal";
@@ -48,6 +50,14 @@ export interface QueryDocument extends SavedQuery {
 
 /** What the user can change inside the query. */
 export type QueryDraft = Pick<SavedQuery, "text" | "savedText" | "rowLimit">;
+
+/** What the tool must know about a query it does not show. */
+export interface QueryActivity {
+  /** What it is changing now, which closing the query would cut off. */
+  changing: string | null;
+  /** Whether it waits for the user to allow a change. */
+  asking: boolean;
+}
 
 /** What the tool can do to the query that is showing. */
 export interface QueryEditorHandle {
@@ -72,16 +82,19 @@ interface QueryEditorProps {
   connectionId: string | null;
   /** Queries in the background stay as they are, and go on running. */
   active: boolean;
+  /** Whether the user sees the tool. Its dialogs would open over another tab. */
+  visible: boolean;
   /** Where the showing query puts its buttons. */
   toolbar: HTMLElement | null;
   onDraftChange: (key: number, draft: QueryDraft) => void;
+  onActivity: (key: number, activity: QueryActivity) => void;
   /** The query is now this file. */
   onSaved: (key: number, file: TextFile) => void;
   /** Save as… wrote this query to the file, whatever it held before. */
   onFileReplaced: (key: number, file: TextFile) => void;
 }
 
-export function QueryEditor({ ref, id, document, connectionId, active, toolbar, onDraftChange, onSaved, onFileReplaced }: QueryEditorProps) {
+export function QueryEditor({ ref, id, document, connectionId, active, visible, toolbar, onDraftChange, onActivity, onSaved, onFileReplaced }: QueryEditorProps) {
   const connection = useConnection(connectionId);
   const { showToast } = useToast();
   const editor = useRef<CodeEditorHandle>(null);
@@ -98,7 +111,10 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
   const [formatting, setFormatting] = useState(false);
   /** Whether results were dropped because the tab moved to another environment. */
   const [moved, setMoved] = useState(false);
-  const { run, outdated, start, cancel, markExpired } = useSqlRun(connectionId);
+  /** Never kept: a query that opens again, or moves to another environment, starts by only reading. */
+  const [allowChanges, setAllowChanges] = useState(false);
+  const allowId = useId();
+  const { run, outdated, start, cancel, answer, markExpired } = useSqlRun(connectionId);
   const running = run?.running ?? false;
 
   const selected = selection && selection.text.trim() ? selection : null;
@@ -106,12 +122,12 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
   const hasSql = sql.trim().length > 0;
   const canRun = Boolean(connectionId) && hasSql && !running;
 
-  const execute = (text: string) => {
+  const execute = (text: string, mayChange = allowChanges) => {
     setErrorLine(null);
     setNotes([]);
     setTab("results");
     setMoved(false);
-    void start(text, rowLimit);
+    void start(text, rowLimit, mayChange);
     editor.current?.focus();
   };
   const handleExecute = () => {
@@ -126,7 +142,13 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
     setConversion(null);
     setNotes([]);
     setErrorLine(null);
+    setAllowChanges(false);
   }
+
+  const question = openQuestion(run);
+  const asking = question !== null;
+  const changing = running ? changingText(run?.snapshot) : null;
+  useEffect(() => onActivity(document.key, { changing, asking }), [onActivity, document.key, changing, asking]);
 
   const status = run?.snapshot?.status;
   const resultSetCount = run?.snapshot?.resultSets.length ?? 0;
@@ -193,13 +215,16 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
     save,
     saveAs,
     insert: (text, cursorBack) => editor.current?.insertWord(text, cursorBack),
-    isBlank: () => isBlankQuery({ ...document, text: sql, savedText: savedSql }),
+    // A running query with an empty editor would be stopped by the next one.
+    isBlank: () => !running && isBlankQuery({ ...document, text: sql, savedText: savedSql }),
     load: (text, runIt, file) => {
       saves.startOver(file);
       setSql(text);
       setSavedSql(text);
       setErrorLine(null);
-      if (runIt && connectionId) execute(text);
+      // The user allowed changes for other SQL than this.
+      setAllowChanges(false);
+      if (runIt && connectionId) execute(text, false);
       else editor.current?.focus();
     },
     unlink: () => {
@@ -252,8 +277,8 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
   const goToLine = (line: number) => editor.current?.goToLine(line);
   const suggestions = useCallback(
     (text: string, position: number, signal: AbortSignal) =>
-      connectionId ? suggest(connectionId, text, position, signal) : Promise.resolve({ items: [], replaceLength: 0 }),
-    [connectionId],
+      connectionId ? suggest(connectionId, text, position, allowChanges, signal) : Promise.resolve({ items: [], replaceLength: 0 }),
+    [connectionId, allowChanges],
   );
 
   const buttons = (
@@ -308,6 +333,13 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
       </Tooltip>
       <ToolbarDivider />
       <RowLimitInput value={rowLimit} onChange={setRowLimit} />
+      <ToolbarDivider />
+      <Tooltip content="Let this query run INSERT, UPDATE and DELETE. Dyno asks before each of them.">
+        <div className="flex items-center gap-1.5 px-1">
+          <Switch id={allowId} size="sm" checked={allowChanges} onChange={setAllowChanges} disabled={!connectionId} />
+          <label htmlFor={allowId} className={cn("whitespace-nowrap text-xs", allowChanges ? "font-medium text-warn" : "text-fg")}>Allow changes</label>
+        </div>
+      </Tooltip>
     </>
   );
 
@@ -349,7 +381,12 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
           className="h-1 cursor-row-resize bg-raised transition-colors hover:bg-accent active:bg-accent"
         />
         <Panel minSize="25%" className="flex min-h-0 flex-col">
-          <RunOutcome run={run} onGoToLine={goToLine} onTryAgain={() => run && execute(run.sql)} />
+          <RunOutcome
+            run={run}
+            onGoToLine={goToLine}
+            onTryAgain={() => run && execute(run.sql)}
+            onAllowChanges={allowChanges ? null : () => setAllowChanges(true)}
+          />
           <Tabs
             aria-label="Query output"
             className="flex-1"
@@ -397,6 +434,9 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
           />
         </Panel>
       </Group>
+      {question && active && visible ? (
+        <ConfirmChangeModal key={question.id} question={question} connection={connection} onAnswer={(allow) => answer(question, allow)} />
+      ) : null}
       {pasting && connectionId ? (
         <PasteFetchXmlModal connectionId={connectionId} onClose={() => setPasting(false)} onConverted={handleConverted} />
       ) : null}
@@ -412,14 +452,33 @@ function Shown({ canRun, onExecute, status }: { canRun: boolean; onExecute: () =
 }
 
 /** How the run ended, when that is not simply with results. */
-function RunOutcome({ run, onGoToLine, onTryAgain }: { run: SqlRun | null; onGoToLine: (line: number) => void; onTryAgain: () => void }) {
+function RunOutcome({ run, onGoToLine, onTryAgain, onAllowChanges }: {
+  run: SqlRun | null;
+  onGoToLine: (line: number) => void;
+  onTryAgain: () => void;
+  onAllowChanges: (() => void) | null;
+}) {
   if (!run) return null;
+  // Whoever ran a query to change data must see what is changed now, however the query ended.
+  const changes = !run.running && (run.expired || run.error || run.snapshot?.status === "cancelled") ? (run.snapshot?.changes ?? []) : [];
   const alert = run.expired ? (
     <Alert>These results are no longer available. Execute the query again.</Alert>
   ) : run.error ? (
-    <ProblemAlert problem={run.error} onGoToLine={onGoToLine} onTryAgain={onTryAgain} />
+    <ProblemAlert problem={run.error} onGoToLine={onGoToLine} onTryAgain={changes.length > 0 ? null : onTryAgain} onAllowChanges={onAllowChanges} />
   ) : run.snapshot?.status === "cancelled" ? (
-    <Alert>Query stopped.</Alert>
+    <Alert>{run.allowChanges && changes.length === 0 ? "Query stopped. It changed no data." : "Query stopped."}</Alert>
   ) : null;
-  return alert ? <div className="shrink-0 p-2">{alert}</div> : null;
+  if (!alert) return null;
+  return (
+    <div className="flex max-h-40 shrink-0 flex-col gap-2 overflow-auto p-2">
+      {alert}
+      {changes.length > 0 ? (
+        <Alert tone="warn" title="What the query changed">
+          <ul className="flex flex-col gap-0.5">
+            {changes.map((change, index) => <li key={index}>{changeText(change)}</li>)}
+          </ul>
+        </Alert>
+      ) : null}
+    </div>
+  );
 }

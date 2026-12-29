@@ -65,12 +65,12 @@ public sealed class SqlQueryEndpointTests : IDisposable
     [Fact]
     public async Task A_change_is_refused_before_anything_is_sent()
     {
-        foreach (var path in new[] { "queries", "convert/sql-to-fetchxml" })
+        foreach (var (path, code) in new[] { ("queries", "changesOff"), ("convert/sql-to-fetchxml", "notAllowed") })
         {
             var (status, body) = await Post(path, new { sql = "SELECT 1\nUPDATE account SET name = 'x'" });
 
             Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
-            Assert.Equal(("notAllowed", "UPDATE", 2), (body.GetProperty("code").GetString(), body.GetProperty("statement").GetString(), body.GetProperty("line").GetInt32()));
+            Assert.Equal((code, "UPDATE", 2), (body.GetProperty("code").GetString(), body.GetProperty("statement").GetString(), body.GetProperty("line").GetInt32()));
         }
 
         Assert.Empty(_fake.Sent);
@@ -85,11 +85,49 @@ public sealed class SqlQueryEndpointTests : IDisposable
             foreach (var path in new[] { "queries", "convert/sql-to-fetchxml" })
             {
                 var (status, body) = await Post(path, new { sql });
-                Assert.Equal((HttpStatusCode.UnprocessableEntity, "notAllowed", 2), (status, body.GetProperty("code").GetString(), body.GetProperty("line").GetInt32()));
+                Assert.Equal((HttpStatusCode.UnprocessableEntity, 2), (status, body.GetProperty("line").GetInt32()));
+                Assert.Contains(body.GetProperty("code").GetString(), new[] { "notAllowed", "changesOff" });
             }
         }
 
         Assert.Empty(_fake.Sent);
+    }
+
+    [Fact]
+    public async Task An_allowed_change_asks_first_and_only_its_own_user_can_answer()
+    {
+        var id = (await Ok("queries", new { sql = "SELECT 1 AS n\nDELETE FROM account WHERE name = 'x'", allowChanges = true })).GetProperty("queryId").GetString();
+        JsonElement asked;
+        while ((asked = (await Get($"queries/{id}")).GetProperty("confirmation")).ValueKind == JsonValueKind.Null) await Task.Delay(20);
+        Assert.Equal(("DELETE", "account", "Account", 25, 2, SqlRunner.Url),
+            (asked.GetProperty("operation").GetString(), asked.GetProperty("table").GetString(), asked.GetProperty("displayName").GetString(),
+                asked.GetProperty("rows").GetInt32(), asked.GetProperty("line").GetInt32(), asked.GetProperty("environmentUrl").GetString()));
+        var answer = new { confirmationId = asked.GetProperty("id").GetString(), allow = true };
+
+        using var other = new HttpRequestMessage(HttpMethod.Post, $"/api/sql-query/queries/{id}/confirm") { Content = JsonContent.Create(answer) };
+        other.Headers.Add("Authorization", "Bearer someone-else");
+        Assert.Equal(HttpStatusCode.NotFound, (await _http.SendAsync(other)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await _http.PostAsJsonAsync($"/api/sql-query/queries/{id}/confirm", new { confirmationId = Guid.NewGuid(), allow = true })).StatusCode);
+        Assert.Empty(_fake.Changes);
+
+        Assert.Equal(JsonValueKind.Null, (await Ok($"queries/{id}/confirm", answer)).GetProperty("confirmation").ValueKind);
+        var run = await Finished(id!);
+        Assert.Equal("completed", run.GetProperty("status").GetString());
+        Assert.Equal(25, Assert.Single(run.GetProperty("changes").EnumerateArray()).GetProperty("changed").GetInt32());
+        Assert.Equal(HttpStatusCode.Conflict, (await _http.PostAsJsonAsync($"/api/sql-query/queries/{id}/confirm", answer)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("DELETE FROM acc", true)]
+    [InlineData("INSERT INTO acc", true)]
+    [InlineData("TRUNCATE TABLE acc", false)]
+    [InlineData("EXEC acc", false)]
+    public async Task Tables_to_change_are_suggested_once_changes_are_allowed(string sql, bool suggested)
+    {
+        var items = (await Ok("complete", new { sql, position = sql.Length, allowChanges = true })).GetProperty("items").EnumerateArray();
+
+        Assert.Equal(suggested, items.Any(item => item.GetProperty("text").GetString() == "account"));
+        Assert.Empty((await Ok("complete", new { sql, position = sql.Length })).GetProperty("items").EnumerateArray());
     }
 
     [Fact]

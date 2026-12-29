@@ -6,6 +6,8 @@ export interface QueryTab {
   key: number;
   name: string;
   unsaved: boolean;
+  /** Whether the query waits for an answer, which only shows once the user goes to it. */
+  asking: boolean;
 }
 
 interface QueryTabsProps {
@@ -89,6 +91,9 @@ export function QueryTabs({ tabs, active, panelId, onSelect, onClose, canRename,
                 onClick={() => onSelect(tab.key)}
                 onDoubleClick={() => rename(tab.key)}
               >
+                {tab.asking ? (
+                  <span role="img" aria-label="Waiting for your answer" title="Waiting for your answer" className="shrink-0 font-semibold text-warn">?</span>
+                ) : null}
                 <span className="truncate">{tab.name}</span>
                 {tab.unsaved ? <span role="img" aria-label="Unsaved changes" title="Unsaved changes" className="size-1.5 shrink-0 rounded-full bg-fg-muted" /> : null}
               </button>

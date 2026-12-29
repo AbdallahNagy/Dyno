@@ -15,13 +15,15 @@ public sealed class SqlQueryRun
     private TimeSpan? _finishedAfter;
     private bool _messagesFull;
 
-    public SqlQueryRun(string owner, string sql, int maxRows, SqlQueryLimits limits, TimeProvider clock)
+    /// <param name="changes">The statements the user may be asked to allow. None for a run that only reads.</param>
+    public SqlQueryRun(string owner, string sql, int maxRows, SqlQueryLimits limits, TimeProvider clock, IReadOnlyList<SqlPlannedChange>? changes = null, string environmentUrl = "")
     {
         Owner = owner;
         Sql = sql;
         MaxRows = maxRows;
         Guard = new SqlRunGuard(limits, clock);
         Guard.Warning += text => AddMessage(SqlMessageKind.Warning, text);
+        if (changes is { Count: > 0 }) Guard.Allow(changes, environmentUrl).Report += AddMessage;
     }
 
     public Guid Id { get; } = Guid.NewGuid();
@@ -119,6 +121,8 @@ public sealed class SqlQueryRun
     /// <summary>Ends the run. The guard's reason wins over <paramref name="problem"/>, which is only how the engine saw it.</summary>
     public void Finish(SqlProblemDto? problem)
     {
+        // Its counts are part of the result, also when the engine did not get to report them.
+        Guard.Changes?.Close();
         lock (_gate)
         {
             if (_finishedAfter is not null) return;
@@ -171,7 +175,9 @@ public sealed class SqlQueryRun
                 _messages.Skip(offset).ToList(),
                 _sets.Select(result => new SqlResultSetDto(result.Columns, result.Rows.Count, result.Truncated)).ToList(),
                 _error,
-                page);
+                page,
+                _finishedAfter is null ? Guard.Changes?.Confirmation : null,
+                Guard.Changes?.ToDto() ?? []);
         }
     }
 

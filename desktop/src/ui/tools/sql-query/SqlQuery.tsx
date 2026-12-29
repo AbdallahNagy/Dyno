@@ -5,12 +5,12 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { bridgeErrorMessage } from "../../platform/bridgeErrorMessage";
 import { desktopBridge, type TextFile } from "../../platform/desktopBridge";
 import { useConnection, useTabConnection } from "../../shared/connections";
-import { useSavedWork, type SavedWork } from "../../shared/workspace";
+import { StillChangingModal, useCloseGuard, useIsShownTab, useSavedWork, type SavedWork } from "../../shared/workspace";
 import { Button, EmptyState, Spinner, ToastProvider, Toolbar, ToolSurface, Tooltip, useToast } from "../../shared/ui";
 import { restoreQueries } from "./api/restoreQueries";
 import { CloseQueryModal } from "./components/CloseQueryModal";
 import { ObjectExplorer } from "./components/ObjectExplorer";
-import { type QueryDocument, type QueryDraft, QueryEditor, type QueryEditorHandle } from "./components/QueryEditor";
+import { type QueryActivity, type QueryDocument, type QueryDraft, QueryEditor, type QueryEditorHandle } from "./components/QueryEditor";
 import { QueryTabs } from "./components/QueryTabs";
 import { ToolbarDivider } from "./components/ToolbarDivider";
 import { selectTopSql } from "./model/explorer";
@@ -65,6 +65,10 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
   const [active, setActive] = useState(work.restored?.active ?? 0);
   const [unsaved, setUnsaved] = useState<ReadonlySet<number>>(new Set());
   const [closing, setClosing] = useState<number | null>(null);
+  const [activities, setActivities] = useState<ReadonlyMap<number, QueryActivity>>(new Map());
+  /** The query to close whose changes would be cut off. */
+  const [stopping, setStopping] = useState<number | null>(null);
+  const visible = useIsShownTab();
   const id = useId();
   const panelId = (key: number) => `${id}-query-${key}`;
   const editors = useRef(new Map<number, QueryEditorHandle>());
@@ -77,6 +81,12 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
     const draft = drafts.current.get(key);
     return draft !== undefined && draft.text !== draft.savedText;
   };
+  const changingNow = documents.flatMap(({ key, name }) => {
+    const { changing } = activities.get(key) ?? {};
+    return changing ? [`${name}: ${changing}`] : [];
+  });
+  useCloseGuard(changingNow.length > 0 ? changingNow.join(". ") : null);
+  const stoppingText = stopping === null ? null : activities.get(stopping)?.changing;
   const closingDocument = documents.find(({ key }) => key === closing);
 
   const update = (key: number, change: Partial<QueryDocument>) =>
@@ -147,6 +157,7 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
       if (key === showing && next) setActive(next.key);
     });
     drafts.current.delete(key);
+    setActivities((current) => new Map([...current].filter(([other]) => other !== key)));
     // The button that had the focus is gone, and the keys must go on working.
     shown()?.focus();
   };
@@ -158,7 +169,12 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
     if (!saved) setClosing(null);
     else if (!hasChanges(key)) remove(key);
   };
-  const close = (key: number) => (hasChanges(key) ? setClosing(key) : remove(key));
+  const closeSaved = (key: number) => (hasChanges(key) ? setClosing(key) : remove(key));
+  const close = (key: number) => (activities.get(key)?.changing ? setStopping(key) : closeSaved(key));
+  // It can end while the question is open. Then there is nothing left to ask.
+  useEffect(() => {
+    if (stopping !== null && !stoppingText) setStopping(null);
+  }, [stopping, stoppingText]);
 
   const canRename = (key: number) => {
     const document = documents.find((item) => item.key === key);
@@ -200,6 +216,8 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
       return next;
     });
   }, [keep]);
+
+  const handleActivity = useCallback((key: number, activity: QueryActivity) => setActivities((current) => new Map(current).set(key, activity)), []);
 
   const handleKey = (event: KeyboardEvent) => {
     // A dialog's keys arrive here too, because it is part of the tool.
@@ -274,7 +292,7 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
           <Panel id="sql-queries" minSize="40%" className="flex min-h-0 min-w-0 flex-col">
             {documents.length > 0 ? (
               <QueryTabs
-                tabs={documents.map(({ key, name }) => ({ key, name, unsaved: unsaved.has(key) }))}
+                tabs={documents.map(({ key, name }) => ({ key, name, unsaved: unsaved.has(key), asking: key !== active && (activities.get(key)?.asking ?? false) }))}
                 active={active}
                 panelId={panelId}
                 onSelect={setActive}
@@ -302,8 +320,10 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
                   document={document}
                   connectionId={connectionId}
                   active={document.key === active}
+                  visible={visible}
                   toolbar={toolbar}
                   onDraftChange={handleDraft}
+                  onActivity={handleActivity}
                   onSaved={(key, file) => update(key, inFile(file))}
                   onFileReplaced={handleFileReplaced}
                 />
@@ -312,6 +332,16 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
           </Panel>
         </Group>
       </ToolSurface>
+      {stopping !== null && stoppingText ? (
+        <StillChangingModal
+          messages={[stoppingText]}
+          onStay={() => setStopping(null)}
+          onStop={() => {
+            setStopping(null);
+            closeSaved(stopping);
+          }}
+        />
+      ) : null}
       {closingDocument ? (
         <CloseQueryModal
           name={closingDocument.name}

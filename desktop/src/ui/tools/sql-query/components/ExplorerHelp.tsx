@@ -15,7 +15,7 @@ const FOLDERS: [string, ReactNode][] = [
   ["Tables", <>Every table, with its columns. For a choice or a lookup, the column that ends in <Code>name</Code> holds the text, and the plain column holds the value or the ID.</>],
   ["Recycle Bin", <>Deleted records that can still be restored. Write <Code>bin.</Code> before the table: <Code>SELECT * FROM bin.account</Code>. You see this folder only when the environment keeps deleted records and you may read which tables it covers.</>],
   ["Metadata", <>Tables about your tables. To list all lookup columns: <Code>SELECT entitylogicalname, logicalname FROM metadata.attribute WHERE attributetype = 'Lookup'</Code></>],
-  ["Programmability", <>Dataverse filters to use in WHERE, after an equals sign: <Code>WHERE createdon = lastxdays(7)</Code> or <Code>WHERE ownerid = equserid()</Code>. Stored procedures and Dataverse messages are not listed, because they can change data and SQL Query only reads.</>],
+  ["Programmability", <>Dataverse filters to use in WHERE, after an equals sign: <Code>WHERE createdon = lastxdays(7)</Code> or <Code>WHERE ownerid = equserid()</Code>. Stored procedures and Dataverse messages are not listed, because SQL Query does not run them.</>],
 ];
 
 export function ExplorerHelp({ onClose }: { onClose: () => void }) {

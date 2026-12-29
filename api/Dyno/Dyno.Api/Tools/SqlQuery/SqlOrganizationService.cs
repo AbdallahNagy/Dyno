@@ -12,8 +12,8 @@ using Microsoft.Xrm.Sdk.Query;
 namespace Dyno.Api.Tools.SqlQuery;
 
 /// <summary>
-/// The only way the engine reaches Dataverse. It sends reads alone, one at a time, counts them against the run's
-/// limits, waits out throttling and sign-in renewal, and keeps the original connection error, which the engine
+/// The only way the engine reaches Dataverse. It sends reads, and the changes the user allowed, one at a time, counts
+/// them against the run's limits, waits out throttling and sign-in renewal, and keeps the original connection error, which the engine
 /// would otherwise hide behind "Invalid object name".
 /// </summary>
 public sealed partial class SqlOrganizationService : IOrganizationService, IServiceClient, IDisposable
@@ -60,7 +60,7 @@ public sealed partial class SqlOrganizationService : IOrganizationService, IServ
     {
         try
         {
-            return ExecuteRead(request);
+            return SqlMessagePolicy.IsChange(request) && _guard().Changes is { } changes ? ExecuteChange(request, changes) : ExecuteRead(request);
         }
         catch (SqlRunStoppedException)
         {
@@ -76,6 +76,8 @@ public sealed partial class SqlOrganizationService : IOrganizationService, IServ
         if (SqlMessagePolicy.Refuse(request) is { } refusal) throw Refused(refusal);
 
         var fetch = (request as RetrieveMultipleRequest)?.Query is FetchExpression expression ? expression.Query : null;
+        // The write path sends no FetchXML of its own, so the statement before this read has ended.
+        if (fetch is not null) guard.Changes?.Close();
         var throttled = 0;
         var renewed = false;
         while (true)
@@ -112,23 +114,14 @@ public sealed partial class SqlOrganizationService : IOrganizationService, IServ
                         throw fault;
                     }
 
-                    // Not passed on: the engine retries these without a limit.
-                    if (++throttled > guard.Limits.ThrottleRetries)
-                        throw Failed(guard, SqlStopKind.Limit, "Dataverse is still limiting requests from your account. Try again in a few minutes.");
-                    guard.WaitForThrottling(delay);
+                    WaitForThrottling(guard, ++throttled, delay);
                     continue;
                 }
 
                 if (IsSignInFailure(ex))
                 {
-                    _token?.Reject(usedToken);
-                    if (_token is not null && !renewed && _token.WaitForNewer(usedToken, guard.Limits.TokenWait, guard.StopToken))
-                    {
-                        renewed = true;
-                        continue;
-                    }
-
-                    throw Failed(guard, SqlStopKind.Connection, "Dataverse did not accept the sign-in. Sign in to this connection again, then try again.");
+                    WaitForSignIn(guard, usedToken, ref renewed);
+                    continue;
                 }
 
                 // A SOAP fault without Dataverse detail is still an answer about this request, not a lost connection.
@@ -136,6 +129,81 @@ public sealed partial class SqlOrganizationService : IOrganizationService, IServ
                 throw Failed(guard, SqlStopKind.Connection, DataverseErrorFormatter.Format(ex));
             }
         }
+    }
+
+    /// <summary>
+    /// Sends one row the user allowed. It is sent again only when Dataverse said that it did not take it. After a lost
+    /// connection nobody knows, and a second INSERT could create the record twice.
+    /// </summary>
+    private OrganizationResponse ExecuteChange(OrganizationRequest request, SqlChanges changes)
+    {
+        var guard = _guard();
+        var throttled = 0;
+        var renewed = false;
+        while (true)
+        {
+            guard.ThrowIfStopped();
+            if (changes.Begin(request) is { } refusal) throw Refused(refusal);
+            guard.BeginChange(TableOf(request));
+            var usedToken = _token?.Current ?? "";
+            try
+            {
+                // A record that already has the status asked for needs no steps to get there.
+                var response = request is ExecuteTransactionRequest { Requests.Count: 0 }
+                    ? new ExecuteTransactionResponse()
+                    // A stop does not end this wait. The run waits a while for the answer, so that it can report it.
+                    : Send(request, CancellationToken.None);
+                changes.End(SqlRowOutcome.Changed);
+                return response;
+            }
+            catch (Exception ex)
+            {
+                if (FaultIn(ex) is { } fault)
+                {
+                    var delay = ThrottleDelay(fault);
+                    changes.End(delay is not null || IsConcurrency(fault) ? SqlRowOutcome.NotTaken
+                        : IsMissingRecord(fault) && request is not CreateRequest ? SqlRowOutcome.Missing
+                        : SqlRowOutcome.Refused);
+                    if (delay is null)
+                    {
+                        guard.ThrowIfStopped();
+                        if (ReferenceEquals(fault, ex)) throw;
+                        throw fault;
+                    }
+
+                    WaitForThrottling(guard, ++throttled, delay.Value);
+                    continue;
+                }
+
+                if (IsSignInFailure(ex))
+                {
+                    changes.End(SqlRowOutcome.NotTaken);
+                    WaitForSignIn(guard, usedToken, ref renewed);
+                    continue;
+                }
+
+                // A SOAP fault without Dataverse detail is still an answer.
+                changes.End(ex is FaultException ? SqlRowOutcome.Refused : SqlRowOutcome.Unknown);
+                if (ex is FaultException) throw;
+                throw Failed(guard, SqlStopKind.Connection, DataverseErrorFormatter.Format(ex));
+            }
+        }
+    }
+
+    /// <summary>Not passed on, because the engine retries these without a limit.</summary>
+    private static void WaitForThrottling(SqlRunGuard guard, int times, TimeSpan delay)
+    {
+        if (times > guard.Limits.ThrottleRetries)
+            throw Failed(guard, SqlStopKind.Limit, "Dataverse is still limiting requests from your account. Try again in a few minutes.");
+        guard.WaitForThrottling(delay);
+    }
+
+    private void WaitForSignIn(SqlRunGuard guard, string usedToken, ref bool renewed)
+    {
+        _token?.Reject(usedToken);
+        if (_token is null || renewed || !_token.WaitForNewer(usedToken, guard.Limits.TokenWait, guard.StopToken))
+            throw Failed(guard, SqlStopKind.Connection, "Dataverse did not accept the sign-in. Sign in to this connection again, then try again.");
+        renewed = true;
     }
 
     public EntityCollection RetrieveMultiple(QueryBase query) =>
@@ -212,7 +280,7 @@ public sealed partial class SqlOrganizationService : IOrganizationService, IServ
     }
 
     private SqlRunStoppedException Write(string message) =>
-        Refused($"The query called the Dataverse message {message}. SQL Query only reads data, so Dyno stopped it.");
+        Refused($"The query called the Dataverse message {message}. SQL Query does not allow that, so Dyno stopped it.");
 
     private SqlRunStoppedException Refused(string message)
     {
@@ -241,6 +309,13 @@ public sealed partial class SqlOrganizationService : IOrganizationService, IServ
         fault.Detail.ErrorCode is unchecked((int)0x80040217) or unchecked((int)0x80041102)
         || (fault.Detail.Message ?? "").Contains("could not find", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The record was deleted before its turn. The engine skips these for UPDATE and DELETE.</summary>
+    private static bool IsMissingRecord(FaultException<OrganizationServiceFault> fault) =>
+        fault.Detail.ErrorCode is -2147185406 or -2147220969 or 404;
+
+    /// <summary>Another request changed the same data at the same time. The engine sends the row again after 2 seconds.</summary>
+    private static bool IsConcurrency(FaultException<OrganizationServiceFault> fault) => fault.Detail.ErrorCode == -2147188475;
+
     /// <summary>How long to wait, or null when the fault is not a service protection limit.</summary>
     private static TimeSpan? ThrottleDelay(FaultException<OrganizationServiceFault> fault)
     {
@@ -264,6 +339,15 @@ public sealed partial class SqlOrganizationService : IOrganizationService, IServ
 
         return false;
     }
+
+    private static string TableOf(OrganizationRequest change) => change switch
+    {
+        CreateRequest create => create.Target.LogicalName,
+        UpdateRequest update => update.Target.LogicalName,
+        DeleteRequest delete => delete.Target.LogicalName,
+        ExecuteTransactionRequest { Requests: [var first, ..] } => TableOf(first),
+        _ => "a table",
+    };
 
     private static string TableOf(string fetch) => EntityName().Match(fetch) is { Success: true } match ? match.Groups[1].Value : "a table";
 
