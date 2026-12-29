@@ -61,6 +61,10 @@ internal sealed partial class ClassicStepReader
     }
 
     private State state = new();
+
+    /// <summary>The value each variable was declared with. A variable that still holds that very object was never written.</summary>
+    private readonly Dictionary<string, ClassicValue> declared = new(StringComparer.OrdinalIgnoreCase);
+
     private int lastRecord;
 
     /// <summary>Steps for columns that an unread activity may change. They come before the step of that activity.</summary>
@@ -75,18 +79,23 @@ internal sealed partial class ClassicStepReader
     /// </summary>
     private T Scoped<T>(XElement e, Func<T> read)
     {
-        var outer = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        var outer = new Dictionary<string, (object? Value, ClassicValue? Declared)>(StringComparer.OrdinalIgnoreCase);
         foreach (var variable in ClassicXaml.Variables(e))
         {
             if (variable.Attribute("Name")?.Value is not { Length: > 0 } name) continue;
-            outer.TryAdd(name, state.Variables.GetValueOrDefault(name));
-            state.Variables[name] = Default(variable, name);
+            outer.TryAdd(name, (state.Variables.GetValueOrDefault(name), declared.GetValueOrDefault(name)));
+            state.Variables[name] = declared[name] = Default(variable, name);
         }
 
         var result = read();
-        foreach (var (name, value) in outer)
+        foreach (var (name, (value, first)) in outer)
+        {
             if (value is null) state.Variables.Remove(name);
             else state.Variables[name] = value;
+            if (first is null) declared.Remove(name);
+            else declared[name] = first;
+        }
+
         return result;
     }
 
@@ -118,7 +127,9 @@ internal sealed partial class ClassicStepReader
             var values = exits.Select(e => e.Variables.GetValueOrDefault(name)).ToList();
             if (values.Skip(1).All(v => Same(values[0], v))) continue;
             // The output of a step names that step, whether or not it ran. Nothing else set in a branch is certain.
-            var given = values.Where(v => v is not (null or ClassicValue { Kind: "empty" } or ClassicValue { IsUnset: true })).ToList();
+            // The designer declares some outputs with a first value, such as False. That is not a value a path gave it.
+            var first = declared.GetValueOrDefault(name);
+            var given = values.Where(v => v is not (null or ClassicValue { Kind: "empty" }) && !ReferenceEquals(v, first)).ToList();
             joined.Variables[name] = given is [ClassicValue { Kind: "output" }, ..] && given.All(v => Same(given[0], v))
                 ? given[0]!
                 : ClassicValue.Unknown($"{name} (set only in a branch)");

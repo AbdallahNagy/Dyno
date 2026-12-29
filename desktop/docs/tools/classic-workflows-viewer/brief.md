@@ -578,8 +578,8 @@ Where sections above disagree, these apply:
 A quality check found shapes, none of them in the fixtures or the sandbox, that the first version showed as something they are not. These rules replaced it:
 
 - **Unknown by default.** Only value shapes Dyno knows are read. Any other element, a value with parts Dyno does not know, or a value that is not given is unread with its source. `Cleared` appears only for a value that is set to nothing, or a designer variable that was declared and left empty.
-- **One path, one state.** Each branch works on its own copy of the variables and records. After the branches, only what all of them agree on is still known. The output of a step, and a record a step created, keep the name of that step. A column that only a branch sets is shown in that branch, and reads as unread in the update that saves it.
-- **An unread activity can write anything it names.** Every variable and record it or its contents may write is unknown from there on, also for the steps inside it, because they can run in any order, several times or not at all. An `InArgument` only reads, but a record passed through one can get other columns.
+- **One path, one state.** Each branch works on its own copy of the variables and records. After the branches, only what all of them agree on is still known. The output of a step, and a record a step created, keep the name of that step, also when the output was declared with a first value such as `False`. A column that only a branch sets is shown in that branch, and reads as unread in the update that saves it.
+- **An unread activity can write anything it names.** Every variable and record it or its contents may write is unknown from there on, also for the steps inside it, because they can run in any order, several times or not at all. An `InArgument` only reads, but a record passed through one can get other columns. Another object passed through one, such as a list of inputs, could still be changed from inside; that is not marked.
 - **Any namespace.** An element where an activity can stand is an activity, unless it is known to be a value, a collection or saved layout.
 - **Records by identity.** A step names the record whose id its record was given, not the one its name suggests.
 - **Conditions.** A postpone is left out only when it repeats the timeout of its condition. Otherwise it is shown as what happens otherwise.
@@ -598,10 +598,11 @@ A quality check found shapes, none of them in the fixtures or the sandbox, that 
 
 **Commands run**
 
-- `api/Dyno`: `dotnet test Dyno.sln`: 1676 tests of the API and 23 of the MCP connector passed, none failed.
+- `api/Dyno`: `dotnet test Dyno.sln`: 1683 tests of the API and 23 of the MCP connector passed, none failed.
 - `desktop`: `npm test` (1929 tests), `npm run lint` and `npm run build` passed. `npm run check` passed: types, lint, 1929 tests, the renderer build and 8 smoke tests.
 - Before the last change, three runs of the desktop checks on this busy computer each failed one test of another part, never the same one: a connection restore test (time limit), a Solution Layers Explorer test, and the SQL Query smoke test. Each passed when it ran again.
-- `ClassicProcessReaderCertaintyTests` against the first version of the reader: 74 of its 95 cases fail there. The other 21 check that what was read correctly still is. The test for a small stack ends the test process there.
+- A second quality check found that an output declared with a first value, such as `False`, read as unread after the branch that made it. That was fixed with 7 more cases, 4 of which failed before the fix. The desktop code has not changed since the desktop checks above.
+- `ClassicProcessReaderCertaintyTests` against the first version of the reader: 74 of its first 95 cases fail there. The other 21 check that what was read correctly still is. The test for a small stack ends the test process there.
 - `website`: `pnpm build` passed. The website has not changed since.
 
 **Verified in AB400 · dev** (the sandbox formerly saved as PL400 · dev), in the running app from this worktree:

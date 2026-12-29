@@ -324,6 +324,30 @@ public sealed class ClassicProcessReaderCertaintyTests
         Assert.Equal("unknown", Column(update, "fax").Kind);
     }
 
+    /// <summary>A custom step in a branch whose output goes to <c>o</c>, which the designer declares with a first value.</summary>
+    private static string OutputOfABranch(string type, string first, string otherwise = "") => Declared(
+        Condition("ConditionStep1", Branch("ConditionBranchStep2", "[flag]", Reference("Check", Out("Out", "o", type), display: "CustomActivityStep3").Replace("Microsoft.Crm.Workflow", "Contoso.Steps")) + otherwise) + Use(4, "o"),
+        $"<Variable x:TypeArguments=\"{type}\" Default=\"{first}\" Name=\"o\" />", "other");
+
+    [Theory]
+    [InlineData("x:Boolean", "False")]
+    [InlineData("x:Int32", "0")]
+    [InlineData("x:Decimal", "0")]
+    [InlineData("x:String", "[Nothing]")]
+    [InlineData("s:DateTime", "[System.DateTime.MinValue]")]
+    [InlineData("mxs:Money", "[New Money()]")]
+    public void The_output_of_a_step_in_a_branch_keeps_its_name_after_it(string type, string first) =>
+        Assert.Equal("output", Column(Named(Read(OutputOfABranch(type, first)), "UpdateStep4")).Kind);
+
+    [Fact]
+    public void An_output_that_another_branch_replaces_is_unknown_also_when_it_gets_the_first_value_again()
+    {
+        var literal = Branch("ConditionBranchStep5", "True", "<Assign x:TypeArguments=\"x:Boolean\" To=\"[o]\" Value=\"False\" />");
+        Assert.Equal("unknown", Column(Named(Read(OutputOfABranch("x:Boolean", "False", literal)), "UpdateStep4")).Kind);
+        var unread = Branch("ConditionBranchStep5", "True", $"{Thing} Out=\"[o]\" />");
+        Assert.Equal("unknown", Column(Named(Read(OutputOfABranch("x:Boolean", "False", unread)), "UpdateStep4")).Kind);
+    }
+
     [Fact]
     public void An_update_that_only_a_branch_saves_shows_its_columns_there_and_in_a_later_save()
     {
