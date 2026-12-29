@@ -167,6 +167,17 @@ export function createPreloadApi(ipcRenderer: PreloadIpcRenderer, argv: readonly
     setBetaUpdatesEnabled: (enabled: boolean) => ipcRenderer.invoke("app-settings-set-beta-updates", enabled),
     openSettingsFolder: (folder: string) => ipcRenderer.invoke("app-settings-open-folder", folder),
     chooseFolder: (title: string) => ipcRenderer.invoke("dialog-choose-folder", title),
+    saveTextFile: (suggestedName: string, content: string) =>
+      ipcRenderer.invoke("dialog-save-text-file", suggestedName, content),
+    openTextFile: (kind: string) => ipcRenderer.invoke("text-file-open", kind),
+    reopenTextFile: (id: string) => ipcRenderer.invoke("text-file-reopen", id),
+    writeTextFile: (id: string, content: string, version: string) => ipcRenderer.invoke("text-file-save", id, content, version),
+    saveTextFileAs: (kind: string, suggestedName: string, content: string) =>
+      ipcRenderer.invoke("text-file-save-as", kind, suggestedName, content),
+    listToolWork: (toolId: string) => ipcRenderer.invoke("tool-work-list", toolId),
+    saveToolWork: (toolId: string, id: string, connectionId: string | null, data: unknown) =>
+      ipcRenderer.invoke("tool-work-save", toolId, id, connectionId, data),
+    removeToolWork: (toolId: string, id: string) => ipcRenderer.invoke("tool-work-remove", toolId, id),
     onOpenAgents: (callback: () => void) => {
       const listener = () => callback();
       ipcRenderer.on("open-agents", listener);

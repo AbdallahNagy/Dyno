@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { desktopBridge, type AppSettings, type SettingsFolder, type ThemePreference } from "../../platform/desktopBridge";
-import { bridgeErrorMessage } from "../community-tools/bridgeErrorMessage";
+import { bridgeErrorMessage } from "../../platform/bridgeErrorMessage";
 
 export interface AppSettingsState {
   /** Null until the first read finishes, or when it failed. */

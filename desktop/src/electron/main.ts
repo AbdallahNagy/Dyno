@@ -47,6 +47,10 @@ import { loadBetaUpdatesEnabled, saveBetaUpdatesEnabled } from "./betaUpdates.js
 import { loadCrashReportsEnabled, saveCrashReportsEnabled } from "./crashReports.js";
 import { registerAppSettingsIpc } from "./appSettingsIpc.js";
 import { registerDialogIpc } from "./dialogIpc.js";
+import { writeWholeFile } from "./writeWholeFile.js";
+import { registerTextFileIpc } from "./textFileIpc.js";
+import { readJsonFile, writeJsonFile } from "./jsonFile.js";
+import { createToolWorkStore, registerToolWorkIpc } from "./toolWork.js";
 import { BUILT_IN_TOOL_IDS } from "./communityTools/builtInToolIds.js";
 import { registerCommunityToolIpc } from "./communityTools/toolIpc.js";
 import { createToolStore } from "./communityTools/toolStore.js";
@@ -430,6 +434,27 @@ app.whenReady().then(async () => {
     ipcMain,
     getMainWindow: () => mainWindow,
     showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
+    showSaveDialog: (window, options) => dialog.showSaveDialog(window, options),
+    writeText: (path, content) => writeFile(path, content, "utf-8"),
+  });
+
+  registerToolWorkIpc({
+    ipcMain,
+    getMainWindow: () => mainWindow,
+    toolIds: BUILT_IN_TOOL_IDS,
+    store: createToolWorkStore(join(app.getPath("userData"), "tool-work")),
+  });
+
+  const textFilesPath = join(app.getPath("userData"), "text-files.json");
+  registerTextFileIpc({
+    ipcMain,
+    getMainWindow: () => mainWindow,
+    showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
+    showSaveDialog: (window, options) => dialog.showSaveDialog(window, options),
+    sizeOf: async (path) => (await stat(path)).size,
+    read: (path) => readFile(path),
+    write: writeWholeFile,
+    known: { load: () => readJsonFile(textFilesPath), save: (files) => writeJsonFile(textFilesPath, files) },
   });
 
   const mainWindow = new BrowserWindow(getMainWindowOptions({

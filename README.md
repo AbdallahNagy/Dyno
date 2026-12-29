@@ -208,6 +208,8 @@ For desktop changes, run `npm run check` from `desktop/` before opening a pull r
 
 [MIT](LICENSE) © Abdallah Nagy
 
+The SQL Query tool is powered by [SQL 4 CDS](https://github.com/MarkMpn/Sql4Cds) by Mark Carrington, used under the MIT license. [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) holds its license and those of the packages it brings with it, and is installed with Dyno.
+
 ## Contact
 
 Abdallah Nagy — [abdallah@abdallahnagy.com](mailto:abdallah@abdallahnagy.com)

@@ -18,7 +18,7 @@
     "test:coverage": "npm run transpile:electron && node scripts/vitest.mjs run --coverage",
     "test:smoke": "npm run transpile:electron && npm run build:renderer && npm run test:smoke:run",
     "eval:mcp": "node test/live/mcp/cli.ts",
-    "test:smoke:run": "playwright test test/smoke/app.spec.ts test/smoke/communityTool.spec.ts test/smoke/findInTab.spec.ts test/smoke/dinoRun.spec.ts",
+    "test:smoke:run": "playwright test test/smoke/app.spec.ts test/smoke/communityTool.spec.ts test/smoke/findInTab.spec.ts test/smoke/dinoRun.spec.ts test/smoke/sqlQueryFiles.spec.ts",
     "typecheck": "tsc -b && tsc --project tsconfig.test.json",
     "lint": "eslint .",
     "check": "npm run typecheck && npm run lint -- --max-warnings 0 && npm test && npm run build:renderer && npm run test:smoke:run",
@@ -35,7 +35,9 @@
   },
   "dependencies": {
     "@azure/msal-node": "^2.0.0",
+    "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.1",
+    "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/lang-xml": "^6.1.0",
     "@codemirror/language": "^6.13.1",
     "@codemirror/merge": "^6.12.2",

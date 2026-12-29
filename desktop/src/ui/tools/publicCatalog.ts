@@ -113,6 +113,14 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     summary: "Compare layers and remove the Active one.",
   },
   {
+    id: "sql-query",
+    title: "SQL Query",
+    description:
+      "Query Dataverse with SQL: run SELECT statements with joins, grouping and subqueries, export the results to CSV, and convert between SQL and FetchXML.",
+    summary: "Query Dataverse tables with SQL.",
+    unreleased: true,
+  },
+  {
     id: "translator",
     title: "Translator",
     description:

@@ -151,6 +151,25 @@ export interface AppSettings {
   betaUpdates: boolean;
 }
 
+/** The kinds of file a tool can open and save. Mirrors KINDS in src/electron/textFileIpc.ts. */
+export type TextFileKind = "sql";
+
+/** A file the user picked. The desktop app keeps its path to itself. */
+export interface TextFile {
+  id: string;
+  name: string;
+  /** Says what the file held. Keep it with the text: saving needs the version that the text came from. */
+  version: string;
+}
+
+/** Unfinished work a tool tab left behind. Mirrors ToolWork in src/electron/toolWork.ts. */
+export interface ToolWork {
+  id: string;
+  savedAt: number;
+  connectionId: string | null;
+  data: unknown;
+}
+
 /** The MCP server's state for the Agents dialog. Mirrors McpStatusInfo in src/electron/mcp/mcpIpc.ts. */
 export interface McpStatusInfo {
   enabled: boolean;
@@ -312,6 +331,26 @@ export interface DesktopBridge {
   openSettingsFolder(folder: SettingsFolder): Promise<void>;
   /** Asks for a folder. `null` when the user cancels. */
   chooseFolder(title: string): Promise<string | null>;
+  /** Asks where to save the text and writes it there. False when the user cancels. */
+  saveTextFile(suggestedName: string, content: string): Promise<boolean>;
+  /** Asks for a file and reads it. `null` when the user cancels. The same file always has the same id. */
+  openTextFile(kind: TextFileKind): Promise<TextFile & { content: string } | null>;
+  /**
+   * Reads a file again that the user picked before, also in an earlier session. `null` when it is gone, an error when it
+   * cannot be read now.
+   */
+  reopenTextFile(id: string): Promise<TextFile & { content: string } | null>;
+  /**
+   * Writes to a file that was opened or saved before, in the encoding it had, and gives back its new version. Refuses
+   * when the file is no longer at `version`, the one this text came from.
+   */
+  writeTextFile(id: string, content: string, version: string): Promise<string>;
+  /** Asks where to save the text, writes it there, and says which file it became. `null` when the user cancels. */
+  saveTextFileAs(kind: TextFileKind, suggestedName: string, content: string): Promise<TextFile | null>;
+  /** What tabs of this tool left behind, newest first. Tools use `useSavedWork` from shared/workspace instead. */
+  listToolWork(toolId: string): Promise<ToolWork[]>;
+  saveToolWork(toolId: string, id: string, connectionId: string | null, data: unknown): Promise<void>;
+  removeToolWork(toolId: string, id: string): Promise<void>;
   /** An agent call needs the user's answer. */
   onMcpApprovalPresent(callback: (request: McpApprovalRequest) => void): () => void;
   /** An approval request was answered elsewhere or gave up; take its dialog down. */
@@ -406,6 +445,14 @@ export const desktopBridge: DesktopBridge = {
   setBetaUpdatesEnabled: (enabled) => bridge().setBetaUpdatesEnabled(enabled),
   openSettingsFolder: (folder) => bridge().openSettingsFolder(folder),
   chooseFolder: (title) => bridge().chooseFolder(title),
+  saveTextFile: (suggestedName, content) => bridge().saveTextFile(suggestedName, content),
+  openTextFile: (kind) => bridge().openTextFile(kind),
+  reopenTextFile: (id) => bridge().reopenTextFile(id),
+  writeTextFile: (id, content, version) => bridge().writeTextFile(id, content, version),
+  saveTextFileAs: (kind, suggestedName, content) => bridge().saveTextFileAs(kind, suggestedName, content),
+  listToolWork: (toolId) => bridge().listToolWork(toolId),
+  saveToolWork: (toolId, id, connectionId, data) => bridge().saveToolWork(toolId, id, connectionId, data),
+  removeToolWork: (toolId, id) => bridge().removeToolWork(toolId, id),
   onMcpApprovalPresent: (callback) => bridge().onMcpApprovalPresent(callback),
   onMcpApprovalDismiss: (callback) => bridge().onMcpApprovalDismiss(callback),
   respondMcpApproval: (id, allow) => bridge().respondMcpApproval(id, allow),

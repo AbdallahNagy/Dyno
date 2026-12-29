@@ -10,7 +10,7 @@ import {
   type ImportPreview,
 } from "../../shared/connections";
 import { Alert, Badge, Button, Checkbox, Field, Input, Modal, SearchInput } from "../../shared/ui";
-import { bridgeErrorMessage } from "../community-tools/bridgeErrorMessage";
+import { bridgeErrorMessage } from "../../platform/bridgeErrorMessage";
 import { ConnectionGroupList, ProductionBadge } from "../connections/ConnectionGroupList";
 import { ConnectionDescriptionFields } from "./ConnectionDescriptionFields";
 import {

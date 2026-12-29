@@ -3,7 +3,7 @@ import { FolderOpen } from "lucide-react";
 
 import { desktopBridge, type LoadedCommunityTool } from "../../platform/desktopBridge";
 import { Alert, Badge, Button, EmptyState, Modal } from "../../shared/ui";
-import { bridgeErrorMessage } from "./bridgeErrorMessage";
+import { bridgeErrorMessage } from "../../platform/bridgeErrorMessage";
 
 const PERMISSION_WORDS: Record<string, string> = {
   "data:read": "Read data",

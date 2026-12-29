@@ -4,7 +4,7 @@ import { desktopBridge } from "../../../platform/desktopBridge";
 import type { ConnectionInfo } from "../../../shared/connections";
 import { ConnectionsContext } from "../../../shared/connections/ConnectionsContext";
 import { Alert, EmptyState, Switch } from "../../../shared/ui";
-import { bridgeErrorMessage } from "../../community-tools/bridgeErrorMessage";
+import { bridgeErrorMessage } from "../../../platform/bridgeErrorMessage";
 import { ProductionBadge } from "../../connections/ConnectionGroupList";
 import { SettingRow, SettingsGroup } from "./SettingRow";
 

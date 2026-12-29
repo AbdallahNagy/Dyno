@@ -3,7 +3,7 @@ import { ExternalLink, FolderOpen, RefreshCw } from "lucide-react";
 
 import { desktopBridge, type UpdateStatus } from "../../../platform/desktopBridge";
 import { Alert, Button, ProgressBar, Spinner } from "../../../shared/ui";
-import { bridgeErrorMessage } from "../../community-tools/bridgeErrorMessage";
+import { bridgeErrorMessage } from "../../../platform/bridgeErrorMessage";
 import { useUpdate } from "../../layout/updateContext";
 import { RELEASES_URL, formatAppVersion } from "../../layout/updateStatus";
 import type { AppSettingsState } from "../useAppSettings";
