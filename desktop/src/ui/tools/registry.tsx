@@ -1,6 +1,7 @@
 import { attributeExplorerTool } from "./attribute-explorer/tool";
 import { bulkDataUpdaterTool } from "./bulk-data-updater/tool";
 import { bulkWorkflowExecutionTool } from "./bulk-workflow-execution/tool";
+import { classicWorkflowsTool } from "./classic-workflows-viewer/tool";
 import { dataMigrationTool } from "./data-migration/tool";
 import { earlyBoundGeneratorTool } from "./early-bound-generator/tool";
 import { environmentVariablesManagerTool } from "./environment-variables-manager/tool";
@@ -20,6 +21,7 @@ export const BUILT_IN_TOOLS = [
   attributeExplorerTool,
   bulkDataUpdaterTool,
   bulkWorkflowExecutionTool,
+  classicWorkflowsTool,
   dataMigrationTool,
   earlyBoundGeneratorTool,
   environmentVariablesManagerTool,

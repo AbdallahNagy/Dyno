@@ -43,6 +43,14 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     summary: "Run a workflow on many records at once.",
   },
   {
+    id: "classic-workflows-viewer",
+    title: "Classic Workflows Viewer",
+    description:
+      "Find any classic workflow or action and read its trigger, conditions, steps and the values each step sets, without opening the classic designer.",
+    summary: "Read classic workflows and actions in full.",
+    unreleased: true,
+  },
+  {
     id: "data-migration",
     title: "Data Migration",
     description:
