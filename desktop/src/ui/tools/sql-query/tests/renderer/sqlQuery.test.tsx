@@ -1070,6 +1070,119 @@ describe("queries and files", () => {
     expect(screen.queryByLabelText("Unsaved changes")).not.toBeInTheDocument();
   });
 
+  /** Save as… answers only when the test says so, with the file of that name. */
+  function slowSaveAs() {
+    const answers = new Map<string, () => Promise<void>>();
+    const written: [string, string][] = [];
+    return {
+      written,
+      answer: (name: string) => answers.get(name)!(),
+      ask: async (name: string) => {
+        next = name;
+        await press("s", { ctrlKey: true, shiftKey: true });
+        await waitFor(() => expect(answers.has(name)).toBe(true));
+      },
+      saveTextFileAs: (_kind: string, _suggested: string, text: string) =>
+        new Promise<TextFile>((resolve) => {
+          const name = next;
+          answers.set(name, () => act(async () => {
+            written.push([name, text]);
+            resolve({ id: name, name, version: "s1" });
+          }));
+        }),
+    };
+  }
+  let next = "";
+  const openFile = async () => ({ id: "a.sql", name: "a.sql", version: "v1", content: "original" });
+
+  it("does not touch the first file when the query closes during a slow Save as…", async () => {
+    const slow = slowSaveAs();
+    const writeTextFile = vi.fn(async () => "v2");
+    renderTool(dev.id, { openTextFile: openFile, saveTextFileAs: slow.saveTextFileAs, writeTextFile });
+    await editor();
+    fireEvent.click(button("Open a saved query"));
+    await waitFor(() => expect(queryTabs()).toEqual(["a.sql"]));
+    setCodeEditorValue(await editor(), "copy text");
+    await slow.ask("copy.sql");
+
+    // Typing on and saving waits too: the text belongs in the copy.
+    setCodeEditorValue(await editor(), "copy text 2");
+    await press("s", { ctrlKey: true });
+    fireEvent.click(button("Close a.sql"));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Save" }));
+    await act(async () => undefined);
+    expect(writeTextFile).not.toHaveBeenCalled();
+
+    await slow.answer("copy.sql");
+    expect(await screen.findByText("No query is open")).toBeInTheDocument();
+    expect(slow.written).toEqual([["copy.sql", "copy text"]]);
+    expect(writeTextFile.mock.calls).toEqual([["copy.sql", "copy text 2", "s1"], ["copy.sql", "copy text 2", "v2"]]);
+  });
+
+  it("stays with the file of the last Save as… when an earlier one answers late", async () => {
+    const slow = slowSaveAs();
+    const writeTextFile = vi.fn(async () => "v2");
+    renderTool(dev.id, { openTextFile: async () => ({ id: "slow.sql", name: "slow.sql", version: "v1", content: "other" }), saveTextFileAs: slow.saveTextFileAs, writeTextFile });
+    await editor();
+    fireEvent.click(button("Open a saved query"));
+    await waitFor(() => expect(queryTabs()).toEqual(["slow.sql"]));
+    await press("n", { ctrlKey: true });
+    setCodeEditorValue(await editor(), "SELECT 1");
+    await slow.ask("slow.sql");
+    await slow.ask("fast.sql");
+    await slow.answer("fast.sql");
+    setCodeEditorValue(await editor(), "SELECT 2");
+    await press("s", { ctrlKey: true });
+    await waitFor(() => expect(writeTextFile).toHaveBeenLastCalledWith("fast.sql", "SELECT 2", "s1"));
+
+    await slow.answer("slow.sql");
+    await waitFor(() => expect(queryTabs()).toEqual(["slow.sql", "fast.sql"]));
+    // The late one still replaced the file of the first query, which must not look saved.
+    const [first, second] = [screen.getByRole("tab", { name: /^slow/ }), screen.getByRole("tab", { name: /^fast/ })];
+    await waitFor(() => expect(within(first).getByLabelText("Unsaved changes")).toBeInTheDocument());
+    expect(within(second).queryByLabelText("Unsaved changes")).not.toBeInTheDocument();
+  });
+
+  it("does not give a file that was opened in a blank query the name of a save that ends late", async () => {
+    const slow = slowSaveAs();
+    renderTool(dev.id, { openTextFile: openFile, saveTextFileAs: slow.saveTextFileAs });
+    await editor();
+    await slow.ask("empty.sql");
+    fireEvent.click(button("Open a saved query"));
+    await waitFor(() => expect(queryTabs()).toEqual(["a.sql"]));
+    await slow.answer("empty.sql");
+    expect(await screen.findByText("Saved empty.sql.")).toBeInTheDocument();
+    expect(queryTabs()).toEqual(["a.sql"]);
+    expect(screen.queryByLabelText("Unsaved changes")).not.toBeInTheDocument();
+  });
+
+  it("does not write to the new file what was typed after the last save", async () => {
+    const { writeTextFile, finish } = await openSlowFile({ saveTextFileAs: async () => ({ id: "file-2", name: "copy.sql", version: "c1" }) });
+    await press("s", { ctrlKey: true });
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledOnce());
+    await press("s", { ctrlKey: true });
+    await press("s", { ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(queryTabs()).toEqual(["copy.sql"]));
+    setCodeEditorValue(await editor(), "SELECT 'experiment'");
+    await finish();
+
+    expect(writeTextFile).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText("Unsaved changes")).toBeInTheDocument();
+  });
+
+  it("goes on with the saves before a Save as… that was cancelled", async () => {
+    const { writeTextFile, finish } = await openSlowFile({ saveTextFileAs: async () => null });
+    await press("s", { ctrlKey: true });
+    await waitFor(() => expect(writeTextFile).toHaveBeenCalledOnce());
+    await press("s", { ctrlKey: true, shiftKey: true });
+    setCodeEditorValue(await editor(), "SELECT 3");
+    await press("s", { ctrlKey: true });
+    await act(async () => undefined);
+    expect(writeTextFile).toHaveBeenCalledOnce();
+    await finish();
+    await waitFor(() => expect(writeTextFile.mock.calls).toEqual([["file-1", "SELECT 2", "v1"], ["file-1", "SELECT 3", "v2"]]));
+  });
+
   it("shows a query as unsaved when another one replaced its file", async () => {
     renderTool(dev.id, {
       openTextFile: async () => ({ id: "file-1", name: "accounts.sql", version: "v1", content: "SELECT 1" }),

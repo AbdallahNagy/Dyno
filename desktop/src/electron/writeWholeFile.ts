@@ -1,10 +1,11 @@
 import { open, rm, writeFile } from "node:fs/promises";
+import { basename } from "node:path";
 
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
 
 /**
  * Writes a file as a whole. An existing one is written in place, not replaced by a new one, because that would drop its
- * own permissions. When writing fails, such as on a full disk, it gets its old content back. That always fits, because
+ * own permissions. When writing fails, such as on a full disk, it gets its old content back. That fits, because
  * the file never becomes shorter before the new content is in it.
  */
 export async function writeWholeFile(path: string, content: Buffer): Promise<void> {
@@ -31,7 +32,10 @@ export async function writeWholeFile(path: string, content: Buffer): Promise<voi
     try {
       await fill(content);
     } catch (error) {
-      await fill(old).catch(() => undefined);
+      await fill(old).catch(() => {
+        console.error("Failed to give a file its old content back:", error);
+        throw new Error(`${basename(path)} was only written in part and may be damaged. Use Save as… to write it again.`);
+      });
       throw error;
     }
   } finally {

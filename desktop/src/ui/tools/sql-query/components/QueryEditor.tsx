@@ -72,10 +72,13 @@ interface QueryEditorProps {
   /** Where the showing query puts its buttons. */
   toolbar: HTMLElement | null;
   onDraftChange: (key: number, draft: QueryDraft) => void;
+  /** The query is now this file. */
   onSaved: (key: number, file: TextFile) => void;
+  /** Save as… wrote this query to the file, whatever it held before. */
+  onFileReplaced: (key: number, file: TextFile) => void;
 }
 
-export function QueryEditor({ ref, id, document, connectionId, active, toolbar, onDraftChange, onSaved }: QueryEditorProps) {
+export function QueryEditor({ ref, id, document, connectionId, active, toolbar, onDraftChange, onSaved, onFileReplaced }: QueryEditorProps) {
   const connection = useConnection(connectionId);
   const { showToast } = useToast();
   const editor = useRef<CodeEditorHandle>(null);
@@ -146,25 +149,32 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
 
   const latest = useRef({ document, sql });
   latest.current = { document, sql };
-  const writeFile = async (asNew: boolean) => {
-    const { document, sql } = latest.current;
+  // Saves can take long, and more can be asked for in the meantime. Each has a number, in the order of asking.
+  const saves = useRef({ asked: 0, moved: 0, last: Promise.resolve<unknown>(undefined) });
+  /** `text` is what the user asked to save. What was typed later is not part of it. */
+  const writeFile = async (number: number, asNew: boolean, text: string) => {
+    // A later Save as… has already written this text, or newer text, to the file the query has now.
+    const isOver = () => number < saves.current.moved;
+    if (isOver()) return true;
+    const { document } = latest.current;
+    const toOwnFile = document.fileId !== null && !asNew;
     try {
       let file: TextFile | null;
-      if (document.fileId && !asNew) {
+      if (toOwnFile) {
         const slow = setTimeout(() => showToast(`Still saving ${document.name}. The drive is slow to answer.`, "info"), SLOW_SAVE_MS);
-        const version = await desktopBridge.writeTextFile(document.fileId, sql, document.fileVersion).finally(() => clearTimeout(slow));
-        file = { id: document.fileId, name: document.name, version };
-        // Save as… has given the query another file in the meantime.
-        if (latest.current.document.fileId !== document.fileId) return true;
+        const version = await desktopBridge.writeTextFile(document.fileId!, text, document.fileVersion).finally(() => clearTimeout(slow));
+        file = { id: document.fileId!, name: document.name, version };
       } else {
-        file = await desktopBridge.saveTextFileAs("sql", /\.sql$/i.test(document.name) ? document.name : `${document.name}.sql`, sql);
+        file = await desktopBridge.saveTextFileAs("sql", /\.sql$/i.test(document.name) ? document.name : `${document.name}.sql`, text);
         if (!file) return false;
       }
       // At once, because the next save needs the new version.
       flushSync(() => {
+        if (!toOwnFile) onFileReplaced(document.key, file);
+        if (isOver()) return;
+        if (!toOwnFile) saves.current.moved = number;
         onSaved(document.key, file);
-        // What was written, which is not what is on screen when the user typed on.
-        setSavedSql(sql);
+        setSavedSql(text);
       });
       showToast(`Saved ${file.name}.`, "success");
       return true;
@@ -173,17 +183,15 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
       return false;
     }
   };
-  // One after the other, so that pressing Ctrl+S again while a slow drive is still writing saves the newer text last.
-  const lastSave = useRef<Promise<unknown>>(Promise.resolve());
-  const save = async (asNew = false): Promise<boolean> => {
-    // This is the way out when the drive does not answer, so it does not wait, and later saves go to the new file.
-    if (asNew) {
-      const saved = await writeFile(true);
-      if (saved) lastSave.current = Promise.resolve();
-      return saved;
-    }
-    const saving = lastSave.current.then(() => writeFile(asNew));
-    lastSave.current = saving;
+  // One after the other. Only Save as… does not wait, because it is the way out when a drive does not answer. What is
+  // asked for after it waits for it, because it says which file the query has from then on.
+  const save = (asNew = false): Promise<boolean> => {
+    const { asked, last } = saves.current;
+    const text = latest.current.sql;
+    const write = () => writeFile(asked + 1, asNew, text);
+    const saving = asNew ? write() : last.then(write);
+    saves.current.asked = asked + 1;
+    saves.current.last = asNew ? saving.then((saved) => (saved ? undefined : last)) : saving;
     return saving;
   };
 
@@ -193,6 +201,8 @@ export function QueryEditor({ ref, id, document, connectionId, active, toolbar, 
     insert: (text, cursorBack) => editor.current?.insertWord(text, cursorBack),
     isBlank: () => isBlankQuery({ ...document, text: sql, savedText: savedSql }),
     load: (text, runIt) => {
+      // This is other SQL now, so a save that is still running says nothing about it.
+      saves.current.moved = ++saves.current.asked;
       setSql(text);
       setSavedSql(text);
       setErrorLine(null);

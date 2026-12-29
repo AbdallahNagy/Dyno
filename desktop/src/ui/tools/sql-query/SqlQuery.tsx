@@ -127,9 +127,8 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
     }
   };
 
-  const handleSaved = (key: number, file: TextFile) => {
-    update(key, inFile(file));
-    // Save as… can replace the file of another open query, whose text is then in no file any more.
+  const handleFileReplaced = (key: number, file: TextFile) => {
+    // It can be the file of another open query, whose text is then in no file any more.
     for (const other of latest.current.documents) {
       if (other.key === key || other.fileId !== file.id) continue;
       update(other.key, { fileId: null, fileVersion: "" });
@@ -304,7 +303,8 @@ function SqlQueryPage({ work }: { work: SavedWork<SavedQueries> }) {
                   active={document.key === active}
                   toolbar={toolbar}
                   onDraftChange={handleDraft}
-                  onSaved={handleSaved}
+                  onSaved={(key, file) => update(key, inFile(file))}
+                  onFileReplaced={handleFileReplaced}
                 />
               ))}
             </div>

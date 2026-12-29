@@ -43,6 +43,15 @@ describe("writeWholeFile", () => {
     expect(readFileSync(path, "utf8")).toBe("old content");
   });
 
+  it("says that a file may be damaged when the drive is gone", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    writeFileSync(path, "old content");
+    const file = await fs.open(path, "r+");
+    vi.spyOn(file, "write").mockRejectedValue(failure("EIO"));
+    vi.mocked(fs.open).mockResolvedValueOnce(file);
+    await expect(writeWholeFile(path, Buffer.from("new"))).rejects.toThrow("a.sql was only written in part and may be damaged. Use Save as… to write it again.");
+  });
+
   it("leaves no half of a new file", async () => {
     vi.mocked(fs.writeFile).mockImplementationOnce(async () => {
       writeFileSync(path, "ha");
