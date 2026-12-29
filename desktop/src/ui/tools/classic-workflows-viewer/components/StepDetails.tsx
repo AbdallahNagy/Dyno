@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { argumentType } from "../model/settings";
-import { emailColumns } from "../model/steps";
+import { emailColumns, unreadLabel } from "../model/steps";
 import type { ColumnValue, Reference, Step, StepArgument } from "../model/types";
 import { useOutline } from "./outlineContext";
 import { MessageBody } from "./MessageBody";
@@ -120,6 +120,19 @@ export function StepDetails({ step }: { step: Step }) {
   }
 }
 
+/** What could not be read and has no value to mark. Shown while details are closed too. */
+export function UnreadParts({ step }: { step: Step }) {
+  return (
+    <Lines>
+      {step.unread?.map((unread, index) => (
+        <Line key={index} label={unreadLabel(step, unread)}>
+          <Unread step={step} source={unread.text} />
+        </Line>
+      ))}
+    </Lines>
+  );
+}
+
 function RecordLine({ step }: { step: Step }) {
   return <Line label="Record">{step.record ? <RecordView record={step.record} step={step} /> : <Unread step={step} />}</Line>;
 }
@@ -127,6 +140,7 @@ function RecordLine({ step }: { step: Step }) {
 function Columns({ step, columns }: { step: Step; columns: ColumnValue[] }) {
   // The title names the table. Which record of that table is only clear for the one the process runs on.
   const other = step.record && step.record.kind !== "primary";
+  if (columns.length === 0 && !other && step.unread) return null;
   if (columns.length === 0 && !other) return <p className="text-fg-muted">This step has no settings.</p>;
   return (
     <Lines>
@@ -178,7 +192,7 @@ function Email({ step }: { step: Step }) {
       {columns.map((column, index) => (
         <ColumnLine key={index} step={step} column={column} label={EMAIL_LABELS[column.column]} />
       ))}
-      {columns.length === 0 && !step.template && !step.record ? (
+      {columns.length === 0 && !step.template && !step.record && !step.unread ? (
         <p className="text-fg-muted">This step has no settings.</p>
       ) : null}
     </Lines>

@@ -112,6 +112,15 @@ export interface StepArgument {
   value?: StepValue;
 }
 
+/**
+ * Something about a step Dyno could not read that has no value to mark: `columns` (it may set others too), `template`,
+ * `argument` or `wait` (whether it waits or only checks).
+ */
+export interface UnreadPart {
+  part: "columns" | "template" | "argument" | "wait";
+  text?: string;
+}
+
 /** `found` is false when the environment has no such row, and missing when that could not be checked. */
 export interface Reference {
   id: string;
@@ -162,6 +171,7 @@ export interface Step {
   value?: StepValue;
   branches?: Branch[];
   children?: Step[];
+  unread?: UnreadPart[];
   typeName?: string;
   reason?: string;
 }

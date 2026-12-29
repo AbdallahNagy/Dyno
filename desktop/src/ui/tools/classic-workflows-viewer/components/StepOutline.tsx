@@ -8,7 +8,7 @@ import { hasDetails, stepTitle } from "../model/steps";
 import type { Branch, Step } from "../model/types";
 import { ConditionView } from "./ConditionView";
 import { useOutline } from "./outlineContext";
-import { StepDetails } from "./StepDetails";
+import { StepDetails, UnreadParts } from "./StepDetails";
 
 const ICONS: Partial<Record<Step["type"], LucideIcon>> = {
   update: Pencil,
@@ -74,6 +74,11 @@ function StepItem({ step, isOpen, onToggle }: Omit<StepOutlineProps, "steps"> & 
       {hasDetails(step) && open ? (
         <div id={`step-${step.number}-details`} className="ml-7 mt-0.5">
           <StepDetails step={step} />
+        </div>
+      ) : null}
+      {step.unread ? (
+        <div className="ml-7 mt-0.5">
+          <UnreadParts step={step} />
         </div>
       ) : null}
       {step.branches?.map((branch, index) => (

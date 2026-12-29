@@ -98,15 +98,30 @@ internal static partial class ClassicExpression
         return false;
     }
 
-    /// <summary>The key of <c>InputEntities("key")</c> or <c>CreatedEntities("key").Id</c>.</summary>
-    public static bool TryEntityKey(string? expression, [NotNullWhen(true)] out string? key)
+    /// <summary>
+    /// The record in <c>InputEntities("key")</c> or <c>CreatedEntities("key").Id</c>, as <c>InputEntities:key</c>. The
+    /// same key in two of these is two records.
+    /// </summary>
+    public static bool TryRecord(string? expression, [NotNullWhen(true)] out string? record, out bool isId)
     {
-        key = null;
+        record = null;
+        isId = false;
         var text = Inside(expression) ?? expression?.Trim();
-        if (text is null || !TryCall(text, out var name, out var arguments, out var rest)) return false;
-        if (name is not ("InputEntities" or "CreatedEntities" or "UpdatedEntities") || rest is not ("" or ".Id")) return false;
-        return TryString(arguments, out key);
+        if (text is null || !TryCall(text, out var name, out var arguments, out var rest) || !IsRecordDictionary(name)) return false;
+        isId = string.Equals(rest, ".Id", StringComparison.OrdinalIgnoreCase);
+        if ((rest.Length > 0 && !isId) || !TryString(arguments, out var key)) return false;
+        record = RecordName(name, arguments[1..^1]);
+        return key.Length > 0;
     }
+
+    public static bool IsRecordDictionary(string name) =>
+        Dictionaries.Any(d => string.Equals(d, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>One name for a record, from its dictionary and the text between the quotes.</summary>
+    public static string RecordName(string dictionary, string quoted) =>
+        $"{Dictionaries.First(d => string.Equals(d, dictionary, StringComparison.OrdinalIgnoreCase))}:{VbText.Unquote($"\"{quoted}\"")}";
+
+    private static readonly string[] Dictionaries = ["InputEntities", "CreatedEntities", "UpdatedEntities"];
 
     public static bool TryNumber(string text, out bool whole)
     {

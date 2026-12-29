@@ -1,5 +1,5 @@
 import type { Labels } from "./labels";
-import type { Condition, Step, StepRecord, StepValue } from "./types";
+import type { Condition, Step, StepRecord, StepValue, UnreadPart } from "./types";
 import { isUnread } from "./values";
 
 /** Every step in reading order, nested ones included. */
@@ -26,12 +26,29 @@ export function isStepUnread(step: Step): boolean {
   return (
     step.type === "unknown" ||
     step.record?.kind === "unknown" ||
+    (step.unread?.length ?? 0) > 0 ||
     (step.type === "stop" && !step.stopStatus) ||
+    (step.type === "childWorkflow" && !step.childWorkflow) ||
+    (step.type === "action" && !step.messageName) ||
     [step.owner, step.state, step.status, step.message, step.value].some(isUnread) ||
     (step.columns?.some((column) => isUnread(column.value)) ?? false) ||
     (step.inputs?.some((input) => isUnread(input.value)) ?? false) ||
     (step.branches?.some((branch) => isConditionUnread(branch.condition)) ?? false)
   );
+}
+
+/** What the parts of a step are called that could not be read. */
+export function unreadLabel(step: Step, { part }: UnreadPart): string {
+  switch (part) {
+    case "columns":
+      return step.columns?.length ? "Other columns" : "Columns";
+    case "template":
+      return "Template";
+    case "argument":
+      return "Another argument";
+    case "wait":
+      return "Whether this step waits";
+  }
 }
 
 export interface StepSummary {

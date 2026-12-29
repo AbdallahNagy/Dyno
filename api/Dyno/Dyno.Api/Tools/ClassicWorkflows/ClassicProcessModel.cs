@@ -41,6 +41,10 @@ public sealed class ClassicValue
     [JsonIgnore]
     public ClassicStep? Source { get; init; }
 
+    /// <summary>Whether this stands for a variable that was declared and not given a value.</summary>
+    [JsonIgnore]
+    public bool IsUnset { get; private init; }
+
     /// <summary>How many values this one holds, itself included. Shared parts count each time they are written out.</summary>
     [JsonIgnore]
     public long Size { get; private init; } = 1;
@@ -60,6 +64,9 @@ public sealed class ClassicValue
     public static ClassicValue Argument(string name) => new() { Kind = "argument", Name = name };
 
     public static ClassicValue Unknown(string? source) => new() { Kind = "unknown", Text = Shorten(source) };
+
+    /// <summary>The value of a declared variable nobody wrote, of a type that is not simply empty then: a number would be 0.</summary>
+    public static ClassicValue Unset(string name) => new() { Kind = "unknown", Text = $"{name} (never given a value)", IsUnset = true };
 
     /// <summary>A value made of others: firstOf, join, list or operation.</summary>
     public static ClassicValue Of(string kind, IReadOnlyList<ClassicValue> items, string? op = null)
@@ -160,6 +167,12 @@ public sealed record ClassicColumnValue(string Column, ClassicValue Value);
 
 public sealed record ClassicStepArgument(string Name, string? Type, ClassicValue? Value);
 
+/// <summary>
+/// Something about a step Dyno could not read that has no value to mark: <c>columns</c> (it may set others too),
+/// <c>template</c>, <c>argument</c> or <c>wait</c> (whether it waits or only checks).
+/// </summary>
+public sealed record ClassicUnread(string Part, string? Text);
+
 /// <summary>A child workflow or an email template that a step names by id.</summary>
 public sealed class ClassicReference
 {
@@ -236,6 +249,8 @@ public sealed class ClassicStep
 
     /// <summary>Steps inside a stage, a group, or a step Dyno cannot read.</summary>
     public List<ClassicStep>? Children { get; set; }
+
+    public List<ClassicUnread>? Unread { get; set; }
 
     /// <summary>For an unknown step: the type name the definition gives it.</summary>
     public string? TypeName { get; set; }

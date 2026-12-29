@@ -259,6 +259,39 @@ describe("the open process", () => {
     expect(step(1)).toHaveFocus();
   });
 
+  it("says what is not certain about a step, also while details are closed", async () => {
+    const own = { kind: "primary" } as const;
+    httpServer.use(
+      processOf(orderWorkflow.id, {
+        ...orderFixture,
+        steps: [
+          { number: 1, type: "update", table: "salesorder", record: own, columns: [], unread: [{ part: "columns", text: "Odd may set other columns" }] },
+          {
+            number: 2, type: "update", table: "salesorder", record: own,
+            columns: [{ column: "name", value: { kind: "literal", type: "text", text: "Set" } }], unread: [{ part: "columns" }],
+          },
+          { number: 3, type: "sendEmail", table: "email", record: own, columns: [], unread: [{ part: "template", text: "Pick(1)" }] },
+          { number: 4, type: "condition", branches: [{ kind: "if", condition: { kind: "unknown" }, steps: [] }], unread: [{ part: "wait", text: "[flag]" }] },
+          { number: 5, type: "childWorkflow", record: own },
+        ],
+      }),
+    );
+    renderTool();
+    await openProcess(orderWorkflow.name);
+    await screen.findByText("5 steps");
+    expect(step(1)).toHaveTextContent("ColumnsCould not be read");
+    expect(step(1)).not.toHaveTextContent("This step has no settings.");
+    expect(step(2)).toHaveTextContent("Other columnsCould not be read");
+    expect(step(3)).toHaveTextContent("TemplateCould not be read");
+    expect(step(4)).toHaveTextContent("Whether this step waitsCould not be read");
+    expect(step(5)).toHaveTextContent("WorkflowCould not be read");
+    expect(screen.getByRole("button", { name: "5 could not be read" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("switch", { name: "Show details" }));
+    expect(step(2)).not.toHaveTextContent("Set");
+    expect(step(2)).toHaveTextContent("Other columnsCould not be read");
+  });
+
   it("hides and shows details for all steps and for one", async () => {
     renderTool();
     await openOrder();

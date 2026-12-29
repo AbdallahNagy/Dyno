@@ -63,10 +63,17 @@ internal static class DefinitionBuilder
     public static string New(string entity, string table, string entities = "InputEntities") =>
         $"<Assign x:TypeArguments=\"mxs:Entity\" To=\"[{entities}(&quot;{entity}&quot;)]\" Value=\"[New Entity(&quot;{table}&quot;)]\" />";
 
+    /// <summary>Gives the copy that an update fills in the id of the record itself.</summary>
+    public const string Own =
+        "<Assign x:TypeArguments=\"s:Guid\" To=\"[InputEntities(&quot;primaryEntity#Temp&quot;).Id]\" Value=\"[InputEntities(&quot;primaryEntity&quot;).Id]\" />";
+
+    /// <summary>The save alone, for the columns that were set before it.</summary>
+    public const string SaveOwn = "<mxswa:UpdateEntity DisplayName=\"UpdateEntity\" Entity=\"[InputEntities(&quot;primaryEntity#Temp&quot;)]\" EntityName=\"account\" />";
+
     /// <summary>An update of the primary record that sets one column to the value of <paramref name="variable"/>.</summary>
     public static string Update(string name, string compute, string variable, string column = "description", params string[] variables) => Step(
         name,
-        New("primaryEntity#Temp", "account") + compute + Set(column, variable)
+        New("primaryEntity#Temp", "account") + Own + compute + Set(column, variable)
         + $"<mxswa:UpdateEntity DisplayName=\"{Escape(name)}\" Entity=\"[InputEntities(&quot;primaryEntity#Temp&quot;)]\" EntityName=\"account\" />"
         + "<Persist />",
         [variable, .. variables]);

@@ -29,16 +29,24 @@ public static class ClassicProcessReader
         }
 
         ReadArguments(root, reading);
-        var workflow = root.Elements().FirstOrDefault(e => e.Name.LocalName == "Workflow" && !ClassicXaml.IsPropertyElement(e))
-            // A process that was not made in the designer can hold its first activity directly.
-            ?? root.Elements().FirstOrDefault(ClassicXaml.IsActivity);
-        if (workflow is null)
+        // The designer writes one Workflow. A process made elsewhere can hold its first activity directly.
+        var body = root.Elements().Where(ClassicXaml.IsActivity).ToList();
+        if (body.Count == 0)
         {
             reading.Problem = "The definition has no workflow body.";
             return reading;
         }
 
-        reading.Steps.AddRange(new ClassicStepReader(reading.Arguments.Select(a => a.Name)).ReadRoot(workflow));
+        try
+        {
+            reading.Steps.AddRange(new ClassicStepReader(reading.Arguments.Select(a => a.Name)).ReadRoot(body));
+        }
+        catch (InsufficientExecutionStackException)
+        {
+            reading.Problem = "The definition is nested too deeply.";
+            return reading;
+        }
+
         Number(reading);
         return reading;
     }

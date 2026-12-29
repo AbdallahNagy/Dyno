@@ -573,6 +573,19 @@ Where sections above disagree, these apply:
 - An unread value never hides its step, and an unread step never hides its children. Tests prove both, and check that every designer step of all 12 fixtures appears (77 steps and 31 branches, none unread).
 - The list, filters, hidden count, outline, value rules, tabs and states follow `### UX`, corrected by `### Dataverse review` and `### Build decisions`. The defaults of the open questions apply.
 
+**What the step reader does when it is not certain**
+
+A quality check found shapes, none of them in the fixtures or the sandbox, that the first version showed as something they are not. These rules replaced it:
+
+- **Unknown by default.** Only value shapes Dyno knows are read. Any other element, a value with parts Dyno does not know, or a value that is not given is unread with its source. `Cleared` appears only for a value that is set to nothing, or a designer variable that was declared and left empty.
+- **One path, one state.** Each branch works on its own copy of the variables and records. After the branches, only what all of them agree on is still known. The output of a step, and a record a step created, keep the name of that step. A column that only a branch sets is shown in that branch, and reads as unread in the update that saves it.
+- **An unread activity can write anything it names.** Every variable and record it or its contents may write is unknown from there on, also for the steps inside it, because they can run in any order, several times or not at all. An `InArgument` only reads, but a record passed through one can get other columns.
+- **Any namespace.** An element where an activity can stand is an activity, unless it is known to be a value, a collection or saved layout.
+- **Records by identity.** A step names the record whose id its record was given, not the one its name suggests.
+- **Conditions.** A postpone is left out only when it repeats the timeout of its condition. Otherwise it is shown as what happens otherwise.
+- **Marked where there is no value to mark.** `Other columns`, `Template`, `Another argument` and `Whether this step waits` can each read `Could not be read`, also while details are closed.
+- **Nesting.** The limit is 400 levels (the deepest definition seen has 23), and the reader stops with a message when the stack runs low.
+
 **Decisions where the brief left room**
 
 - Automatic deletion of finished jobs and logging of failed real-time runs are not read, since the UX does not show them.
@@ -585,26 +598,30 @@ Where sections above disagree, these apply:
 
 **Commands run**
 
-- `api/Dyno`: `dotnet test Dyno.sln`: 1578 tests of the API and 23 of the MCP connector passed, none failed.
-- `desktop`: `npm run lint` and `npm run build` passed. `npm run check` passed in its last run: types, lint, 1928 tests, the renderer build and 8 smoke tests.
-- Earlier runs of the desktop tests on this busy computer each failed one test of another part, never the same one: a connection restore test (time limit), a Solution Layers Explorer test, and the SQL Query smoke test. Each passed when it ran again, and all passed in the last run.
-- `website`: `pnpm build` passed.
+- `api/Dyno`: `dotnet test Dyno.sln`: 1676 tests of the API and 23 of the MCP connector passed, none failed.
+- `desktop`: `npm test` (1929 tests), `npm run lint` and `npm run build` passed. `npm run check` passed: types, lint, 1929 tests, the renderer build and 8 smoke tests.
+- Before the last change, three runs of the desktop checks on this busy computer each failed one test of another part, never the same one: a connection restore test (time limit), a Solution Layers Explorer test, and the SQL Query smoke test. Each passed when it ran again.
+- `ClassicProcessReaderCertaintyTests` against the first version of the reader: 74 of its 95 cases fail there. The other 21 check that what was read correctly still is. The test for a small stack ends the test process there.
+- `website`: `pnpm build` passed. The website has not changed since.
 
 **Verified in AB400 · dev** (the sandbox formerly saved as PL400 · dev), in the running app from this worktree:
 
 - **Find.** The list showed 1 custom process and `108 managed hidden`; `Show` listed all 109. Search, `Kind`, `Table` (3 processes on Invitation, 69 without a table), `Status` and `Source` narrowed it, and the state for matches hidden by `Source` appeared with its button. Table display names were shown.
 - **Read steps.** Four Microsoft processes and four made for this check opened with all their steps: nested conditions with `and` and `or` groups, create, update, stop, call action, child workflow, waits with a duration and with a date, action arguments, and an email with a link in its text.
+- **Custom steps.** A draft made for this check ran `EncodeInvitationCode` with a column and with fixed text as input. Both inputs and the output were listed, with the activity and its assembly. In Microsoft's `Send Invitation`, the output of the custom step stood in the text of a later email as `Step 1: EncodedInvitationCode`, and a custom step took the email of step 2 as input.
+- **Assign and change status.** The same draft assigned the account to its creator and to a fixed user, and changed the status of the account and of its primary contact. Record, owner and both status labels were right.
+- **Email from a template.** A second draft named the template `Account Reconnect`, the account as its record, and the recipient.
 - **Child workflow.** The link opened the child, and `Back to` returned to the parent.
 - **Settings and arguments.** Starts, watched columns, both `Runs as` lines, scope, and `Enable rollback` for an action were right. An action's arguments were listed with type and direction.
 - **Definition.** It was shown with the layout note, and copied.
 - **Two tabs** kept their own process and filters. Light and dark theme, and widths of 900 and 1500 pixels, were checked.
 - **Error case.** A process was deleted while it was open. `Refresh` showed `This process no longer exists`, and the list and status bar followed.
-- **Step reader on live data.** Outside the app, the reader ran over all 109 live definitions. One value was unread. After the fix all 109 were read again with nothing unread.
-- **Cleanup.** The test solution, workflows and action are gone. Two rows remain that Dataverse does not let anyone delete: inactive activation copies of `DynoLiveCheck Child` (`6823e65c-ab03-f211-b017-7c1e525d5402` and `86875065-ac03-f211-b017-7c1e525d5402`). Dataverse kept them when their definition was removed, and answers a delete with `Cannot delete a workflow activation` (0x80045004). They belong to no solution, have no definition, and cannot run or show in this tool.
+- **Step reader on live data.** Outside the app, the reader ran over all 109 live definitions. One value was unread and was fixed. After the last change to the reader, the 12 fixtures and the 109 definitions read exactly as before it, with nothing unread.
+- **Cleanup.** The test solution, workflows and action are gone. The drafts of the last check were never activated and are gone too. Two rows from the first check remain that Dataverse does not let anyone delete: inactive activation copies of `DynoLiveCheck Child` (`6823e65c-ab03-f211-b017-7c1e525d5402` and `86875065-ac03-f211-b017-7c1e525d5402`). Dataverse kept them when their definition was removed, and answers a delete with `Cannot delete a workflow activation` (0x80045004). They belong to no solution, have no definition, and cannot run or show in this tool.
 
 **Not checked**
 
-- `Dyno could not read this step` live: Dataverse refuses to save a definition with an unknown activity (0x80045020). Tests cover it.
+- Unread steps and values live: Dataverse refuses to save a definition with an unknown activity, or with a column that only a branch sets (0x80045020 both times). Tests cover them.
 - The missing-privilege message live: the sandbox has no restricted user. Tests cover it with the fault.
 - On-premises: no on-premises environment was part of this check.
 - Stages: neither the fixtures nor the sandbox has a classic workflow with one. Tests use a definition written by hand.

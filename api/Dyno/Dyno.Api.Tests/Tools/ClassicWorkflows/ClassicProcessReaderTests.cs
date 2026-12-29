@@ -501,21 +501,40 @@ public sealed class ClassicProcessReaderTests
     public void Deep_nesting_is_read_and_sent_whole()
     {
         var steps = Simple(1);
-        for (var i = 0; i < 60; i++) steps = Condition($"ConditionStep{i + 2}", Branch($"ConditionBranchStep{i + 100}", "True", steps));
+        for (var i = 0; i < 40; i++) steps = Condition($"ConditionStep{i + 2}", Branch($"ConditionBranchStep{i + 100}", "True", steps));
         var reading = ClassicProcessReader.Read(Definition(steps));
-        Assert.Equal(61, reading.AllSteps().Count());
+        Assert.Equal(41, reading.AllSteps().Count());
         Assert.Contains("UpdateStep1", JsonSerializer.Serialize(reading.Steps, ClassicWorkflowsEndpoints.Json));
     }
 
-    [Fact]
-    public void Nesting_past_any_real_process_is_refused_and_the_limit_is_safe_to_read()
+    [Theory]
+    [InlineData("Parallel")]
+    [InlineData("Sequence")]
+    public void Nesting_past_any_real_process_is_refused_and_the_limit_is_safe_to_read(string activity)
     {
-        string Nested(int depth) => Definition(string.Concat(Enumerable.Repeat("<Parallel>", depth)) + Simple(1) + string.Concat(Enumerable.Repeat("</Parallel>", depth)));
-        var deep = ClassicProcessReader.Read(Nested(ClassicXamlDepth - 20));
+        var deep = ClassicProcessReader.Read(Nested(activity, MaxDepth - 20));
         Assert.Null(deep.Problem);
         Assert.Contains("UpdateStep1", JsonSerializer.Serialize(deep.Steps, ClassicWorkflowsEndpoints.Json));
-        Assert.Contains("too deeply", ClassicProcessReader.Read(Nested(ClassicXamlDepth + 1)).Problem);
+        Assert.Contains("too deeply", ClassicProcessReader.Read(Nested(activity, MaxDepth + 1)).Problem);
+        Assert.Contains("too deeply", ClassicProcessReader.Read(Nested(activity, 900)).Problem);
     }
 
-    private const int ClassicXamlDepth = 1_000;
+    [Theory]
+    [InlineData("Parallel")]
+    [InlineData("Sequence")]
+    public void A_thread_with_little_stack_gets_an_answer_too(string activity)
+    {
+        // Running out of stack would end the sidecar for every tool.
+        ClassicProcessReading? reading = null;
+        var thread = new Thread(() => reading = ClassicProcessReader.Read(Nested(activity, MaxDepth - 20)), 256 * 1024);
+        thread.Start();
+        thread.Join();
+        Assert.Contains("too deeply", reading!.Problem);
+        Assert.Empty(reading.Steps);
+    }
+
+    private const int MaxDepth = 400;
+
+    private static string Nested(string activity, int depth) =>
+        Definition(string.Concat(Enumerable.Repeat($"<{activity}>", depth)) + Simple(1) + string.Concat(Enumerable.Repeat($"</{activity}>", depth)));
 }

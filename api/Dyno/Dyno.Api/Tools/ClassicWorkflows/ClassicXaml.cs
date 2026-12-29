@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
@@ -11,13 +12,17 @@ namespace Dyno.Api.Tools.ClassicWorkflows;
 internal static partial class ClassicXaml
 {
     public const string Activities = "http://schemas.microsoft.com/netfx/2009/xaml/activities";
-    private const string Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    public const string Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
     private const string Clr = "clr-namespace:";
     private const string CrmActivities = "Microsoft.Crm.Workflow.Activities.";
     private const string SdkActivities = "Microsoft.Xrm.Sdk.Workflow.Activities.";
+    private const string SystemActivities = "System.Activities.Statements.";
 
-    /// <summary>Deeper than any process a person made, and shallow enough to walk safely.</summary>
-    public const int MaxDepth = 1_000;
+    /// <summary>
+    /// Deeper than any process a person made: the deepest one Dyno has seen has 23 levels, and a condition inside a
+    /// condition takes 8. The reader also stops when the stack runs low, whatever the depth.
+    /// </summary>
+    public const int MaxDepth = 400;
 
     private const long MaxCharacters = 50_000_000;
 
@@ -33,6 +38,16 @@ internal static partial class ClassicXaml
     {
         "Variable", "InArgument", "OutArgument", "InOutArgument", "ReferenceLiteral", "Literal", "VisualBasicValue", "VisualBasicReference",
         "VisualBasic.Settings", "DelegateInArgument", "DelegateOutArgument",
+    };
+
+    // Where a drawing tool keeps the layout of an activity, and nothing that runs.
+    private static readonly HashSet<string> Layout = new(StringComparer.Ordinal)
+    {
+        "http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation",
+        "http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation",
+        "http://schemas.microsoft.com/winfx/2006/xaml/presentation",
+        "http://schemas.microsoft.com/2010/xaml/activities/debugger",
+        "http://schemas.openxmlformats.org/markup-compatibility/2006",
     };
 
     [GeneratedRegex(@"^\s*([A-Za-z]+Step\d+)\s*(?::\s*(.*?))?\s*$", RegexOptions.Singleline)]
@@ -62,7 +77,7 @@ internal static partial class ClassicXaml
     /// <summary>The full class name of an element, or of the activity an ActivityReference points to.</summary>
     public static string TypeName(XElement element)
     {
-        if (element.Name.LocalName == "ActivityReference" && element.Attribute("AssemblyQualifiedName")?.Value is { Length: > 0 } qualified)
+        if (IsActivityReference(element) && element.Attribute("AssemblyQualifiedName")?.Value is { Length: > 0 } qualified)
             return qualified.Split(',')[0].Trim();
         var ns = element.Name.NamespaceName;
         if (!ns.StartsWith(Clr, StringComparison.Ordinal)) return element.Name.LocalName;
@@ -75,36 +90,51 @@ internal static partial class ClassicXaml
     {
         if (element.Name.NamespaceName == Activities) return element.Name.LocalName;
         var type = TypeName(element);
-        foreach (var prefix in new[] { CrmActivities, SdkActivities })
+        foreach (var prefix in new[] { CrmActivities, SdkActivities, SystemActivities })
             if (type.StartsWith(prefix, StringComparison.Ordinal))
                 return type[prefix.Length..];
         return null;
     }
 
-    public static bool IsActivityReference(XElement element) => element.Name.LocalName == "ActivityReference";
+    public static bool IsActivityReference(XElement element) =>
+        element.Name.LocalName == "ActivityReference" && ClrNamespace(element) is { } name && ($"{name}." is SdkActivities or CrmActivities);
+
+    /// <summary>The .NET namespace an element's XML namespace names, or null when it names none.</summary>
+    private static string? ClrNamespace(XElement element) =>
+        element.Name.NamespaceName.StartsWith(Clr, StringComparison.Ordinal) ? element.Name.NamespaceName[Clr.Length..].Split(';')[0] : null;
 
     public static bool IsNull(XElement element) => element.Name.LocalName == "Null" && element.Name.NamespaceName == Xaml;
 
     public static bool IsPropertyElement(XElement element) => element.Name.LocalName.Contains('.');
 
+    /// <summary>
+    /// Whether an element where an activity can stand is one. It is, unless it is known to be a value or a collection:
+    /// an activity can come from any namespace, and one Dyno does not know must still be seen.
+    /// </summary>
     public static bool IsActivity(XElement element)
     {
         var ns = element.Name.NamespaceName;
-        if (IsPropertyElement(element) || Data.Contains(element.Name.LocalName) || ns == Xaml) return false;
+        if (IsPropertyElement(element) || IsData(element) || Layout.Contains(ns)) return false;
         if (ns == Activities) return !Structural.Contains(element.Name.LocalName);
-        if (!ns.StartsWith(Clr, StringComparison.Ordinal)) return false;
-        var name = ns[Clr.Length..].Split(';')[0];
-        // Values and collections live here; activities live in ...Workflow.Activities or in a custom assembly.
-        return !name.StartsWith("System", StringComparison.Ordinal)
-            && name is not ("Microsoft.Xrm.Sdk" or "Microsoft.Xrm.Sdk.Query" or "Microsoft.Xrm.Sdk.Workflow" or "Microsoft.VisualBasic.Activities");
+        return ClrNamespace(element) is not { } name
+            || (name is not ("Microsoft.Xrm.Sdk" or "Microsoft.Xrm.Sdk.Query" or "Microsoft.Xrm.Sdk.Workflow" or "Microsoft.VisualBasic.Activities")
+                && (name.StartsWith("System.Activities", StringComparison.Ordinal) || (name != "System" && !name.StartsWith("System.", StringComparison.Ordinal))));
     }
+
+    /// <summary>Whether an element is a value or a variable. An element of a custom assembly never is, whatever its name.</summary>
+    private static bool IsData(XElement element) =>
+        element.Name.NamespaceName == Xaml
+        || (Data.Contains(element.Name.LocalName)
+            && (element.Name.NamespaceName == Activities
+                || ClrNamespace(element) is "Microsoft.VisualBasic.Activities" or "Microsoft.Xrm.Sdk.Workflow.Activities" or "Microsoft.Crm.Workflow.Activities" or "System.Activities" or "System.Activities.Expressions"));
 
     /// <summary>The nearest activities below an element, whatever holds them.</summary>
     public static IEnumerable<XElement> ActivitiesBelow(XElement element)
     {
+        RuntimeHelpers.EnsureSufficientExecutionStack();
         foreach (var child in element.Elements())
         {
-            if (Data.Contains(child.Name.LocalName) || child.Name.NamespaceName == Xaml) continue;
+            if (IsData(child) || Layout.Contains(child.Name.NamespaceName)) continue;
             if (IsActivity(child))
             {
                 yield return child;
