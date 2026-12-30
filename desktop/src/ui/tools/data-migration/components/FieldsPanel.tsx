@@ -46,12 +46,12 @@ export function FieldsPanel({
   const checked = new Set(selected);
   const resize = useColumnResize(FIELD_COLUMNS.map((col) => col.key));
 
-  // Primary id attributes are always part of the selection.
+  // Primary ids are always selected, and come first even when a field was clicked before this ran.
   useEffect(() => {
     if (!data) return;
     const pks = data.filter((a) => a.isPrimaryId).map((a) => a.logicalName);
     const missing = pks.filter((pk) => !selected.includes(pk));
-    if (missing.length > 0) onChange([...selected, ...missing]);
+    if (missing.length > 0) onChange([...missing, ...selected]);
   }, [data, selected, onChange]);
 
   const toggle = (logicalName: string) => {
