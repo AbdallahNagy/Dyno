@@ -16,6 +16,8 @@ interface ModalProps {
   zClass?: string;
   busy?: boolean;
   busyLabel?: string;
+  /** Clicking outside the panel does nothing, for a question a stray click must not answer. */
+  keepOpenOnOutsideClick?: boolean;
   /**
    * No header bar and no padding: the caller lays out the whole panel, for
    * example as two panes, and places <ModalTitle> itself. The close button
@@ -39,6 +41,7 @@ export function Modal({
   zClass = "z-50",
   busy = false,
   busyLabel = "Working…",
+  keepOpenOnOutsideClick = false,
   frameless = false,
   panelClass,
 }: ModalProps) {
@@ -62,6 +65,9 @@ export function Modal({
             )}
             aria-busy={busy}
             {...(description ? {} : { "aria-describedby": undefined })}
+            onInteractOutside={(event) => {
+              if (keepOpenOnOutsideClick) event.preventDefault();
+            }}
             onOpenAutoFocus={(event) => {
               // Keep focus on a field the dialog focused itself (autoFocus);
               // otherwise focus the panel rather than the close button.
