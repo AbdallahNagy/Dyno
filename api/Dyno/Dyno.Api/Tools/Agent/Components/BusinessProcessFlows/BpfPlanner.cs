@@ -59,11 +59,15 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
 
         var id = row?.Id ?? NewId(name, table);
         var language = await context.BaseLanguageAsync(ct);
-        var stages = spec.Stages is null ? reading?.Stages ?? [] : Stages(spec.Stages, id, metadata, reading, language);
+        var warnings = new List<string>();
+        var stages = spec.Stages is null
+            ? reading?.Stages ?? []
+            : await LinkAsync(client, spec.Stages, Stages(spec.Stages, id, metadata, reading, language), table, warnings, ct);
         var description = spec.Description ?? row?.GetAttributeValue<string>("description");
         var xaml = BpfXaml.Write(id, table, stages, language);
         var clientData = BpfXaml.ClientData(id, name, description, table, stages, language);
 
+        if (spec.Stages is not null) warnings.AddRange(EmptyColumnWarnings(stages));
         var steps = new List<PlanStep>();
         if (metadata.IsBusinessProcessEnabled != true)
         {
@@ -108,6 +112,7 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
                 ["xaml"] = xaml,
                 ["clientdata"] = clientData,
             };
+            SetTriggers(flow);
             if (description is not null) flow["description"] = description;
             steps.Add(new PlanStep
             {
@@ -119,7 +124,7 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
             if (wantActive) steps.Add(Activate(name, id));
             var (orderStep, _) = await OrderAsync(client, id, name, table, spec.Order, ct);
             if (orderStep is not null) steps.Add(orderStep);
-            return new Plan(steps, [], lockKeys);
+            return new Plan(steps, warnings, lockKeys);
         }
 
         var changes = new List<string>();
@@ -128,7 +133,15 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
         {
             updateRow["xaml"] = xaml;
             updateRow["clientdata"] = clientData;
+            SetTriggers(updateRow);
             changes.AddRange(StageChanges(reading.Stages, stages));
+        }
+        else if (spec.Stages is not null && stages.Any(s => s.Workflows.Count > 0) && !HasTriggers(row))
+        {
+            updateRow["xaml"] = xaml;
+            updateRow["clientdata"] = clientData;
+            SetTriggers(updateRow);
+            changes.Add("turns on the triggers of the stage workflows, which do not run without them");
         }
 
         if (spec.Description is not null && spec.Description != (row.GetAttributeValue<string>("description") ?? ""))
@@ -172,8 +185,22 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
         var (reorder, order) = await OrderAsync(client, id, name, table, spec.Order, ct);
         if (reorder is not null) steps.Add(reorder);
         var stateToken = Hash((currentXaml ?? "") + "|" + row.GetAttributeValue<string>("description") + "|" + order);
-        return new Plan(steps, [], lockKeys, stateToken);
+        return new Plan(steps, warnings, lockKeys, stateToken);
     }
+
+    /// <summary>
+    /// The settings that make Dataverse register the flow's triggers when it is activated: the stage workflows and the
+    /// form script of the branches. The designer always sets them. Without them the flow activates all the same, but
+    /// its workflows never run.
+    /// </summary>
+    private static void SetTriggers(Entity flow)
+    {
+        flow["triggeroncreate"] = true;
+        flow["processtriggerscope"] = new OptionSetValue(1);
+    }
+
+    private static bool HasTriggers(Entity flow) =>
+        flow.GetAttributeValue<bool>("triggeroncreate") && flow.GetAttributeValue<OptionSetValue>("processtriggerscope") is not null;
 
     public static string LockKey(string name) => $"bpf:{name.ToLowerInvariant()}";
 
@@ -267,18 +294,100 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
                     displayName));
             }
 
-            result.Add(new BpfStageModel(stageId, stageName, current is null ? "-1" : current.Category, steps, null, []));
+            result.Add(new BpfStageModel(stageId, stageName, current is null ? "-1" : current.Category, steps, null, [], current?.Workflows ?? []));
         }
 
         return Route(given, result, table);
     }
+
+    /// <summary>
+    /// The stages with the classic workflows the spec names, found among the workflows of the flow's table. A stage
+    /// whose spec leaves workflows out keeps its links. A link the stage already has is kept as it is, so what was read
+    /// can be sent back; a workflow that is linked but no longer active is only warned about.
+    /// </summary>
+    private static async Task<List<BpfStageModel>> LinkAsync(IAgentClient client, IReadOnlyList<BpfStage> given, List<BpfStageModel> stages, string table, List<string> warnings, CancellationToken ct)
+    {
+        var rows = new Dictionary<Guid, Entity>();
+        async Task Find(string column, object[] values)
+        {
+            if (values.Length == 0) return;
+            var query = new QueryExpression("workflow") { NoLock = true, ColumnSet = new ColumnSet("name", "category", "primaryentity", "statecode", "ondemand", "mode") };
+            query.Criteria.AddCondition("type", ConditionOperator.Equal, 1);
+            query.Criteria.AddCondition(column, ConditionOperator.In, values);
+            foreach (var row in (await client.RetrieveMultipleAsync(query, ct)).Entities) rows[row.Id] = row;
+        }
+
+        await Find("name", [.. given.SelectMany(s => s.Workflows ?? []).Select(w => w.Name?.Trim() ?? "").Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)]);
+        await Find("workflowid", [.. stages.SelectMany(s => s.Workflows).Select(w => w.Workflow).Distinct().Where(id => !rows.ContainsKey(id)).Cast<object>()]);
+
+        var result = new List<BpfStageModel>();
+        for (var i = 0; i < stages.Count; i++)
+        {
+            var stage = stages[i];
+            var links = given[i].Workflows is not null ? new List<BpfWorkflowModel>() : [.. stage.Workflows];
+            foreach (var entry in given[i].Workflows ?? [])
+            {
+                var name = entry.Name?.Trim() ?? "";
+                if (name.Length == 0) throw Invalid($"Stage {stage.Name}: every workflow needs a name.");
+                var named = rows.Values.Where(r => string.Equals(r.GetAttributeValue<string>("name"), name, StringComparison.OrdinalIgnoreCase)).ToList();
+                var link = stage.Workflows.FirstOrDefault(w => w.On == entry.On && named.Any(r => r.Id == w.Workflow));
+                if (link is null)
+                {
+                    var workflow = Usable(stage.Name, name, table, named);
+                    link = new BpfWorkflowModel(IdOf($"bpf|{stage.Id:D}|workflow|{workflow.Id:D}|{entry.On}"), workflow.Id, workflow.GetAttributeValue<string>("name"), entry.On, IsBackground(workflow));
+                }
+
+                if (links.Any(l => l.Workflow == link.Workflow && l.On == link.On))
+                    throw Invalid($"Stage {stage.Name}: workflow {name} is given twice for {EventText(entry.On)}.");
+                links.Add(link);
+            }
+
+            for (var l = 0; l < links.Count; l++)
+            {
+                var link = links[l];
+                if (rows.TryGetValue(link.Workflow, out var row)) links[l] = link with { Background = IsBackground(row) };
+                if (row is null) warnings.Add($"Stage {stage.Name} runs workflow {link.Name}, which no longer exists.");
+                else if (!IsActive(row)) warnings.Add($"Stage {stage.Name} runs workflow {row.GetAttributeValue<string>("name")}, which is not activated, so it does not run.");
+            }
+
+            result.Add(stage with { Workflows = links });
+        }
+
+        return result;
+    }
+
+    /// <summary>The one workflow a stage can run among the processes with the name, or why there is none.</summary>
+    private static Entity Usable(string stage, string name, string table, IReadOnlyList<Entity> named)
+    {
+        var classic = named.Where(r => (r.GetAttributeValue<OptionSetValue>("category")?.Value ?? 0) == 0).ToList();
+        if (classic.Count == 0)
+        {
+            throw Invalid(named.Count == 0
+                ? $"Stage {stage}: there is no classic workflow named {name}. Create it with process_apply first."
+                : $"Stage {stage}: {name} is not a classic workflow; a stage can run classic workflows only.");
+        }
+
+        var here = classic.Where(r => string.Equals(r.GetAttributeValue<string>("primaryentity"), table, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (here.Count == 0) throw Invalid($"Stage {stage}: workflow {name} runs on {classic[0].GetAttributeValue<string>("primaryentity")}, not on {table}.");
+        if (here.Count > 1) throw Invalid($"Stage {stage}: {here.Count} workflows on {table} are named {name}. Rename one, so the name says which to run.");
+        if (!IsActive(here[0])) throw Invalid($"Stage {stage}: workflow {name} is not activated. Activate it with process_apply first.");
+        if (!here[0].GetAttributeValue<bool>("ondemand"))
+            throw Invalid($"Stage {stage}: workflow {name} cannot be run on demand, which a stage needs. Turn on its onDemand trigger with process_apply first.");
+        return here[0];
+    }
+
+    private static bool IsActive(Entity workflow) => workflow.GetAttributeValue<OptionSetValue>("statecode")?.Value == 1;
+
+    private static bool IsBackground(Entity workflow) => workflow.GetAttributeValue<OptionSetValue>("mode")?.Value != 1;
+
+    private static string EventText(BpfStageEvent on) => on == BpfStageEvent.Enter ? "enter" : "exit";
 
     /// <summary>The most branching stages on one path, as the designer allows (Microsoft Learn: five levels deep).</summary>
     internal const int MaxBranchDepth = 5;
 
     /// <summary>
     /// Where each stage goes next: its branches, then <see cref="BpfStage.Next"/>, the stage after it in the list, or
-    /// the end. Checks what the designer checks: a branch tests a choice column that is a step of its own stage, the
+    /// the end. Checks what the designer checks: a branch tests a choice or number column that is a step of its own stage, the
     /// stages it names exist, every stage can be reached from the first, no path comes back to a stage, and no path
     /// branches more than five times.
     /// </summary>
@@ -297,7 +406,7 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
             Guid? next = spec.End == true ? null : spec.Next is not null ? Find(stage.Name, spec.Next, "next") : i + 1 < stages.Count ? stages[i + 1].Id : null;
 
             var branches = new List<BpfBranchModel>();
-            var values = new HashSet<int>();
+            var tests = new HashSet<(BpfOperator, decimal)>();
             foreach (var branch in spec.Branches ?? [])
             {
                 var column = branch.Column?.Trim().ToLowerInvariant() ?? "";
@@ -306,15 +415,27 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
                 if (branches.Count > 0 && branches[0].Column != column)
                     throw Invalid($"Stage {stage.Name}: all branches of a stage test one column; this one tests {column}, the first tests {branches[0].Column}.");
                 var attribute = table.Attributes!.First(a => string.Equals(a.LogicalName, column, StringComparison.OrdinalIgnoreCase));
-                if (attribute is not PicklistAttributeMetadata choice)
-                    throw Invalid($"Stage {stage.Name}: {column} is a {attribute.AttributeType} column; branches test choice columns only for now.");
-                var options = choice.OptionSet?.Options.Where(o => o.Value is not null).Select(o => o.Value!.Value).ToList() ?? [];
-                if (options.Count > 0 && !options.Contains(branch.Value))
-                    throw Invalid($"Stage {stage.Name}: {branch.Value} is not an option of {column}. Options: {string.Join(", ", options)}.");
-                if (!values.Add(branch.Value)) throw Invalid($"Stage {stage.Name}: two branches test {column} = {branch.Value}.");
+                var kind = ValueKind(attribute)
+                    ?? throw Invalid($"Stage {stage.Name}: {column} is a {attribute.AttributeType} column; branches test choice, whole number, decimal, float and currency columns only.");
+                var comparison = branch.Operator ?? BpfOperator.Equals;
+                var value = BpfXaml.Plain(branch.Value);
+                if (attribute is PicklistAttributeMetadata choice)
+                {
+                    if (comparison != BpfOperator.Equals)
+                        throw Invalid($"Stage {stage.Name}: {column} is a choice column, which a branch tests with equals only. The other operators work on number and currency columns.");
+                    var options = choice.OptionSet?.Options.Where(o => o.Value is not null).Select(o => o.Value!.Value).ToList() ?? [];
+                    if (value != decimal.Truncate(value) || (options.Count > 0 && !options.Any(o => o == value)))
+                        throw Invalid($"Stage {stage.Name}: {Number(value)} is not an option of {column}. Options: {string.Join(", ", options)}.");
+                }
+                else if (kind == BpfValueKind.Integer && (value != decimal.Truncate(value) || value is < int.MinValue or > int.MaxValue))
+                {
+                    throw Invalid($"Stage {stage.Name}: {column} is a whole number column, so a branch cannot compare it with {Number(value)}.");
+                }
+
+                if (!tests.Add((comparison, value))) throw Invalid($"Stage {stage.Name}: two branches test {Test(column, comparison, value)}.");
                 var target = Find(stage.Name, branch.Stage, "a branch");
                 if (target == stage.Id) throw Invalid($"Stage {stage.Name}: a branch cannot go back to its own stage.");
-                branches.Add(new BpfBranchModel(column, branch.Value, target));
+                branches.Add(new BpfBranchModel(column, comparison, value, kind, target));
             }
 
             if (next == stage.Id) throw Invalid($"Stage {stage.Name}: next cannot be the stage itself.");
@@ -353,6 +474,41 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
             throw Invalid($"No path reaches stage(s) {string.Join(", ", unreached)}. Point a branch or next at them, or set end on the stage before them.");
     }
 
+    /// <summary>The kind of value a branch compares a column with, or null when branches cannot test the column.</summary>
+    private static BpfValueKind? ValueKind(AttributeMetadata attribute) => attribute switch
+    {
+        PicklistAttributeMetadata => BpfValueKind.Choice,
+        IntegerAttributeMetadata => BpfValueKind.Integer,
+        DecimalAttributeMetadata => BpfValueKind.Decimal,
+        DoubleAttributeMetadata => BpfValueKind.Float,
+        MoneyAttributeMetadata => BpfValueKind.Money,
+        _ => null,
+    };
+
+    private static string Number(decimal value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Warns where a record with an empty column can take a branch, which a required step prevents.</summary>
+    private static IEnumerable<string> EmptyColumnWarnings(IReadOnlyList<BpfStageModel> stages) =>
+        from stage in stages
+        let branch = stage.Branches.FirstOrDefault(BpfXaml.MatchesEmptyOnForm)
+        where branch is not null && stage.Steps.Any(s => s.Column == branch.Column && !s.Required)
+        select $"Stage {stage.Name}: on a form, a record with an empty {branch.Column} also takes the branch {Test(branch.Column, branch.Operator, branch.Value)}. Make the step required to prevent that.";
+
+    /// <summary>A comparison as the plan shows it, for example new_budget > 100000.</summary>
+    private static string Test(string column, BpfOperator comparison, decimal value)
+    {
+        var sign = comparison switch
+        {
+            BpfOperator.NotEquals => "≠",
+            BpfOperator.GreaterThan => ">",
+            BpfOperator.GreaterOrEqual => "≥",
+            BpfOperator.LessThan => "<",
+            BpfOperator.LessOrEqual => "≤",
+            _ => "=",
+        };
+        return $"{column} {sign} {Number(value)}";
+    }
+
     /// <summary>The form control class the designer uses for a column of each type.</summary>
     internal static string? ClassId(AttributeMetadata attribute) => attribute switch
     {
@@ -379,19 +535,35 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
     private static bool Same(IReadOnlyList<BpfStageModel> current, IReadOnlyList<BpfStageModel> wanted) =>
         JsonSerializer.Serialize(current.Select(Shape)) == JsonSerializer.Serialize(wanted.Select(Shape));
 
-    /// <summary>What a user sees of a stage; control ids and classes the designer varies do not count.</summary>
-    private static object Shape(BpfStageModel stage) =>
-        new { stage.Id, stage.Name, Steps = stage.Steps.Select(s => new { s.Id, s.Column, s.Label, s.Required }), stage.Next, stage.Branches };
+    /// <summary>
+    /// What a user sees of a stage; control ids and classes the designer varies, and the name a workflow had when it was
+    /// linked, do not count.
+    /// </summary>
+    private static object Shape(BpfStageModel stage) => new { Path = PathShape(stage), Workflows = WorkflowShape(stage) };
+
+    private static object PathShape(BpfStageModel stage) => new
+    {
+        stage.Id,
+        stage.Name,
+        Steps = stage.Steps.Select(s => new { s.Id, s.Column, s.Label, s.Required }),
+        stage.Next,
+        Branches = stage.Branches.Select(b => new { b.Column, b.Operator, b.Value, b.Stage }),
+    };
+
+    private static object WorkflowShape(BpfStageModel stage) => stage.Workflows.Select(w => new { w.Workflow, w.On, w.Background });
 
     private static IEnumerable<string> StageChanges(IReadOnlyList<BpfStageModel> current, IReadOnlyList<BpfStageModel> wanted)
     {
         var added = wanted.Where(w => current.All(c => c.Id != w.Id)).Select(w => w.Name).ToList();
         var removed = current.Where(c => wanted.All(w => w.Id != c.Id)).Select(c => c.Name).ToList();
-        var changed = wanted.Where(w => current.FirstOrDefault(c => c.Id == w.Id) is { } c
-            && JsonSerializer.Serialize(Shape(c)) != JsonSerializer.Serialize(Shape(w))).Select(w => w.Name).ToList();
+        List<string> Changed(Func<BpfStageModel, object> part) => wanted.Where(w => current.FirstOrDefault(c => c.Id == w.Id) is { } c
+            && JsonSerializer.Serialize(part(c)) != JsonSerializer.Serialize(part(w))).Select(w => w.Name).ToList();
+        var changed = Changed(PathShape);
+        var relinked = Changed(WorkflowShape);
         if (added.Count > 0) yield return $"adds stage(s) {string.Join(", ", added)}";
         if (removed.Count > 0) yield return $"removes stage(s) {string.Join(", ", removed)}; records at a removed stage lose their place in the flow";
         if (changed.Count > 0) yield return $"changes the steps or branches of {string.Join(", ", changed)}";
+        if (relinked.Count > 0) yield return $"changes the workflows of {string.Join(", ", relinked)}";
         var kept = wanted.Where(w => current.Any(c => c.Id == w.Id)).Select(w => w.Id).ToList();
         if (added.Count == 0 && removed.Count == 0 && !kept.SequenceEqual(current.Select(c => c.Id))) yield return "reorders the stages";
         yield return Summary(wanted);
@@ -403,9 +575,11 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
         var linear = stages.Select((s, i) => s.Branches.Count == 0 && s.Next == (i + 1 < stages.Count ? stages[i + 1].Id : null)).All(x => x);
         return $"{stages.Count} stage(s): " + string.Join(linear ? " → " : "; ", stages.Select((s, i) =>
         {
-            var text = $"{s.Name} ({(s.Steps.Count == 0 ? "no steps" : string.Join(", ", s.Steps.Select(t => t.Required ? $"{t.Column}*" : t.Column)))})";
+            var parts = new List<string> { s.Steps.Count == 0 ? "no steps" : string.Join(", ", s.Steps.Select(t => t.Required ? $"{t.Column}*" : t.Column)) };
+            parts.AddRange(s.Workflows.Select(w => $"on {EventText(w.On)} runs {w.Name}"));
+            var text = $"{s.Name} ({string.Join("; ", parts)})";
             if (linear) return text;
-            var routes = s.Branches.Select(b => $"{b.Column} = {b.Value} → {names[b.Stage]}").ToList();
+            var routes = s.Branches.Select(b => $"{Test(b.Column, b.Operator, b.Value)} → {names[b.Stage]}").ToList();
             routes.Add((routes.Count > 0 ? "else " : "") + (s.Next is { } next ? $"→ {names[next]}" : "→ end"));
             return $"{text} [{string.Join(", ", routes)}]";
         }));
@@ -440,8 +614,11 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
             Status = new OptionSetValue(activate ? 2 : 1),
         }, ct);
 
-    /// <summary>The flow in the shape bpf_apply takes (without solution), for inspect_solution kind bpf.</summary>
-    public static Dictionary<string, object?> Describe(Entity row)
+    /// <summary>
+    /// The flow in the shape bpf_apply takes (without solution), for inspect_solution kind bpf. Stage workflows come
+    /// back under their current name when names are given, or else the name they had when they were linked.
+    /// </summary>
+    public static Dictionary<string, object?> Describe(Entity row, IReadOnlyDictionary<Guid, string>? workflowNames = null)
     {
         var result = new Dictionary<string, object?>
         {
@@ -468,8 +645,18 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
                 described["branches"] = stage.Branches.Select(b => new Dictionary<string, object?>
                 {
                     ["column"] = b.Column,
+                    ["operator"] = b.Operator,
                     ["value"] = b.Value,
                     ["stage"] = names.GetValueOrDefault(b.Stage),
+                }).ToList();
+            }
+
+            if (stage.Workflows.Count > 0)
+            {
+                described["workflows"] = stage.Workflows.Select(w => new Dictionary<string, object?>
+                {
+                    ["name"] = workflowNames?.GetValueOrDefault(w.Workflow) ?? w.Name,
+                    ["on"] = w.On,
                 }).ToList();
             }
 

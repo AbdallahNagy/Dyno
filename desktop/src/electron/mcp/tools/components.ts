@@ -201,7 +201,7 @@ export const bpfApply: AgentTool = applyTool({
   group: "logic",
   title: "Apply a business process flow",
   description:
-    "Changes the environment. Creates or updates a business process flow on one table: stages, the columns each stage asks for, and branches on a choice column. Activates it (which creates the table that holds progress and adds it to the solution) or leaves it in draft. Works online and on-premises. Read one with inspect_solution kind bpf. Guide: dyno://guides/business-process-flows.",
+    "Changes the environment. Creates or updates a business process flow on one table: stages, their columns, branches on a choice or number column, and classic workflows run on stage enter or exit. Activates it (creating its progress table) or leaves it in draft. Works online and on-premises. Read one with inspect_solution kind bpf. Guide: dyno://guides/business-process-flows.",
   spec: bpfSpec,
   describe: (args, plan) => `apply business process flow ${str(args.name)} (${steps(plan.steps.length)})`,
   summarize: (args) => `bpf_apply ${str(args.name)}`,

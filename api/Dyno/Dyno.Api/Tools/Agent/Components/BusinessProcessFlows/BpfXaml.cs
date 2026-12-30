@@ -9,10 +9,30 @@ namespace Dyno.Api.Tools.Agent.Components.BusinessProcessFlows;
 /// <see cref="Next"/> is the stage a record goes to when no branch matches (null ends the flow); the branches are
 /// checked in order.
 /// </summary>
-public sealed record BpfStageModel(Guid Id, string Name, string? Category, IReadOnlyList<BpfStepModel> Steps, Guid? Next, IReadOnlyList<BpfBranchModel> Branches);
+public sealed record BpfStageModel(
+    Guid Id, string Name, string? Category, IReadOnlyList<BpfStepModel> Steps, Guid? Next, IReadOnlyList<BpfBranchModel> Branches, IReadOnlyList<BpfWorkflowModel> Workflows);
 
-/// <summary>A branch: when the choice column has this value, the record goes to <see cref="Stage"/>.</summary>
-public sealed record BpfBranchModel(string Column, int Value, Guid Stage);
+/// <summary>
+/// A branch: when the column compares to the value this way, the record goes to <see cref="Stage"/>. The value has no
+/// trailing zeros (see <see cref="BpfXaml.Plain"/>), so equal values are written and compared the same.
+/// </summary>
+public sealed record BpfBranchModel(string Column, BpfOperator Operator, decimal Value, BpfValueKind Kind, Guid Stage);
+
+/// <summary>The column types a branch can test.</summary>
+public enum BpfValueKind
+{
+    Choice,
+    Integer,
+    Decimal,
+    Float,
+    Money,
+}
+
+/// <summary>
+/// A classic workflow that runs when a record enters or leaves the stage. The name is only shown. The link says whether
+/// the workflow runs in the background or in real time.
+/// </summary>
+public sealed record BpfWorkflowModel(Guid Id, Guid Workflow, string Name, BpfStageEvent On, bool Background);
 
 /// <summary>
 /// One data step: a column users fill in at a stage. <see cref="ControlId"/> is unique in the flow (the designer
@@ -35,9 +55,10 @@ public sealed class BpfReading
 /// Reads and writes the XAML and client data of a business process flow in the layout the designer saves (see
 /// api/Dyno/Dyno.Api.Tests/Tools/Agent/TestFixtures/BusinessProcessFlows): one EntityComposite per stage holding one
 /// StageComposite, whose StepComposites each wrap a Control on a column. A stage goes on through NextStageId, unless
-/// one of its branches matches: a ConditionSequence after the steps whose ConditionBranches each test one choice
-/// column for one value and SetNextStage to their stage. Other conditions, stage workflows and stages on other tables
-/// are reported as problems for now.
+/// one of its branches matches: a ConditionSequence after the steps whose ConditionBranches each compare one choice or
+/// number column with one value and SetNextStage to their stage. An ActionComposite runs a classic workflow when a
+/// record enters or leaves the stage. Other conditions and activities, and stages on other tables, are reported as
+/// problems.
 /// </summary>
 public static class BpfXaml
 {
@@ -46,6 +67,48 @@ public static class BpfXaml
     private static readonly XNamespace Mcwc = $"clr-namespace:Microsoft.Crm.Workflow.ClientActivities;assembly=Microsoft.Crm.Workflow, {Version}";
     private static readonly XNamespace Mcwo = $"clr-namespace:Microsoft.Crm.Workflow.ObjectModel;assembly=Microsoft.Crm, {Version}";
     private const string ObjectModel = ":#Microsoft.Crm.Workflow.ObjectModel";
+
+    /// <summary>How each operator is written: the XAML's ConditionOperator, the client data's code, the script's operator.</summary>
+    private static readonly Dictionary<BpfOperator, (string Xaml, string Code, string Script)> Operators = new()
+    {
+        [BpfOperator.Equals] = ("Equal", "6", "==="),
+        [BpfOperator.NotEquals] = ("NotEqual", "7", "!="),
+        [BpfOperator.GreaterThan] = ("GreaterThan", "14", ">"),
+        [BpfOperator.GreaterOrEqual] = ("GreaterEqual", "15", ">="),
+        [BpfOperator.LessThan] = ("LessThan", "16", "<"),
+        [BpfOperator.LessOrEqual] = ("LessEqual", "17", "<="),
+    };
+
+    /// <summary>How each column type is written: the literal's WorkflowPropertyType and .NET type, and the client data's type code.</summary>
+    private static readonly Dictionary<BpfValueKind, (string Property, string Target, string Code)> Kinds = new()
+    {
+        [BpfValueKind.Choice] = ("OptionSetValue", "mxs:OptionSetValue", "10"),
+        [BpfValueKind.Integer] = ("Integer", "x:Int32", "5"),
+        [BpfValueKind.Decimal] = ("Decimal", "x:Decimal", "3"),
+        [BpfValueKind.Float] = ("Float", "x:Double", "4"),
+        [BpfValueKind.Money] = ("Money", "mxs:Money", "7"),
+    };
+
+    /// <summary>
+    /// The trigger of a stage workflow: its event name and the pipeline stage the workflow runs in (before the record
+    /// leaves a stage, after it enters one).
+    /// </summary>
+    private static readonly Dictionary<BpfStageEvent, (string Event, string Pipeline)> Triggers = new()
+    {
+        [BpfStageEvent.Enter] = ("STAGEENTER", "40"),
+        [BpfStageEvent.Exit] = ("STAGEEXIT", "20"),
+    };
+
+    /// <summary>The action types of a stage workflow; custom actions and cloud flows have others.</summary>
+    private const string RealtimeWorkflow = "2";
+    private const string BackgroundWorkflow = "3";
+
+    private static string ActionType(BpfWorkflowModel workflow) => workflow.Background ? BackgroundWorkflow : RealtimeWorkflow;
+
+    /// <summary>The value without trailing zeros, so 100000 and 100000.00 are the same branch.</summary>
+    internal static decimal Plain(decimal value) => value / 1.0000000000000000000000000000m;
+
+    private static string Text(decimal value) => Plain(value).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
     /// The stages of a flow. Elements are matched by local name and activity class, so XAML saved by older versions
@@ -122,6 +185,7 @@ public static class BpfXaml
             var name = Labels(stage).FirstOrDefault() ?? DisplayName(stage) ?? "";
             var steps = new List<BpfStepModel>();
             var branches = new List<BpfBranchModel>();
+            var workflows = new List<BpfWorkflowModel>();
             foreach (var child in Activities(stage))
             {
                 switch (Activity(child))
@@ -133,8 +197,12 @@ public static class BpfXaml
                         if (branches.Count > 0) reading.Problems.Add($"Stage {name} has more than one condition, which bpf_apply cannot write yet.");
                         else branches.AddRange(ReadBranches(child, name, reading));
                         break;
+                    case "ActionComposite":
+                        if (ReadWorkflow(child, id) is { } workflow) workflows.Add(workflow);
+                        else reading.Problems.Add($"Stage {name} has an action other than a classic workflow that runs when a record enters or leaves the stage, which bpf_apply cannot write yet.");
+                        break;
                     default:
-                        reading.Problems.Add($"Stage {name} has a {Activity(child) ?? child.Name.LocalName} (for example a stage workflow), which bpf_apply cannot write yet.");
+                        reading.Problems.Add($"Stage {name} has a {Activity(child) ?? child.Name.LocalName}, which bpf_apply cannot write yet.");
                         break;
                 }
             }
@@ -142,24 +210,55 @@ public static class BpfXaml
             if (branches.Select(b => b.Column).Distinct().Count() > 1)
                 reading.Problems.Add($"Stage {name} branches on more than one column, which bpf_apply cannot write yet.");
             reading.Stages.Add(new BpfStageModel(id, name, Property(stage, "StageCategory"), steps,
-                Guid.TryParse(Property(stage, "NextStageId"), out var next) ? next : null, branches));
+                Guid.TryParse(Property(stage, "NextStageId"), out var next) ? next : null, branches, workflows));
         }
     }
 
-    private static readonly System.Text.RegularExpressions.Regex OptionValue =
-        new(@"^\[New Object\(\) \{ Microsoft\.Xrm\.Sdk\.Workflow\.WorkflowPropertyType\.OptionSetValue, ""(-?\d+)"", ""Picklist"" \}\]$");
+    /// <summary>
+    /// The classic workflow an ActionComposite runs when its one trigger is the entry or exit of this stage; null for
+    /// anything else, such as a custom action or a workflow that runs when the whole process finishes.
+    /// </summary>
+    private static BpfWorkflowModel? ReadWorkflow(XElement action, Guid stage)
+    {
+        var type = Property(action, "ActionType");
+        if (type is not (RealtimeWorkflow or BackgroundWorkflow) || Activities(action).Any()) return null;
+        if (!Guid.TryParse(Property(action, "ProcessId"), out var workflow)) return null;
+        if (Keyed(action, "ActionControl") is { Name.LocalName: not "Null" }) return null;
+        if (Keyed(action, "TriggerEvents")?.Elements().ToList() is not [{ Name.LocalName: "ProcessTriggerData" } trigger]) return null;
+        if (!Guid.TryParse((string?)trigger.Attribute("FilterId"), out var filter) || filter != stage) return null;
+        var matches = Triggers.Where(t => t.Value.Event == (string?)trigger.Attribute("Event")).Select(t => t.Key).ToList();
+        if (matches.Count == 0) return null;
+        var id = Guid.TryParse(Property(action, "ActionId"), out var actionId) ? actionId : Guid.Empty;
+        return new BpfWorkflowModel(id, workflow, Property(action, "UniqueName") ?? "", matches[0], type == BackgroundWorkflow);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex Literal =
+        new(@"^\[New Object\(\) \{ Microsoft\.Xrm\.Sdk\.Workflow\.WorkflowPropertyType\.(\w+), ""([^""]*)""(?:, ""(\w+)"")? \}\]$");
+
+    /// <summary>The number of a typed literal and its type; null for text, dates and anything else a branch cannot test.</summary>
+    private static (BpfValueKind Kind, decimal Value)? ReadLiteral(string? parameters)
+    {
+        if (Literal.Match(parameters ?? "") is not { Success: true } match) return null;
+        var kinds = Kinds.Where(k => k.Value.Property == match.Groups[1].Value).Select(k => k.Key).ToList();
+        if (kinds.Count == 0) return null;
+        // A status reason is an option value too, but of type Status.
+        if (kinds[0] == BpfValueKind.Choice && match.Groups[3].Value != "Picklist") return null;
+        const System.Globalization.NumberStyles style = System.Globalization.NumberStyles.AllowLeadingSign | System.Globalization.NumberStyles.AllowDecimalPoint;
+        if (!decimal.TryParse(match.Groups[2].Value, style, System.Globalization.CultureInfo.InvariantCulture, out var value)) return null;
+        return (kinds[0], Plain(value));
+    }
 
     /// <summary>
     /// The branches of a stage's ConditionSequence, as the designer writes them: for each branch a GetEntityProperty of
-    /// a column, an EvaluateExpression making an option value, an EvaluateCondition Equal, and a ConditionBranch whose
-    /// Then holds one SetNextStage and whose Else is empty. Anything else is a problem.
+    /// a column, an EvaluateExpression making a typed value, an EvaluateCondition comparing the two, and a
+    /// ConditionBranch whose Then holds one SetNextStage and whose Else is empty. Anything else is a problem.
     /// </summary>
     private static List<BpfBranchModel> ReadBranches(XElement sequence, string stage, BpfReading reading)
     {
         var branches = new List<BpfBranchModel>();
         string? column = null;
-        int? value = null;
-        var equal = false;
+        (BpfValueKind Kind, decimal Value)? value = null;
+        BpfOperator? comparison = null;
         var unsupported = false;
         foreach (var activity in Activities(sequence))
         {
@@ -171,15 +270,17 @@ public static class BpfXaml
                     break;
                 case "EvaluateExpression" when column is not null && value is null
                     && Argument(activity, "ExpressionOperator") == "CreateCrmType"
-                    && OptionValue.Match(Argument(activity, "Parameters") ?? "") is { Success: true } match:
-                    value = int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+                    && ReadLiteral(Argument(activity, "Parameters")) is { } literal:
+                    value = literal;
                     break;
-                case "EvaluateCondition" when value is not null && !equal && Argument(activity, "ConditionOperator") == "Equal":
-                    equal = true;
+                case "EvaluateCondition" when value is { } compared && comparison is null
+                    && ReadOperator(Argument(activity, "ConditionOperator")) is { } found
+                    && (found == BpfOperator.Equals || compared.Kind != BpfValueKind.Choice):
+                    comparison = found;
                     break;
-                case "ConditionBranch" when equal && BranchTarget(activity) is { } target:
-                    branches.Add(new BpfBranchModel(column!, value!.Value, target));
-                    (column, value, equal) = (null, null, false);
+                case "ConditionBranch" when comparison is { } by && value is { } tested && BranchTarget(activity) is { } target:
+                    branches.Add(new BpfBranchModel(column!, by, tested.Value, tested.Kind, target));
+                    (column, value, comparison) = (null, null, null);
                     break;
                 default:
                     unsupported = true;
@@ -189,11 +290,21 @@ public static class BpfXaml
 
         if (unsupported || column is not null)
         {
-            reading.Problems.Add($"Stage {stage} has a condition other than a choice column equal to one value, which bpf_apply cannot write yet.");
+            reading.Problems.Add($"Stage {stage} has a condition other than a choice column equal to one value or a number column compared with one, which bpf_apply cannot write yet.");
             return [];
         }
 
         return branches;
+    }
+
+    private static BpfOperator? ReadOperator(string? name)
+    {
+        foreach (var (key, written) in Operators)
+        {
+            if (written.Xaml == name) return key;
+        }
+
+        return null;
     }
 
     /// <summary>The stage a ConditionBranch sends records to, when its Then is one SetNextStage and it has no Else.</summary>
@@ -294,6 +405,7 @@ public static class BpfXaml
                     new XElement(Xns.X + "String", new XAttribute(Xns.X + "Key", "ProcessStepId"), step.Id.ToString("D")),
                     new XElement(Xns.X + "Boolean", new XAttribute(Xns.X + "Key", "IsProcessRequired"), step.Required ? "True" : "False"));
             }).ToList();
+            steps.AddRange(stage.Workflows.Select(workflow => StageWorkflow(stage, workflow, numbers.Next())));
             if (stage.Branches.Count > 0) steps.Add(Condition(stage, table, numbers));
             var stageElement = Reference(Crm("StageComposite"), $"StageStep{stageNumber}: {stage.Name}", steps,
                 StepLabels(stage.Id, stage.Name, language),
@@ -356,6 +468,24 @@ public static class BpfXaml
                 steps.Add(stepNode);
             }
 
+            foreach (var workflow in stage.Workflows)
+            {
+                var number = numbers.Next();
+                var (trigger, pipeline) = Triggers[workflow.On];
+                var action = Step("ActionStep", number, $"Step_{number}", $"Step_{number}", [], []);
+                action["actionId"] = workflow.Id.ToString("D");
+                action["actionType"] = ActionType(workflow);
+                action["processId"] = workflow.Workflow.ToString("D");
+                action["uniqueName"] = workflow.Name;
+                action["triggerEvents"] = new JsonArray(new JsonObject
+                {
+                    ["eventName"] = trigger,
+                    ["filterId"] = stage.Id.ToString("D"),
+                    ["pipelineStageId"] = pipeline,
+                });
+                steps.Add(action);
+            }
+
             if (stage.Branches.Count > 0)
             {
                 var conditionNumber = numbers.Next();
@@ -416,6 +546,20 @@ public static class BpfXaml
         return root.ToJsonString();
     }
 
+    /// <summary>The ActionComposite that runs a classic workflow when a record enters or leaves the stage.</summary>
+    private static XElement StageWorkflow(BpfStageModel stage, BpfWorkflowModel workflow, int number)
+    {
+        var (trigger, pipeline) = Triggers[workflow.On];
+        return Reference(Xns.Crm("ActionComposite"), $"ActionStep{number}: Step_{number}", [],
+            KeyedString("ActionId", workflow.Id.ToString("D")),
+            new XElement(Xns.X + "Int32", new XAttribute(Xns.X + "Key", "ActionType"), ActionType(workflow)),
+            new XElement(Xns.S + "Guid", new XAttribute(Xns.X + "Key", "ProcessId"), workflow.Workflow.ToString("D")),
+            KeyedString("UniqueName", workflow.Name),
+            new XElement(Xns.X + "Array", new XAttribute(Xns.X + "Key", "TriggerEvents"), new XAttribute("Type", "mcwo:ProcessTriggerData"),
+                new XElement(Mcwo + "ProcessTriggerData", new XAttribute("Event", trigger), new XAttribute("FilterId", stage.Id.ToString("D")), new XAttribute("PipelineStageId", pipeline))),
+            KeyedString("ActionControl", null));
+    }
+
     /// <summary>The ConditionSequence of a stage's branches, laid out as the designer saves it.</summary>
     private static XElement Condition(BpfStageModel stage, string table, Numbers numbers)
     {
@@ -425,6 +569,8 @@ public static class BpfXaml
         foreach (var branch in stage.Branches)
         {
             var name = $"ConditionBranchStep{numbers.Next()}";
+            var (property, target, _) = Kinds[branch.Kind];
+            var type = branch.Kind == BpfValueKind.Choice ? ", \"Picklist\"" : "";
             var setNumber = numbers.Next();
             variables.Add(
                 new XElement(Xns.A + "Variable", new XAttribute(Xns.X + "TypeArguments", "x:Boolean"), new XAttribute("Default", "False"), new XAttribute("Name", $"{name}_condition")),
@@ -441,12 +587,12 @@ public static class BpfXaml
                             new XElement(Xns.Mxswa + "ReferenceLiteral", new XAttribute(Xns.X + "TypeArguments", "s:Type"), new XElement(Xns.X + "Null"))))),
                 ArgumentsOnly("EvaluateExpression",
                     InArgument("x:String", "ExpressionOperator", "CreateCrmType"),
-                    InArgument("s:Object[]", "Parameters", $"[New Object() {{ Microsoft.Xrm.Sdk.Workflow.WorkflowPropertyType.OptionSetValue, \"{branch.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}\", \"Picklist\" }}]"),
+                    InArgument("s:Object[]", "Parameters", $"[New Object() {{ Microsoft.Xrm.Sdk.Workflow.WorkflowPropertyType.{property}, \"{Text(branch.Value)}\"{type} }}]"),
                     new XElement(Xns.A + "InArgument", new XAttribute(Xns.X + "TypeArguments", "s:Type"), new XAttribute(Xns.X + "Key", "TargetType"),
-                        new XElement(Xns.Mxswa + "ReferenceLiteral", new XAttribute(Xns.X + "TypeArguments", "s:Type"), new XAttribute("Value", "mxs:OptionSetValue"))),
+                        new XElement(Xns.Mxswa + "ReferenceLiteral", new XAttribute(Xns.X + "TypeArguments", "s:Type"), new XAttribute("Value", target))),
                     OutArgument("x:Object", "Result", $"[{name}_2]")),
                 ArgumentsOnly("EvaluateCondition",
-                    InArgument("mxsq:ConditionOperator", "ConditionOperator", "Equal"),
+                    InArgument("mxsq:ConditionOperator", "ConditionOperator", Operators[branch.Operator].Xaml),
                     InArgument("s:Object[]", "Parameters", $"[New Object() {{ {name}_2 }}]"),
                     InArgument("x:Object", "Operand", $"[{name}_1]"),
                     OutArgument("x:Boolean", "Result", $"[{name}_condition]")),
@@ -488,11 +634,11 @@ public static class BpfXaml
         ["type"] = "0",
         ["typeSet"] = false,
         ["behavior"] = 0,
-        ["conditionOperatoroperator"] = "6",
+        ["conditionOperatoroperator"] = Operators[branch.Operator].Code,
         ["left"] = new JsonObject
         {
             ["__class"] = "EntityAttributeExpression:#Microsoft.Crm.Workflow.Expressions",
-            ["type"] = "10",
+            ["type"] = Kinds[branch.Kind].Code,
             ["typeSet"] = false,
             ["behavior"] = 0,
             ["entity"] = new JsonObject
@@ -506,16 +652,18 @@ public static class BpfXaml
         ["right"] = new JsonArray(new JsonObject
         {
             ["__class"] = "PrimitiveExpression:#Microsoft.Crm.Workflow.Expressions",
-            ["type"] = "10",
+            ["type"] = Kinds[branch.Kind].Code,
             ["typeSet"] = false,
             ["behavior"] = 0,
-            ["primitiveValue"] = branch.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["primitiveValue"] = Text(branch.Value),
         }),
     };
 
     /// <summary>
     /// The form script the designer saves with a branching stage: it moves the form's process to the stage of the first
-    /// branch whose value the column has, or back to the default path. All branches of a stage test one column.
+    /// branch that matches the column, or back to the default path. All branches of a stage test one column.
+    /// Dataverse writes this script again from the XAML when the flow is saved, so nothing can be added to it here: a
+    /// check for an empty column is dropped (see <see cref="MatchesEmptyOnForm"/>).
     /// </summary>
     internal static string BranchScript(BpfStageModel stage)
     {
@@ -528,12 +676,26 @@ public static class BpfXaml
         {
             var branch = stage.Branches[i];
             text.Append(i == 0 ? "if" : "else if");
-            text.Append($"((v2) === ({branch.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)})){reflow(branch.Stage.ToString("D"))}");
+            text.Append($"((v2) {Operators[branch.Operator].Script} ({Text(branch.Value)})){reflow(branch.Stage.ToString("D"))}");
         }
 
         text.Append($"else{reflow("")}}}catch (e){{Mscrm.BusinessRules.ErrorHandlerFactory.getHandler(e, arguments.callee).handleError();}}}}");
         return text.ToString();
     }
+
+    /// <summary>
+    /// Whether the form script sends a record with an empty column down the branch: JavaScript compares null as 0. The
+    /// server does so for notEquals only.
+    /// </summary>
+    internal static bool MatchesEmptyOnForm(BpfBranchModel branch) => branch.Operator switch
+    {
+        BpfOperator.NotEquals => true,
+        BpfOperator.GreaterThan => 0 > branch.Value,
+        BpfOperator.GreaterOrEqual => 0 >= branch.Value,
+        BpfOperator.LessThan => 0 < branch.Value,
+        BpfOperator.LessOrEqual => 0 <= branch.Value,
+        _ => false,
+    };
 
     /// <summary>Percent-escapes a script as the designer stores it: letters, digits, '-', '.' and '_' stay, the rest is %xx in lower case.</summary>
     internal static string EscapeScript(string script)

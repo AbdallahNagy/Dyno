@@ -11,7 +11,26 @@ public enum BpfState
     [JsonStringEnumMemberName("draft")] Draft,
 }
 
-[Description("A business process flow on one table: its stages in order, each with the columns users fill in, and branches that pick the next stage from a choice column. Written with SDK messages, so it works online and on-premises. The stages replace the flow's stages. See the guide dyno://guides/business-process-flows.")]
+/// <summary>How a branch compares its column, named as table_apply names business rule operators.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<BpfOperator>))]
+public enum BpfOperator
+{
+    [JsonStringEnumMemberName("equals")] Equals,
+    [JsonStringEnumMemberName("notEquals")] NotEquals,
+    [JsonStringEnumMemberName("greaterThan")] GreaterThan,
+    [JsonStringEnumMemberName("greaterOrEqual")] GreaterOrEqual,
+    [JsonStringEnumMemberName("lessThan")] LessThan,
+    [JsonStringEnumMemberName("lessOrEqual")] LessOrEqual,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<BpfStageEvent>))]
+public enum BpfStageEvent
+{
+    [JsonStringEnumMemberName("enter")] Enter,
+    [JsonStringEnumMemberName("exit")] Exit,
+}
+
+[Description("A business process flow on one table: its stages in order, each with the columns users fill in, branches that pick the next stage from a choice, number or currency column, and classic workflows that run on entry or exit. Written with SDK messages, so it works online and on-premises. The stages replace the flow's stages. See the guide dyno://guides/business-process-flows.")]
 public sealed class BpfApplySpec : IApplySpec
 {
     [Description("Unique name of the unmanaged solution the flow, and the table that holds its progress, go into.")]
@@ -40,11 +59,14 @@ public sealed class BpfStage
     [Description("The stage name, unique in the flow.")]
     public required string Name { get; init; }
 
-    [Description("The data steps, in order. A stage may have none.")]
+    [Description("The data steps, in order. An active flow needs at least one in every stage.")]
     public List<BpfStep>? Steps { get; init; }
 
-    [Description("Branches, checked in order: the first whose value the choice column has sends the record to its stage. All branches of a stage test one choice column that is a step of this stage.")]
+    [Description("Branches, checked in order: the first that matches sends the record to its stage. All branches of a stage test one column that is a step of this stage.")]
     public List<BpfBranch>? Branches { get; init; }
+
+    [Description("Classic workflows to run when a record enters or leaves the stage. Default: the stage's current ones; an empty list removes them.")]
+    public List<BpfStageWorkflow>? Workflows { get; init; }
 
     [Description("The stage that comes next when no branch matches. Default: the stage after this one in the list.")]
     public string? Next { get; init; }
@@ -55,14 +77,25 @@ public sealed class BpfStage
 
 public sealed class BpfBranch
 {
-    [Description("Logical name of a choice column that is a step of this stage.")]
+    [Description("Logical name of a choice, whole number, decimal, float or currency column that is a step of this stage.")]
     public required string Column { get; init; }
 
-    [Description("The option value that sends the record down this branch.")]
-    public required int Value { get; init; }
+    [Description("Default equals, the only one for a choice column.")]
+    public BpfOperator? Operator { get; init; }
+
+    [Description("The number to compare with, or the option value of a choice column.")]
+    public required decimal Value { get; init; }
 
     [Description("Name of the stage the record goes to.")]
     public required string Stage { get; init; }
+}
+
+public sealed class BpfStageWorkflow
+{
+    [Description("Name of an activated classic workflow on the flow's table that can run on demand.")]
+    public required string Name { get; init; }
+
+    public required BpfStageEvent On { get; init; }
 }
 
 public sealed class BpfStep

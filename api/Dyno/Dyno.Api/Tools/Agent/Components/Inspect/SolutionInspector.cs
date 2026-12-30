@@ -87,21 +87,26 @@ public sealed class SolutionInspector(IAgentClient client, Capabilities capabili
 
         // Child workflows come back by name, so the steps can be sent back as they are.
         var reading = Processes.ProcessXamlReader.Read(row.GetAttributeValue<string>("xaml") ?? "");
-        var names = new Dictionary<Guid, string>();
-        if (reading.ChildWorkflows.Count > 0)
-        {
-            var children = new QueryExpression("workflow") { NoLock = true, ColumnSet = new ColumnSet("name") };
-            children.Criteria.AddCondition("workflowid", ConditionOperator.In, reading.ChildWorkflows.Cast<object>().ToArray());
-            foreach (var child in (await client.RetrieveMultipleAsync(children, ct)).Entities)
-            {
-                if (child.GetAttributeValue<string>("name") is { } childName) names[child.Id] = childName;
-            }
-        }
+        var names = await WorkflowNamesAsync(reading.ChildWorkflows, ct);
 
         string? message = null;
         if (row.GetAttributeValue<EntityReference>("sdkmessageid") is { } messageId)
             message = (await client.RetrieveAsync("sdkmessage", messageId.Id, new ColumnSet("name"), ct)).GetAttributeValue<string>("name");
         return Processes.ProcessPlanner.Describe(row, names, message);
+    }
+
+    private async Task<Dictionary<Guid, string>> WorkflowNamesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        var names = new Dictionary<Guid, string>();
+        if (ids.Count == 0) return names;
+        var query = new QueryExpression("workflow") { NoLock = true, ColumnSet = new ColumnSet("name") };
+        query.Criteria.AddCondition("workflowid", ConditionOperator.In, ids.Cast<object>().ToArray());
+        foreach (var row in (await client.RetrieveMultipleAsync(query, ct)).Entities)
+        {
+            if (row.GetAttributeValue<string>("name") is { } name) names[row.Id] = name;
+        }
+
+        return names;
     }
 
     /// <summary>Business process flows: a list, or one flow in the shape bpf_apply takes.</summary>
@@ -117,7 +122,9 @@ public sealed class SolutionInspector(IAgentClient client, Capabilities capabili
         if (body.Name is null) return await RowsWhere(body, "bpf", "workflow", "name", columns, flows, ct);
         var row = await RowInspect.FindAsync(client, "workflow", "name", body.Name, [.. columns, "xaml", "uniquename"], flows, ct)
             ?? throw RowInspect.NotFound($"business process flow {body.Name}");
-        return BusinessProcessFlows.BpfPlanner.Describe(row);
+        // Stage workflows come back by their current name, so the stages can be sent back as they are.
+        var linked = BusinessProcessFlows.BpfXaml.Read(row.GetAttributeValue<string>("xaml") ?? "").Stages.SelectMany(s => s.Workflows).Select(w => w.Workflow).ToHashSet();
+        return BusinessProcessFlows.BpfPlanner.Describe(row, await WorkflowNamesAsync(linked, ct));
     }
 
     /// <summary>Cloud flows: a list, or one flow in the shape flow_apply takes.</summary>
