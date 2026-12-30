@@ -15,9 +15,6 @@ public sealed class MetadataCache(IAgentClient client)
     public Task<EntityMetadata?> TableAsync(string logicalName, CancellationToken ct) =>
         tables.GetOrAdd(logicalName, name => LoadAsync(name, ct));
 
-    /// <summary>Drops what is known, after a step changed metadata.</summary>
-    public void Clear() => tables.Clear();
-
     private async Task<EntityMetadata?> LoadAsync(string logicalName, CancellationToken ct)
     {
         try

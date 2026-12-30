@@ -27,13 +27,12 @@ public sealed class DataverseClientFactoryTests
     }
 
     [Theory]
-    [InlineData("ad", "CONTOSO", "jsmith", @"CONTOSO\jsmith")]
-    [InlineData("ifd", "CONTOSO", "jsmith", @"CONTOSO\jsmith")]
-    [InlineData("ifd", "CONTOSO", @"FABRIKAM\jsmith", @"FABRIKAM\jsmith")]
+    [InlineData("CONTOSO", "jsmith", @"CONTOSO\jsmith")]
+    [InlineData("CONTOSO", @"FABRIKAM\jsmith", @"FABRIKAM\jsmith")]
     public void On_premises_username_gets_the_domain_unless_it_has_one(
-        string authType, string domain, string username, string expected)
+        string domain, string username, string expected)
     {
-        Assert.Equal(expected, DataverseClientFactory.NormalizeOnPremisesUsername(authType, domain, username));
+        Assert.Equal(expected, DataverseClientFactory.NormalizeOnPremisesUsername(domain, username));
     }
 }
 

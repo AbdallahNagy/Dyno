@@ -1,5 +1,4 @@
 using Dyno.Api.Tools.CommunityToolApi;
-using Dyno.Api.Tools.PolymorphicLookup;
 
 namespace Dyno.Api.Tools.Agent;
 
@@ -42,8 +41,6 @@ public static class AgentFaults
     {
         if (exception is AgentProblemException local)
             return local.Problem;
-        if (exception is PolymorphicLookupValidationException lookup)
-            return FromLookup(lookup.Problem);
 
         var problem = CommunityToolFaults.From(exception, metadata: true);
         return new AgentProblem(problem.Status, problem.Code, problem.Message, problem.DataverseCode);
@@ -66,9 +63,4 @@ public static class AgentFaults
                 : DataverseCodes.Contains(code) || status >= StatusCodes.Status500InternalServerError
                     ? new AgentProblem(status, "DataverseFault", message)
                     : new AgentProblem(StatusCodes.Status400BadRequest, InvalidRequestCode, message);
-
-    public static AgentProblem FromLookup(PolymorphicLookupProblem problem) =>
-        problem.Status == StatusCodes.Status400BadRequest
-            ? InvalidRequest(problem.Message)
-            : new AgentProblem(problem.Status, "DataverseFault", problem.Message);
 }

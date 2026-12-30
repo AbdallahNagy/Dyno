@@ -11,38 +11,15 @@ public class DataverseContextFilter(IConnectionStore connectionStore) : IEndpoin
 {
     public const string ConnectionContextKey = "DataverseConnectionContext";
 
-    public async ValueTask<object?> InvokeAsync(
+    public ValueTask<object?> InvokeAsync(
         EndpointFilterInvocationContext ctx,
-        EndpointFilterDelegate next)
-    {
-        var http = ctx.HttpContext;
-
-        var auth = http.Request.Headers.Authorization.FirstOrDefault();
-        var token = auth?.StartsWith("Bearer ", StringComparison.Ordinal) == true
-            ? auth["Bearer ".Length..]
-            : null;
-        var envUrl = http.Request.Headers["X-Environment-Url"].FirstOrDefault();
-
-        if (!string.IsNullOrEmpty(token) && !string.IsNullOrEmpty(envUrl))
-        {
-            http.Items[ConnectionContextKey] = new OnlineConnectionContext(envUrl, token);
-
-            return await next(ctx);
-        }
-
-        var connectionName = http.Request.Headers["X-Connection-Name"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(connectionName))
-        {
-            var connection = connectionStore.Get(connectionName);
-            if (connection is null)
-                return Results.BadRequest($"Connection \"{connectionName}\" was not registered.");
-
-            http.Items[ConnectionContextKey] = connection;
-
-            return await next(ctx);
-        }
-
-        return Results.BadRequest(
-            "Missing Authorization/X-Environment-Url headers or X-Connection-Name header.");
-    }
+        EndpointFilterDelegate next) =>
+        DataverseConnectionHeaders.ApplyAsync(
+            connectionStore,
+            ctx,
+            next,
+            headerPrefix: "",
+            ConnectionContextKey,
+            missing: "Missing Authorization/X-Environment-Url headers or X-Connection-Name header.",
+            unregistered: name => $"Connection \"{name}\" was not registered.");
 }

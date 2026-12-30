@@ -25,7 +25,6 @@
           "status": {
             "enum": [
               "done",
-              "skipped",
               "failed",
               "notRun",
               "unsupported"

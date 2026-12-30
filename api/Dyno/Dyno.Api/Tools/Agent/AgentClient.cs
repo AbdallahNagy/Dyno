@@ -2,23 +2,15 @@ using Data8.PowerPlatform.Dataverse.Client;
 using Microsoft.PowerPlatform.Dataverse.Client;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
-using Dyno.Api.Tools.EnvironmentVariables;
-using Dyno.Api.Tools.PolymorphicLookup;
-using Dyno.Api.Tools.SolutionComponentsMover;
 using Dyno.Api.Tools.SolutionLayers;
 
 namespace Dyno.Api.Tools.Agent;
 
 /// <summary>
-/// The Dataverse calls behind the agent routes. It also is the client of the existing tool services the agent
-/// routes reuse (polymorphic lookups, solution components, solution layers, environment variables), so each of
-/// them runs unchanged. The two members they share are redeclared here to keep calls on this type unambiguous.
+/// The Dataverse calls behind the agent routes. It also is the client of SolutionLayersService, which the agent
+/// routes reuse so that service runs unchanged.
 /// </summary>
-public interface IAgentClient :
-    IPolymorphicLookupClient,
-    ISolutionComponentsMoverClient,
-    ISolutionLayersClient,
-    IEnvironmentVariablesClient
+public interface IAgentClient : ISolutionLayersClient
 {
     new Task<OrganizationResponse> ExecuteAsync(OrganizationRequest request, CancellationToken cancellationToken);
 
