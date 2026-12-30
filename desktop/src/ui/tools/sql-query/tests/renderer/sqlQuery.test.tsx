@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { useState } from "react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -12,128 +11,12 @@ import {
   undoInCodeEditor,
 } from "../../../../../../test/support/codeEditor";
 import { fakeToolWork } from "../../../../../../test/support/toolWork";
-import { legacyConnection } from "../../../../../../test/support/desktopBridge";
 import { httpServer } from "../../../../../../test/support/httpServer";
-import { renderWithProviders } from "../../../../../../test/support/render";
 import type { DesktopBridge, TextFile } from "../../../../platform/desktopBridge";
-import { ConnectionsProvider } from "../../../../shared/connections";
-import { StatusBarProvider, useStatusItems } from "../../../../shared/status";
-import ToolHost from "../../../../shell/tool-runtime/ToolHost";
 import type { ExplorerObjects } from "../../model/explorer";
-import type { SqlRow, SqlRunSnapshot } from "../../model/types";
-import { sqlQueryTool } from "../../tool";
+import { API, button, choose, dev, editor, FakeSidecar, finished, renderTool, run, status } from "../../../../../../test/support/sqlQuery";
 
-const API = "http://localhost/api/sql-query";
-const dev = legacyConnection("Dev Org", "https://dev.example.test", "online");
-const test = legacyConnection("Test Org", "https://test.example.test", "online");
 const EXAMPLE = "SELECT TOP 10 name, createdon FROM account ORDER BY createdon DESC";
-
-const finished: SqlRunSnapshot = {
-  status: "completed", elapsedMs: 2_300, progress: null, messageOffset: 0, messages: [], resultSets: [], error: null, page: null,
-};
-
-/** The sidecar as the tool sees it: what it was sent, and the answer to every poll. */
-class FakeSidecar {
-  started: { sql: string; maxRows: number }[] = [];
-  deleted: string[] = [];
-  cancelled: string[] = [];
-  polls = 0;
-  snapshot: SqlRunSnapshot = finished;
-  rows: SqlRow[][] = [];
-
-  constructor() {
-    httpServer.use(
-      http.post(`${API}/queries`, async ({ request }) => {
-        this.started.push((await request.json()) as { sql: string; maxRows: number });
-        return HttpResponse.json({ queryId: `run-${this.started.length}` });
-      }),
-      http.get(`${API}/queries/:id`, ({ request }) => {
-        const params = new URL(request.url).searchParams;
-        const set = params.get("set");
-        if (set === null) this.polls++;
-        const after = Number(params.get("messagesAfter"));
-        return HttpResponse.json({
-          ...this.snapshot,
-          messages: this.snapshot.messages.slice(after),
-          page: set === null ? null : { set: Number(set), after: 0, rows: this.rows[Number(set)] ?? [] },
-        });
-      }),
-      http.post(`${API}/queries/:id/cancel`, ({ params }) => {
-        this.cancelled.push(params.id as string);
-        return HttpResponse.json(this.snapshot);
-      }),
-      http.delete(`${API}/queries/:id`, ({ params }) => {
-        this.deleted.push(params.id as string);
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-  }
-
-  /** One result set of names. */
-  answer(names: string[], change: Partial<SqlRunSnapshot> = {}, truncated = false) {
-    this.rows = [names.map((name) => [name])];
-    this.snapshot = {
-      ...finished,
-      resultSets: [{ columns: [{ name: "name", type: "nvarchar" }], rowCount: names.length, truncated }],
-      messages: [{ kind: "info", text: `${names.length} rows` }],
-      ...change,
-    };
-  }
-}
-
-function Statuses() {
-  return <output aria-label="tool statuses">{useStatusItems().map((item) => <span key={item.id}>{item.content}</span>)}</output>;
-}
-
-function Host({ connectionId }: { connectionId: string | null }) {
-  const [connection, setConnection] = useState(connectionId);
-  const [open, setOpen] = useState(true);
-  return (
-    <ConnectionsProvider>
-      <StatusBarProvider>
-        <button onClick={() => setConnection(test.id)}>Use Test Org</button>
-        <button onClick={() => setOpen(!open)}>{open ? "Close the tool" : "Open the tool"}</button>
-        {open ? (
-          <ToolHost
-            tab={{ id: "sql-query-1", toolId: "sql-query", title: "SQL Query", connectionId: connection ?? "" }}
-            definition={sqlQueryTool}
-          />
-        ) : null}
-        <Statuses />
-      </StatusBarProvider>
-    </ConnectionsProvider>
-  );
-}
-
-function renderTool(connectionId: string | null = dev.id, bridge: Record<string, unknown> = {}) {
-  const authOf = (connection: typeof dev) => ({ ...connection, token: "token", expiresOn: "2099-01-01T00:00:00.000Z" });
-  return renderWithProviders(<Host connectionId={connectionId} />, {
-    bridgeOverrides: {
-      getActiveConnectionId: async () => connectionId,
-      getActiveConnection: async () => authOf(dev),
-      listConnections: async () => [dev, test],
-      getConnection: async (id: string) => authOf(id === test.id ? test : dev),
-      ...bridge,
-    },
-  });
-}
-
-const editor = () => screen.findByRole("textbox", { name: "SQL" });
-const button = (name: string) => screen.getByRole("button", { name });
-const status = () => screen.getByLabelText("tool statuses");
-
-async function run(sql: string) {
-  setCodeEditorValue(await editor(), sql);
-  await waitFor(() => expect(button("Execute")).toBeEnabled());
-  fireEvent.click(button("Execute"));
-}
-
-/** Opens a toolbar menu and picks from it. */
-async function choose(menu: string, item: string | RegExp) {
-  await waitFor(() => expect(button(menu)).toBeEnabled());
-  fireEvent.keyDown(button(menu), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
-}
 
 const objects: ExplorerObjects = {
   tables: [
@@ -344,16 +227,16 @@ describe("SQL Query", () => {
     expect(container.querySelector(".cm-errorLine")).toBeNull();
   });
 
-  it("says that it only reads when the SQL would change data", async () => {
+  it("says which statements it never runs", async () => {
     const sidecar = new FakeSidecar();
     httpServer.use(http.post(`${API}/queries`, () =>
-      HttpResponse.json({ code: "notAllowed", message: "Line 1 uses UPDATE. Nothing was run.", line: 1, statement: "UPDATE" }, { status: 422 })));
+      HttpResponse.json({ code: "notAllowed", message: "Line 1 uses EXEC. Nothing was run.", line: 1, statement: "EXEC" }, { status: 422 })));
     renderTool();
-    await run("UPDATE account SET name = 'x'");
+    await run("EXEC WhoAmI");
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveAttribute("data-tone", "warn");
-    expect(alert).toHaveTextContent("SQL Query only reads dataLine 1 uses UPDATE. Nothing was run.");
+    expect(alert).toHaveTextContent("SQL Query does not run thisLine 1 uses EXEC. Nothing was run.");
     expect(sidecar.polls).toBe(0);
   });
 
@@ -519,7 +402,7 @@ describe("SQL Query", () => {
     await waitFor(() => expect(button("Format")).toBeEnabled());
     fireEvent.click(button("Format"));
     expect(await screen.findByText("The SQL could not be formatted. Line 2: Incorrect syntax near 'fro'.")).toBeInTheDocument();
-    expect(container.querySelector(".cm-line.cm-errorLine")).toHaveTextContent("fro account");
+    await waitFor(() => expect(container.querySelector(".cm-line.cm-errorLine")).toHaveTextContent("fro account"));
     expect(codeEditorValue(sql)).toBe("select name\nfro account");
   });
 });

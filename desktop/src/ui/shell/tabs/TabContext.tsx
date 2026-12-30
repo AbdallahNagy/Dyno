@@ -13,6 +13,7 @@ import {
   setTabConnection as setTabConnectionInState,
   type TabState,
 } from "./tabState";
+import { leaveTabs } from "../../shared/workspace";
 import type { ToolDefinition } from "../../tools/defineTool";
 import { useToolRegistry } from "../community-tools/useToolRegistry";
 import { TabProviderContext, type OpenToolOptions } from "./TabProviderContext";
@@ -92,7 +93,9 @@ export const TabProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const setTabConnection = (tabId: string, connectionId: string | null) => {
-    dispatch({ type: "set-connection", tabId, connectionId });
+    // Choosing the same environment again interrupts nothing.
+    const moves = tabs.some((tab) => tab.id === tabId && (tab.connectionId ?? null) !== connectionId);
+    leaveTabs(moves ? [tabId] : [], () => dispatch({ type: "set-connection", tabId, connectionId }));
   };
 
   const addTab = (tab: TabData) => {
@@ -100,15 +103,16 @@ export const TabProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const closeTab = (tabId: string) => {
-    dispatch({ type: "close-tab", tabId });
+    leaveTabs([tabId], () => dispatch({ type: "close-tab", tabId }));
   };
 
   const closeOtherTabs = (tabId: string) => {
-    dispatch({ type: "close-other-tabs", tabId });
+    const others = tabs.map((tab) => tab.id).filter((id) => id !== tabId);
+    leaveTabs(others, () => dispatch({ type: "close-other-tabs", tabId }));
   };
 
   const closeAllTabs = () => {
-    dispatch({ type: "close-all-tabs" });
+    leaveTabs(null, () => dispatch({ type: "close-all-tabs" }));
   };
 
   const setActiveTab = (tabId: string) => {

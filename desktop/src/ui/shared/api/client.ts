@@ -73,8 +73,8 @@ async function loadAuth(forceRefresh = false): Promise<CachedAuth> {
   }
 }
 
-async function loadTargetAuth(id: string, forceRefresh = false): Promise<CachedAuth> {
-  if (!forceRefresh && targetCache[id] && !shouldRefreshAuth(targetCache[id])) {
+async function loadTargetAuth(id: string, forceRefresh = false, anyCached = false): Promise<CachedAuth> {
+  if (!forceRefresh && targetCache[id] && (anyCached || !shouldRefreshAuth(targetCache[id]))) {
     return targetCache[id];
   }
   const existing = inFlightTargets.get(id);
@@ -116,6 +116,11 @@ declare module "axios" {
       targetConnectionId?: string;
       /** Skip the automatic 401 refresh-and-replay. Required for non-idempotent mutations. */
       noAuthRetry?: boolean;
+      /**
+       * Send the known sign-in even when it is about to expire, instead of waiting for a new one. For requests that
+       * only reach the sidecar and must not wait, such as stopping a run. Needs `connectionId`.
+       */
+      anyCachedAuth?: boolean;
     };
   }
 }
@@ -128,7 +133,7 @@ api.interceptors.request.use(async (config) => {
   config.headers.set("X-Local-Secret", secret);
 
   const auth = config.meta?.connectionId
-    ? await loadTargetAuth(config.meta.connectionId)
+    ? await loadTargetAuth(config.meta.connectionId, false, config.meta.anyCachedAuth)
     : await loadAuth();
 
   for (const [name, value] of Object.entries(sidecarAuthHeaders(auth))) config.headers.set(name, value);

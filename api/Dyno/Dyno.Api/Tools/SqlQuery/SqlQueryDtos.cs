@@ -1,9 +1,10 @@
 namespace Dyno.Api.Tools.SqlQuery;
 
-public sealed record StartQueryBody(string? Sql, int? MaxRows);
+public sealed record StartQueryBody(string? Sql, int? MaxRows, bool AllowChanges = false);
+public sealed record ConfirmChangeBody(Guid ConfirmationId, bool Allow);
 public sealed record SqlTextBody(string? Sql);
 public sealed record FetchXmlTextBody(string? FetchXml);
-public sealed record CompleteBody(string? Sql, int Position);
+public sealed record CompleteBody(string? Sql, int Position, bool AllowChanges = false);
 
 public static class SqlRunStatus
 {
@@ -19,7 +20,9 @@ public static class SqlProblemCode
 {
     /// <summary>The SQL is wrong, or Dataverse refused the query.</summary>
     public const string Sql = "sql";
-    /// <summary>The SQL does something other than read. <see cref="SqlProblemDto.Statement"/> names it.</summary>
+    /// <summary>The SQL changes data, and changes are off for this query. <see cref="SqlProblemDto.Statement"/> names it.</summary>
+    public const string ChangesOff = "changesOff";
+    /// <summary>The SQL does something the tool never does. <see cref="SqlProblemDto.Statement"/> names it.</summary>
     public const string NotAllowed = "notAllowed";
     /// <summary>The query reached one of Dyno's limits.</summary>
     public const string Limit = "limit";
@@ -28,6 +31,27 @@ public static class SqlProblemCode
 }
 
 public sealed record SqlProblemDto(string Code, string Message, int? Line = null, string? Statement = null);
+
+/// <summary>
+/// The one question of a run: whether it may change data. It names the first change with its exact rows. The rows of the
+/// others are not known yet, because they can depend on the first.
+/// </summary>
+/// <param name="Line">Null when more than one statement of the script does the same to the same table.</param>
+/// <param name="Others">The other statements of the script that change data. The answer is for them too.</param>
+/// <param name="CanRepeat">Whether the statements may run more than once, because the script has a loop.</param>
+public sealed record SqlConfirmationDto(
+    Guid Id, string Operation, string Table, string? DisplayName, int Rows, int? Line, string EnvironmentUrl, IReadOnlyList<SqlOtherChangeDto> Others, bool CanRepeat);
+
+/// <summary>How many more statements of the script do this to this table.</summary>
+public sealed record SqlOtherChangeDto(string Operation, string Table, int Statements);
+
+/// <summary>
+/// What became of the rows of the statement that runs now, or of all statements that have ended and did the same to the
+/// same table.
+/// </summary>
+/// <param name="Missing">Records that were gone before their turn.</param>
+/// <param name="Unknown">Rows that were sent and never answered.</param>
+public sealed record SqlChangeDto(string Operation, string Table, string? DisplayName, int Rows, int Changed, int Missing, int Unknown, bool Ended);
 
 public sealed record SqlProgressDto(string? Table, int Records, int? WaitSeconds);
 
@@ -58,7 +82,9 @@ public sealed record SqlRunDto(
     IReadOnlyList<SqlMessageDto> Messages,
     IReadOnlyList<SqlResultSetDto> ResultSets,
     SqlProblemDto? Error,
-    SqlRowsDto? Page);
+    SqlRowsDto? Page,
+    SqlConfirmationDto? Confirmation,
+    IReadOnlyList<SqlChangeDto> Changes);
 
 public sealed record SqlFetchXmlDto(string Table, string FetchXml);
 

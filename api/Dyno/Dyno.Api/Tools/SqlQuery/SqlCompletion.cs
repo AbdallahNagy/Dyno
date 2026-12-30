@@ -11,10 +11,10 @@ public static partial class SqlCompletion
     private const int MostRounds = 3;
     private static readonly TimeSpan LoadTimeout = TimeSpan.FromSeconds(30);
 
-    public static async Task<SqlSuggestionsDto> SuggestAsync(string sql, int position, SqlEnvironment environment, SqlRunGuard guard, CancellationToken ct)
+    public static async Task<SqlSuggestionsDto> SuggestAsync(string sql, int position, bool allowChanges, SqlEnvironment environment, SqlRunGuard guard, CancellationToken ct)
     {
         position = Math.Clamp(position, 0, sql.Length);
-        if (position == 0 || ChangesData().IsMatch(sql[..position])) return new SqlSuggestionsDto([], 0);
+        if (position == 0 || (allowChanges ? NeverRuns() : ChangesData()).IsMatch(sql[..position])) return new SqlSuggestionsDto([], 0);
         if (await SqlThread.Run(() => SqlSizeCheck.CheckText(sql)) is not null) return new SqlSuggestionsDto([], 0);
 
         // Loads go on when the user types on: the next request needs them too.
@@ -84,4 +84,8 @@ public static partial class SqlCompletion
     /// <summary>The word being typed follows INSERT, UPDATE and the like, or names a retained table.</summary>
     [GeneratedRegex(@"\b(insert|into|update|delete|delete\s+from|merge|exec|execute|truncate)\s+[\w.\[\]#]*$|\barchive\.\w*$", RegexOptions.IgnoreCase | RegexOptions.RightToLeft)]
     private static partial Regex ChangesData();
+
+    /// <summary>What stays refused when changes are allowed.</summary>
+    [GeneratedRegex(@"\b(merge|exec|execute|truncate)\s+[\w.\[\]#]*$|\barchive\.\w*$", RegexOptions.IgnoreCase | RegexOptions.RightToLeft)]
+    private static partial Regex NeverRuns();
 }

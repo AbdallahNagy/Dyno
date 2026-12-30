@@ -1,7 +1,7 @@
 import axios from "axios";
 import type { SqlProblem } from "./types";
 
-const CODES = ["sql", "notAllowed", "limit", "connection"];
+const CODES = ["sql", "changesOff", "notAllowed", "limit", "connection"];
 
 function isProblem(value: unknown): value is SqlProblem {
   return (
@@ -15,6 +15,11 @@ function isProblem(value: unknown): value is SqlProblem {
 export function problemOf(error: unknown): SqlProblem {
   if (axios.isAxiosError(error) && isProblem(error.response?.data)) return error.response.data;
   return { code: "connection", message: error instanceof Error ? error.message : "The request failed." };
+}
+
+/** The query no longer waits for this answer. */
+export function isAnswered(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 409;
 }
 
 export function isGone(error: unknown): boolean {

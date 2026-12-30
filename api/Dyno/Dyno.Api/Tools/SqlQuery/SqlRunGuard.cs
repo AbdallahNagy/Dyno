@@ -28,6 +28,8 @@ public sealed class SqlRunGuard(SqlQueryLimits limits, TimeProvider clock)
     private int _records;
     private string? _table;
     private DateTimeOffset? _waitUntil;
+    private Pause _asking;
+    private Pause _changing;
 
     public SqlRunGuard(SqlQueryLimits limits) : this(limits, TimeProvider.System)
     {
@@ -35,7 +37,22 @@ public sealed class SqlRunGuard(SqlQueryLimits limits, TimeProvider clock)
 
     public SqlQueryLimits Limits => limits;
     public CancellationToken StopToken => _stop.Token;
-    public TimeSpan Elapsed => clock.GetElapsedTime(_startedAt);
+
+    /// <summary>What the run may change. Null when it only reads.</summary>
+    public SqlChanges? Changes { get; private set; }
+
+    /// <summary>Lets the run ask the user about these statements. Call it before the run starts.</summary>
+    public SqlChanges Allow(IReadOnlyList<SqlPlannedChange> planned, string environmentUrl) =>
+        Changes = new SqlChanges(planned, environmentUrl, this, clock);
+
+    /// <summary>How long the run has worked, without the time it waited for the user.</summary>
+    public TimeSpan Elapsed
+    {
+        get
+        {
+            lock (_gate) return clock.GetElapsedTime(_startedAt) - _asking.Total(clock);
+        }
+    }
 
     /// <summary>Raised once for each distinct warning, such as a page Dataverse sent without a cookie.</summary>
     public event Action<string>? Warning;
@@ -55,7 +72,8 @@ public sealed class SqlRunGuard(SqlQueryLimits limits, TimeProvider clock)
     {
         get
         {
-            lock (_gate) return _reason is not null && clock.GetElapsedTime(_stoppedAt) > limits.StopWait;
+            var wait = Changes?.IsInFlight == true ? limits.WriteWait : limits.StopWait;
+            lock (_gate) return _reason is not null && clock.GetElapsedTime(_stoppedAt) > wait;
         }
     }
 
@@ -108,6 +126,31 @@ public sealed class SqlRunGuard(SqlQueryLimits limits, TimeProvider clock)
         }
     }
 
+    /// <summary>
+    /// Notes a row that is about to be changed. It does not count towards the requests, because stopping
+    /// halfway would leave the data half changed.
+    /// </summary>
+    public void BeginChange(string table)
+    {
+        lock (_gate)
+        {
+            _waitUntil = null;
+            _table = table;
+        }
+    }
+
+    /// <summary>Stops the clock while the user is asked something.</summary>
+    public void PauseClock(bool pause)
+    {
+        lock (_gate) _asking.Set(pause, clock);
+    }
+
+    /// <summary>Lifts the limits on time and memory while allowed changes are made.</summary>
+    public void PauseLimits(bool pause)
+    {
+        lock (_gate) _changing.Set(pause, clock);
+    }
+
     public void RecordRead(int records)
     {
         bool exceeded;
@@ -155,7 +198,14 @@ public sealed class SqlRunGuard(SqlQueryLimits limits, TimeProvider clock)
     /// <summary>Stops the run when it has used its time or the sidecar's memory.</summary>
     public void CheckTimeAndMemory()
     {
-        if (Elapsed > limits.RunTime)
+        var elapsed = Elapsed;
+        lock (_gate)
+        {
+            if (_asking.IsOn || _changing.IsOn) return;
+            elapsed -= _changing.Total(clock);
+        }
+
+        if (elapsed > limits.RunTime)
         {
             TryStop(SqlStopKind.Limit, $"This query ran for {limits.RunTime.TotalMinutes:0.#} minutes. Dyno stopped it. Narrow it with a WHERE clause.");
         }
@@ -178,6 +228,22 @@ public sealed class SqlRunGuard(SqlQueryLimits limits, TimeProvider clock)
     {
         TryStop(kind, message);
         ThrowIfStopped();
+    }
+
+    private struct Pause
+    {
+        private long? _since;
+        private TimeSpan _before;
+
+        public readonly bool IsOn => _since is not null;
+        public readonly TimeSpan Total(TimeProvider clock) => _before + (_since is { } since ? clock.GetElapsedTime(since) : TimeSpan.Zero);
+
+        public void Set(bool on, TimeProvider clock)
+        {
+            if (on == IsOn) return;
+            _before = Total(clock);
+            _since = on ? clock.GetTimestamp() : null;
+        }
     }
 
     private sealed class Restore(SqlRunGuard? previous) : IDisposable

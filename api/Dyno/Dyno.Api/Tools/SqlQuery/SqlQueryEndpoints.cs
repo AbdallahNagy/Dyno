@@ -30,8 +30,9 @@ public static class SqlQueryEndpoints
 
         group.MapPost("/queries", async (StartQueryBody body, HttpContext ctx, SqlQueryRuns runs) =>
         {
-            if (await CheckAsync(body.Sql) is { } problem) return ToHttp(problem);
-            return Results.Ok(new { queryId = runs.Start(ctx.GetDataverseConnectionContext(), body.Sql!, body.MaxRows).Id });
+            var (problem, changes) = await CheckAsync(body.Sql, body.AllowChanges);
+            if (problem is not null) return ToHttp(problem);
+            return Results.Ok(new { queryId = runs.Start(ctx.GetDataverseConnectionContext(), body.Sql!, body.MaxRows, changes).Id });
         });
 
         group.MapGet("/queries/{id:guid}", (Guid id, int? set, int? after, int? take, int? messagesAfter, HttpContext ctx, SqlQueryRuns runs) =>
@@ -46,6 +47,13 @@ public static class SqlQueryEndpoints
             return Results.Ok(run.ToDto(int.MaxValue));
         });
 
+        // The answer to the run's question. 409 when it no longer asks, because it was answered, stopped or gave up waiting.
+        group.MapPost("/queries/{id:guid}/confirm", (Guid id, ConfirmChangeBody body, HttpContext ctx, SqlQueryRuns runs) =>
+        {
+            if (runs.Get(id, ctx.GetDataverseConnectionContext()) is not { } run) return Results.NotFound();
+            return run.Guard.Changes?.Answer(body.ConfirmationId, body.Allow) == true ? Results.Ok(run.ToDto(int.MaxValue)) : Results.Conflict();
+        });
+
         group.MapGet("/queries/{id:guid}/results/{set:int}.csv", (Guid id, int set, HttpContext ctx, SqlQueryRuns runs) =>
             runs.Get(id, ctx.GetDataverseConnectionContext())?.ToCsv(set) is { } csv
                 ? Results.Text(csv, "text/csv", Encoding.UTF8)
@@ -58,7 +66,7 @@ public static class SqlQueryEndpoints
         });
 
         group.MapPost("/convert/sql-to-fetchxml", async (SqlTextBody body, HttpContext ctx, SqlEnvironments environments) =>
-            await CheckAsync(body.Sql) is { } problem
+            await CheckConversionAsync(body.Sql) is { } problem
                 ? ToHttp(problem)
                 : await Convert(ctx, environments, (environment, service) => SqlConversions.ToFetchXml(body.Sql!, environment, service)));
 
@@ -95,7 +103,7 @@ public static class SqlQueryEndpoints
             try
             {
                 using var use = await Task.Run(() => environments.Get(connection, ct), CancellationToken.None);
-                return Results.Ok(await SqlCompletion.SuggestAsync(body.Sql ?? "", body.Position, use.Environment, guard, ct));
+                return Results.Ok(await SqlCompletion.SuggestAsync(body.Sql ?? "", body.Position, body.AllowChanges, use.Environment, guard, ct));
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -116,8 +124,19 @@ public static class SqlQueryEndpoints
         return app;
     }
 
-    private static async Task<SqlProblemDto?> CheckAsync(string? sql) =>
-        string.IsNullOrWhiteSpace(sql) ? new SqlProblemDto(SqlProblemCode.Sql, "Enter a query.") : await SqlThread.Run(() => SqlStaticCheck.Check(sql));
+    private static async Task<(SqlProblemDto? Problem, IReadOnlyList<SqlPlannedChange> Changes)> CheckAsync(string? sql, bool allowChanges) =>
+        string.IsNullOrWhiteSpace(sql)
+            ? (new SqlProblemDto(SqlProblemCode.Sql, "Enter a query."), [])
+            : await SqlThread.Run(() => (SqlStaticCheck.Check(sql, allowChanges, out var changes), changes));
+
+    /// <summary>A conversion never runs the SQL, so allowing changes would not help.</summary>
+    private static async Task<SqlProblemDto?> CheckConversionAsync(string? sql)
+    {
+        var (problem, _) = await CheckAsync(sql, false);
+        return problem?.Code == SqlProblemCode.ChangesOff
+            ? problem with { Code = SqlProblemCode.NotAllowed, Message = $"Line {problem.Line} uses {problem.Statement}. Only a query that reads can be converted to FetchXML." }
+            : problem;
+    }
 
     /// <summary>Runs a conversion on its own connection.</summary>
     private static Task<IResult> Convert<T>(HttpContext ctx, SqlEnvironments environments, Func<SqlEnvironment, SqlOrganizationService, T> convert)

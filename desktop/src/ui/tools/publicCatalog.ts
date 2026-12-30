@@ -116,7 +116,7 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     id: "sql-query",
     title: "SQL Query",
     description:
-      "Query Dataverse with SQL: run SELECT statements with joins, grouping and subqueries, export the results to CSV, and convert between SQL and FetchXML.",
+      "Query Dataverse with SQL: run SELECT statements with joins, grouping and subqueries, change records with INSERT, UPDATE and DELETE after a confirmation, export results to CSV, and convert between SQL and FetchXML.",
     summary: "Query Dataverse tables with SQL.",
     unreleased: true,
   },

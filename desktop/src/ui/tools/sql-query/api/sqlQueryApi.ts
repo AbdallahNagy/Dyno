@@ -7,12 +7,14 @@ const BASE = "/api/sql-query";
 /** Past the last message: rows only. */
 const NO_MESSAGES = 2_147_483_647;
 const on = (connectionId: string) => ({ meta: { connectionId } });
+/** For stopping a query, which must not wait for somebody to sign in again. */
+const atOnce = (connectionId: string) => ({ meta: { connectionId, anyCachedAuth: true } });
 
-export async function startQuery(connectionId: string, sql: string, maxRows: number): Promise<string> {
+export async function startQuery(connectionId: string, sql: string, maxRows: number, allowChanges: boolean): Promise<string> {
   // A replay after a sign-in error would run the query twice.
   const { queryId } = await apiPost<{ queryId: string }>(
     `${BASE}/queries`,
-    { sql, maxRows },
+    { sql, maxRows, ...(allowChanges && { allowChanges }) },
     { meta: { connectionId, noAuthRetry: true } },
   );
   return queryId;
@@ -23,12 +25,17 @@ export function readQuery(connectionId: string, queryId: string, messagesAfter: 
 }
 
 export function cancelQuery(connectionId: string, queryId: string): Promise<SqlRunSnapshot> {
-  return apiPost(`${BASE}/queries/${queryId}/cancel`, undefined, on(connectionId));
+  return apiPost(`${BASE}/queries/${queryId}/cancel`, undefined, atOnce(connectionId));
+}
+
+/** Answers what the query waits for. Fails with 409 when it no longer waits. */
+export async function confirmChange(connectionId: string, queryId: string, confirmationId: string, allow: boolean): Promise<void> {
+  await apiPost(`${BASE}/queries/${queryId}/confirm`, { confirmationId, allow }, on(connectionId));
 }
 
 /** Stops the query if it still runs, and drops its results. */
 export function deleteQuery(connectionId: string, queryId: string): Promise<void> {
-  return apiDelete(`${BASE}/queries/${queryId}`, on(connectionId));
+  return apiDelete(`${BASE}/queries/${queryId}`, atOnce(connectionId));
 }
 
 export async function readRows(connectionId: string, queryId: string, set: number): Promise<SqlRow[]> {
@@ -51,8 +58,8 @@ export function convertToSql(connectionId: string, fetchXml: string): Promise<Fe
   return apiPost(`${BASE}/convert/fetchxml-to-sql`, { fetchXml }, on(connectionId));
 }
 
-export async function suggest(connectionId: string, sql: string, position: number, signal: AbortSignal): Promise<CodeSuggestions> {
-  return apiPost(`${BASE}/complete`, { sql, position }, { ...on(connectionId), signal });
+export async function suggest(connectionId: string, sql: string, position: number, allowChanges: boolean, signal: AbortSignal): Promise<CodeSuggestions> {
+  return apiPost(`${BASE}/complete`, { sql, position, ...(allowChanges && { allowChanges }) }, { ...on(connectionId), signal });
 }
 
 export async function formatSql(connectionId: string, sql: string): Promise<string> {

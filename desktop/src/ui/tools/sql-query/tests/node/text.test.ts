@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { blankQuery, nextQueryName, parseSavedQueries, toSavedQueries } from "../../model/queries";
-import { columnWidth, durationText, exportedText, parseRowLimit, progressText, rowsText, selectionSql, toTsv, truncatedText } from "../../model/text";
+import type { SqlChange, SqlProgress, SqlRunSnapshot } from "../../model/types";
+import { changeText, columnWidth, durationText, exportedText, parseRowLimit, progressText, rowsText, selectionSql, toTsv, truncatedText } from "../../model/text";
 
 describe("SQL Query's saved queries", () => {
   const query = { ...blankQuery("Query 1"), text: "SELECT 1", rowLimit: 250 };
@@ -47,10 +48,30 @@ describe("SQL Query text", () => {
     expect(durationText(65_000)).toBe("1 min 5 s");
   });
 
+  const change: SqlChange = {
+    operation: "UPDATE", table: "account", displayName: "Account", rows: 500, changed: 500, missing: 0, unknown: 0, ended: true,
+  };
+
   it("says what a running query is doing", () => {
-    expect(progressText({ table: "account", records: 12_000, waitSeconds: null }, 8_400)).toBe("Reading account, 12,000 records, 8 s");
-    expect(progressText({ table: "account", records: 0, waitSeconds: 20 }, 8_400)).toBe("Dataverse is limiting requests. Continuing in 20 s.");
-    expect(progressText(null, 900)).toBe("Executing query… 0 s");
+    const at = (progress: SqlProgress | null, elapsedMs: number, changes: SqlChange[] = []): SqlRunSnapshot => ({
+      status: "running", elapsedMs, progress, messageOffset: 0, messages: [], resultSets: [], error: null, page: null, confirmation: null, changes,
+    });
+    expect(progressText(at({ table: "account", records: 12_000, waitSeconds: null }, 8_400))).toBe("Reading account, 12,000 records, 8 s");
+    expect(progressText(at({ table: "account", records: 0, waitSeconds: 20 }, 8_400))).toBe("Dataverse is limiting requests. Continuing in 20 s.");
+    expect(progressText(at(null, 900))).toBe("Executing query… 0 s");
+    expect(progressText(null)).toBe("Executing query… 0 s");
+    expect(progressText(at(null, 8_400, [change, { ...change, table: "contact", displayName: null, changed: 118, missing: 2, ended: false }])))
+      .toBe("Updating contact, 120 of 500 rows (500 changed before), 8 s");
+  });
+
+  it("says exactly what a statement changed", () => {
+    expect(changeText(change)).toBe("Updated 500 rows in Account (account).");
+    expect(changeText({ ...change, changed: 120 })).toBe("Updated 120 of 500 rows in Account (account). 380 were not updated.");
+    expect(changeText({ ...change, operation: "DELETE", displayName: null, rows: 3, changed: 1, missing: 1, unknown: 1 }))
+      .toBe("Deleted 1 of 3 rows from account. 1 no longer existed. For 1 Dataverse did not answer, so it may or may not be deleted.");
+    expect(changeText({ ...change, operation: "INSERT", rows: 1, changed: 0 })).toBe("Inserted 0 of 1 row into Account (account). 1 was not inserted.");
+    expect(changeText({ ...change, changed: 120, ended: false }))
+      .toBe("Updated at least 120 of 500 rows in Account (account). Dyno does not know how many more were updated.");
   });
 
   it("suggests a higher row limit only when there is one", () => {

@@ -1,9 +1,10 @@
 ---
 seoTitle: "SQL Query: Query Dataverse and Dynamics 365 with SQL | Dyno"
-seoDescription: "Run SQL SELECT statements against Dataverse and Dynamics 365. Join, group, export to CSV, and convert SQL to FetchXML and back. Free and open source."
+seoDescription: "Query and update Dataverse and Dynamics 365 with SQL. Join, group, export to CSV, change records safely, and convert SQL to FetchXML. Free and open source."
 xrmToolBoxEquivalent: "SQL 4 CDS"
 features:
   - Run SELECT statements with joins, grouping, subqueries, and temporary tables
+  - Change records with INSERT, UPDATE, and DELETE, after you confirm the exact number of rows
   - Browse tables, columns, the recycle bin, and metadata in the Object Explorer, and double-click to insert a name
   - Get suggestions for tables, columns, joins, and functions as you type
   - Keep several queries open, find them again after a restart, save them as .sql files, and format them
@@ -35,17 +36,27 @@ Open as many queries as you need, each with its own results. Save one as a `.sql
 
 Convert turns your SQL into FetchXML without executing it, ready for a view, a plug-in, or a flow. When FetchXML can only do part of the work, the tool says so. It also works in the other direction: paste FetchXML and get SQL that is easier to read and change.
 
-## Read-only, with limits
+## Change data, with a question first
 
-This version only reads. INSERT, UPDATE, DELETE, and EXEC on your tables are refused before anything is sent to Dataverse. You see what your own security roles allow, as in the app.
+A query only reads until you turn on Allow changes for it. Then INSERT, UPDATE, and DELETE work on your tables too. Each time you execute the query, Dyno shows the environment, the table, and the exact number of rows, and waits for your answer before it changes anything. It asks once per execution: for a script with several changes, the question lists them all and gives the row count of the first one. On a production environment you also type the number of rows.
 
-Dyno shows the first 1,000 rows of each result and tells you when there are more. Type any other row limit up to 100,000. It stops a query that reads more than about 100,000 records or runs longer than five minutes, so a missing WHERE clause does not tie up your environment. You can cancel a query at any time.
+- UPDATE and DELETE need a WHERE clause.
+- One statement changes at most 10,000 rows, one by one. Plug-ins, workflows, and flows run as usual, and there is no way to skip them.
+- When a row fails or you stop the change, Dyno says how many rows were changed and how many were not. Rows that were already changed stay changed.
+- EXEC and other calls to Dataverse messages are refused.
+
+## Your permissions, with limits
+
+You see and change only what your own security roles allow, as in the app.
+
+Dyno shows the first 1,000 rows of each result and tells you when there are more. Type any other row limit up to 100,000. It stops a query that reads more than about 100,000 records or reads for longer than five minutes, so a missing WHERE clause does not tie up your environment. You can cancel a query at any time.
 
 ## When to use it
 
 - Finding duplicates or gaps in your data with `GROUP BY` and `HAVING`.
 - Checking a migration by counting and joining records across tables.
 - Listing every column of a type, or every table with a certain setting, from the metadata tables.
+- Correcting a value on the records that a query finds.
 - Writing a query in SQL and taking the FetchXML to [FetchXML Builder](/tools/fetchxml-builder/) or your code.
 
 SQL Query is powered by [SQL 4 CDS](https://github.com/MarkMpn/Sql4Cds) by Mark Carrington.

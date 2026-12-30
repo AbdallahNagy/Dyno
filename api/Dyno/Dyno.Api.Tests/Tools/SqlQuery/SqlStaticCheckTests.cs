@@ -29,13 +29,6 @@ public sealed class SqlStaticCheckTests
     public void Reads_and_temporary_tables_may_run(string sql) => Assert.Null(Check(sql));
 
     [Theory]
-    [InlineData("UPDATE account SET name = 'x'", "UPDATE")]
-    [InlineData("DELETE FROM account", "DELETE")]
-    [InlineData("DELETE TOP (1) FROM account", "DELETE")]
-    [InlineData("INSERT INTO account (name) VALUES ('x')", "INSERT")]
-    [InlineData("UPDATE a SET name = 'x' FROM account AS a", "UPDATE")]
-    [InlineData("UPDATE a SET name = 'x' FROM account AS a INNER JOIN #t AS b ON a.name = b.name", "UPDATE")]
-    [InlineData("WITH t AS (SELECT * FROM account) UPDATE t SET name = 'x'", "UPDATE")]
     [InlineData("MERGE account USING contact ON 1 = 1 WHEN MATCHED THEN DELETE;", "MERGE")]
     [InlineData("SELECT name INTO copy FROM account", "SELECT INTO")]
     [InlineData("SELECT name INTO dbo.#copy FROM account", "SELECT INTO")]
@@ -75,6 +68,92 @@ public sealed class SqlStaticCheckTests
         Assert.Equal((SqlProblemCode.NotAllowed, statement, 1), (problem?.Code, problem?.Statement, problem?.Line));
         Assert.Equal($"Line 1 uses {statement}. Nothing was run.", problem!.Message);
     }
+
+    [Theory]
+    [InlineData("UPDATE account SET name = 'x'", "UPDATE")]
+    [InlineData("DELETE FROM account", "DELETE")]
+    [InlineData("DELETE TOP (1) FROM account", "DELETE")]
+    [InlineData("INSERT INTO account (name) VALUES ('x')", "INSERT")]
+    [InlineData("UPDATE a SET name = 'x' FROM account AS a", "UPDATE")]
+    [InlineData("UPDATE a SET name = 'x' FROM account AS a INNER JOIN #t AS b ON a.name = b.name", "UPDATE")]
+    public void A_change_is_refused_until_changes_are_allowed(string sql, string statement)
+    {
+        var problem = Check(sql);
+
+        Assert.Equal((SqlProblemCode.ChangesOff, statement, 1), (problem?.Code, problem?.Statement, problem?.Line));
+        Assert.Equal($"Line 1 uses {statement}. Nothing was run.", problem!.Message);
+    }
+
+    [Theory]
+    [InlineData("UPDATE account SET name = 'x' WHERE name = 'y'", "UPDATE account 1")]
+    [InlineData("DELETE FROM dbo.[account] WHERE name IS NULL", "DELETE account 1")]
+    [InlineData("INSERT INTO account (name) VALUES ('x')", "INSERT account 1")]
+    [InlineData("INSERT INTO contact (fullname) SELECT name FROM account AS contact", "INSERT contact 1")]
+    [InlineData("UPDATE a SET name = c.fullname FROM account AS a INNER JOIN contact AS c ON a.primarycontactid = c.contactid WHERE c.fullname <> ''", "UPDATE account 1")]
+    [InlineData("DELETE account FROM account AS a WHERE a.name = 'x'", "DELETE account 1")]
+    [InlineData("WITH t AS (SELECT contactid FROM contact) DELETE FROM account WHERE primarycontactid IN (SELECT contactid FROM t)", "DELETE account 1")]
+    [InlineData("SELECT 1 AS n INTO #t\nIF 1 = 1\nUPDATE account SET name = 'x' WHERE name = 'y'\nDELETE FROM #t\nDELETE FROM contact WHERE fullname = 'z'", "UPDATE account 3, DELETE contact 5")]
+    [InlineData("SELECT name FROM account; CREATE TABLE #t (n int); UPDATE #t SET n = 1", "")]
+    [InlineData("UPDATE lead SET statuscode = 1 WHERE leadid = 'x'", "UPDATE lead 1")]
+    public void An_allowed_change_names_its_table(string sql, string expected)
+    {
+        var (problem, changes) = CheckWithChanges(sql);
+
+        Assert.Null(problem);
+        Assert.Equal(expected, string.Join(", ", changes.Select(change => $"{change.Operation} {change.Table} {change.Line}")));
+    }
+
+    [Theory]
+    [InlineData("UPDATE account SET name = 'x'", "UPDATE without WHERE")]
+    [InlineData("DELETE TOP (1) FROM account", "DELETE without WHERE")]
+    [InlineData("UPDATE account SET name = 'x' WHERE 1 = 1", "a WHERE clause without a column on UPDATE")]
+    [InlineData("DELETE FROM account WHERE @@ROWCOUNT = 0", "a WHERE clause without a column on DELETE")]
+    // The real table would be another one than the statement names.
+    [InlineData("WITH t AS (SELECT * FROM account) UPDATE t SET name = 'x' WHERE name = 'y'", "UPDATE on t")]
+    [InlineData("WITH t AS (SELECT * FROM account) INSERT INTO t (name) VALUES ('x')", "INSERT on t")]
+    [InlineData("DELETE t FROM (SELECT * FROM account) AS t WHERE t.name = 'x'", "DELETE on t")]
+    [InlineData("DELETE x FROM account AS a WHERE a.name = 'x'", "DELETE on x")]
+    [InlineData("DELETE account FROM account AS a INNER JOIN account AS b ON a.name = b.name WHERE a.name = 'x'", "DELETE on account")]
+    [InlineData("DELETE FROM bin.account WHERE name = 'x'", "DELETE on account")]
+    [InlineData("DELETE a FROM bin.account AS a WHERE a.name = 'x'", "DELETE on a")]
+    [InlineData("UPDATE metadata.entity SET logicalname = 'x' WHERE logicalname = 'y'", "UPDATE on entity")]
+    [InlineData("DELETE FROM other.dbo.account WHERE name = 'x'", "DELETE on account")]
+    [InlineData("DELETE FROM [other].[org].dbo.account WHERE name = 'x'", "DELETE on account")]
+    // The change would not be what the statement says.
+    [InlineData("DELETE FROM ActivityPointer WHERE subject = 'x'", "DELETE on ActivityPointer")]
+    [InlineData("INSERT INTO listmember (listid, entityid) VALUES ('x', 'y')", "INSERT on listmember")]
+    [InlineData("INSERT INTO principalobjectaccess (objectid) VALUES ('x')", "INSERT on principalobjectaccess")]
+    [InlineData("DELETE FROM solutioncomponent WHERE solutionid = 'x'", "DELETE on solutioncomponent")]
+    [InlineData("DELETE FROM solution WHERE uniquename = 'x'", "DELETE on solution")]
+    [InlineData("DELETE FROM audit WHERE createdon < '2020-01-01'", "DELETE on audit")]
+    [InlineData("UPDATE quote SET name = 'x' WHERE name = 'y'", "UPDATE on quote")]
+    [InlineData("UPDATE i SET i.statecode = 1 FROM incident AS i WHERE i.title = 'x'", "UPDATE of statecode on incident")]
+    [InlineData("UPDATE account SET importsequencenumber = 1 WHERE name = 'x'", "UPDATE of importsequencenumber on account")]
+    // Hints and the rest stay refused.
+    [InlineData("UPDATE account WITH (NOLOCK) SET name = 'x' WHERE name = 'y'", "a table hint on UPDATE")]
+    [InlineData("DELETE FROM account WHERE name = 'x' OPTION (USE HINT ('BYPASS_CUSTOM_PLUGIN_EXECUTION'))", "OPTION")]
+    [InlineData("DELETE FROM account WHERE name = 'x' OPTION (USE HINT ('CONTINUE_ON_ERROR'))", "OPTION")]
+    [InlineData("INSERT INTO account (name) EXEC WhoAmI", "EXEC")]
+    [InlineData("INSERT INTO account (name) SELECT * FROM WhoAmI()", "the function WhoAmI")]
+    [InlineData("INSERT INTO account (name) SELECT * FROM OPENROWSET(BULK 'C:\\secret.txt', SINGLE_CLOB) AS f", "OPENROWSET")]
+    [InlineData("DELETE FROM account OUTPUT deleted.name INTO contact WHERE name = 'x'", "OUTPUT INTO")]
+    [InlineData("MERGE account USING contact ON 1 = 1 WHEN MATCHED THEN DELETE;", "MERGE")]
+    [InlineData("TRUNCATE TABLE account", "TRUNCATE TABLE")]
+    [InlineData("EXEC ('DELETE FROM account')", "EXEC")]
+    [InlineData("EXECUTE AS USER = 'x'", "EXECUTE AS")]
+    [InlineData("SELECT name INTO copy FROM account", "SELECT INTO")]
+    [InlineData("BEGIN TRANSACTION", "BEGIN TRANSACTION")]
+    public void What_stays_refused_when_changes_are_allowed(string sql, string statement)
+    {
+        var (problem, changes) = CheckWithChanges(sql);
+
+        Assert.Equal((SqlProblemCode.NotAllowed, statement), (problem?.Code, problem?.Statement));
+        Assert.Empty(changes);
+    }
+
+    [Fact]
+    public void Nobody_is_told_to_allow_changes_for_a_script_that_cannot_run_anyway() =>
+        Assert.Equal((SqlProblemCode.NotAllowed, "EXEC", 2), Check("DELETE FROM account WHERE name = 'x'\nEXEC WhoAmI") is { } problem ? (problem.Code, problem.Statement, problem.Line) : default);
 
     [Theory]
     [InlineData("SELECT 1\nIF 1 = 1\n  UPDATE account SET name = 'x'")]
@@ -133,8 +212,13 @@ public sealed class SqlStaticCheckTests
     {
         var problem = Check(sql);
 
-        Assert.Equal((SqlProblemCode.NotAllowed, statement), (problem?.Code, problem?.Statement));
+        // As a temporary table. Some of them are plain changes to a real table, which is what they are reported as.
+        Assert.Contains(problem?.Code, new[] { SqlProblemCode.NotAllowed, SqlProblemCode.ChangesOff });
+        Assert.StartsWith(statement, problem?.Statement);
     }
+
+    private static (SqlProblemDto? Problem, IReadOnlyList<SqlPlannedChange> Changes) CheckWithChanges(string sql) =>
+        SqlThread.Run(() => (SqlStaticCheck.Check(sql, true, out var changes), changes)).GetAwaiter().GetResult();
 
     private static SqlProblemDto? Check(string sql) => SqlThread.Run(() => SqlStaticCheck.Check(sql)).GetAwaiter().GetResult();
 

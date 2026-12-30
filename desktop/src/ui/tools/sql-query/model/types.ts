@@ -1,5 +1,8 @@
-/** "sql": the SQL or the answer to it is wrong. "connection": trying again can work. */
-export type SqlProblemCode = "sql" | "notAllowed" | "limit" | "connection";
+/**
+ * "sql": the SQL or the answer to it is wrong. "changesOff": it changes data and the user has not allowed that.
+ * "notAllowed": the tool never does this. "connection": trying again can work.
+ */
+export type SqlProblemCode = "sql" | "changesOff" | "notAllowed" | "limit" | "connection";
 
 export interface SqlProblem {
   code: SqlProblemCode;
@@ -14,6 +17,39 @@ export interface SqlProgress {
   records: number;
   /** Seconds left while Dataverse limits requests. */
   waitSeconds: number | null;
+}
+
+export type SqlOperation = "INSERT" | "UPDATE" | "DELETE";
+
+/** The one question of a run: whether it may change data. It names the first change, with its exact rows. */
+export interface SqlConfirmation {
+  id: string;
+  operation: SqlOperation;
+  table: string;
+  displayName: string | null;
+  rows: number;
+  /** Null when several statements of the script do the same to the same table. */
+  line: number | null;
+  /** Where the change would be made. */
+  environmentUrl: string;
+  /** Other statements of the script that change data. The answer is for them too, and their rows are not known yet. */
+  others: { operation: SqlOperation; table: string; statements: number }[];
+  /** The script has a loop, so its statements may run more than once. */
+  canRepeat: boolean;
+}
+
+/** What became of the rows of the statement that runs now, or of all ended ones that did the same to the same table. */
+export interface SqlChange {
+  operation: SqlOperation;
+  table: string;
+  displayName: string | null;
+  rows: number;
+  changed: number;
+  /** Records that were gone before their turn. */
+  missing: number;
+  /** Rows that were sent and never answered. */
+  unknown: number;
+  ended: boolean;
 }
 
 export interface SqlMessage {
@@ -52,6 +88,8 @@ export interface SqlRunSnapshot {
   resultSets: SqlResultSet[];
   error: SqlProblem | null;
   page: { set: number; after: number; rows: SqlRow[] } | null;
+  confirmation: SqlConfirmation | null;
+  changes: SqlChange[];
 }
 
 export interface FetchXmlQuery {

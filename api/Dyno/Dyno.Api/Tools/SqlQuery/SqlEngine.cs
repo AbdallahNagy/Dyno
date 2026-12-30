@@ -17,12 +17,15 @@ public static class SqlEngine
         {
             // The TDS endpoint has no way to take Dyno's token.
             UseTDSEndpoint = false,
-            // Only temporary tables can be changed, and those may be changed whole.
+            // These would also apply to temporary tables, which may be changed whole. SqlStaticCheck asks for a WHERE
+            // clause where it matters.
             BlockUpdateWithoutWhere = false,
             BlockDeleteWithoutWhere = false,
             UseBulkDelete = false,
             BypassCustomPlugins = false,
             MaxDegreeOfParallelism = 1,
+            // Larger batches go on after an error and lose count of the rows, and on elastic tables use other messages.
+            BatchSize = 1,
             UseLocalTimeZone = false,
             ReturnEntityReferenceAsGuid = false,
         };
@@ -48,9 +51,16 @@ public static class SqlEngine
             using var connection = Open(environment, service);
             using var command = Command(connection, run.Sql);
             var reading = false;
-            connection.InfoMessage += (_, e) => run.AddMessage(SqlMessageKind.Info, e.Message.Message);
+            Watch(connection, guard.Changes);
+            connection.InfoMessage += (_, e) =>
+            {
+                // How many rows a statement had changed when it failed. PRINT has class 0.
+                if (e.Message is { Class: 1, Number: 0 } && guard.Changes?.ReportsCount == true) return;
+                run.AddMessage(SqlMessageKind.Info, e.Message.Message);
+            };
             command.StatementCompleted += (_, e) =>
             {
+                if (guard.Changes?.Complete() == true) return;
                 // Result sets report their own count, which stays right when the row limit ends them.
                 if (!reading && !string.IsNullOrWhiteSpace(e.Message)) run.AddMessage(SqlMessageKind.Info, e.Message.Trim('(', ')'));
             };
@@ -77,6 +87,7 @@ public static class SqlEngine
             finally
             {
                 Close(command, reader);
+                guard.Changes?.WaitForRow();
             }
         }
         catch (Exception ex)
@@ -86,6 +97,32 @@ public static class SqlEngine
         finally
         {
             run.Finish(problem);
+        }
+    }
+
+    /// <summary>
+    /// The engine raises these events when it has read which rows a statement covers and before it changes the first
+    /// one, and waits for the handler.
+    /// </summary>
+    private static void Watch(Sql4CdsConnection connection, SqlChanges? changes)
+    {
+        connection.PreInsert += (_, e) => e.Cancel |= !MayRun(SqlChangeRules.Insert, e);
+        connection.PreUpdate += (_, e) => e.Cancel |= !MayRun(SqlChangeRules.Update, e);
+        connection.PreDelete += (_, e) => e.Cancel |= !MayRun(SqlChangeRules.Delete, e);
+
+        bool MayRun(string operation, ConfirmDmlStatementEventArgs e)
+        {
+            if (e.Metadata is not { } table)
+            {
+                changes?.SkipTemporary();
+                return true;
+            }
+
+            // A read-only run gets to the adapter, which refuses the change and says so.
+            if (changes is null) return true;
+            // Rows of a many-to-many table are links between records, which have messages of their own.
+            if (table.IsIntersect == true) return changes.Refuse(operation, table.LogicalName);
+            return changes.Ask(operation, table.LogicalName, table.DisplayName?.UserLocalizedLabel?.Label, e.Count);
         }
     }
 

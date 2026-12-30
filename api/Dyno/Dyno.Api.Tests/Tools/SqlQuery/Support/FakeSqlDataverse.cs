@@ -32,6 +32,9 @@ public sealed class FakeSqlDataverse
     public int Closed;
 
     public IReadOnlyList<OrganizationRequest> Sent => [.. _sent];
+    /// <summary>The requests that would have changed data, answered or not.</summary>
+    public IReadOnlyList<OrganizationRequest> Changes =>
+        [.. _sent.Where(request => !request.RequestName.StartsWith("Retrieve", StringComparison.Ordinal) && request is not WhoAmIRequest)];
     public IReadOnlyList<XElement> Queries =>
         [.. _sent.OfType<RetrieveMultipleRequest>().Select(request => request.Query).OfType<FetchExpression>().Select(fetch => XElement.Parse(fetch.Query))];
     public IReadOnlyList<XElement> QueriesOf(string table) =>
@@ -71,6 +74,10 @@ public sealed class FakeSqlDataverse
             {
                 Results = { ["EntityCollection"] = new EntityCollection([new Entity("organization", Guid.NewGuid()) { ["name"] = "example", ["lcid"] = 1033, ["localeid"] = 1033 }]) },
             },
+            CreateRequest => new CreateResponse { Results = { ["id"] = Guid.NewGuid() } },
+            UpdateRequest => new UpdateResponse(),
+            DeleteRequest => new DeleteResponse(),
+            ExecuteTransactionRequest => new ExecuteTransactionResponse(),
             _ => throw new NotSupportedException(request.RequestName),
         };
     }
@@ -183,7 +190,7 @@ public sealed class FakeSqlDataverse
         column.LogicalName = name;
         column.SchemaName = name;
         column.DisplayName = Label(displayName);
-        Set(column, "IsValidForRead", true);
+        foreach (var use in new[] { "IsValidForRead", "IsValidForCreate", "IsValidForUpdate" }) Set(column, use, true);
         return column;
     }
 

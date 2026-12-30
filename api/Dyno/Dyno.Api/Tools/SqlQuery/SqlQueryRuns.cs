@@ -38,11 +38,12 @@ public sealed class SqlQueryRuns : IDisposable
         _sweep = clock.CreateTimer(_ => DropUnused(), null, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
     }
 
-    public SqlQueryRun Start(DataverseConnectionContext connection, string sql, int? maxRows)
+    /// <param name="changes">The statements that may ask to change data. Without them the query only reads.</param>
+    public SqlQueryRun Start(DataverseConnectionContext connection, string sql, int? maxRows, IReadOnlyList<SqlPlannedChange>? changes = null)
     {
         var owner = _environments.Seen(connection);
         var rows = Math.Clamp(maxRows ?? SqlQueryLimits.DefaultMaxRows, 1, SqlQueryLimits.HighestMaxRows);
-        var run = new SqlQueryRun(owner, sql, rows, _limits, _clock);
+        var run = new SqlQueryRun(owner, sql, rows, _limits, _clock, changes, connection.EnvironmentUrl);
         var entry = new Entry(run, _clock.GetUtcNow());
         run.Finished += () =>
         {

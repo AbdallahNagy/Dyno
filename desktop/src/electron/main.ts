@@ -57,6 +57,7 @@ import { createToolStore } from "./communityTools/toolStore.js";
 import { createConnectorSetup } from "./mcp/connectorSetup.js";
 import { appFolderName } from "./userDataFolder.js";
 import { APP_USER_MODEL_ID } from "./appIdentity.js";
+import { askBeforeCutOff } from "./closeQuestion.js";
 import { registerMcpIpc } from "./mcp/mcpIpc.js";
 import { createApprovalWindow } from "./mcp/approvalWindow.js";
 import { createApprovalNotifier, isApprovalLink, type ApprovalNotifier } from "./mcp/approvalNotification.js";
@@ -144,7 +145,8 @@ app.whenReady().then(async () => {
     return;
   }
 
-  app.on("before-quit", sidecar.stop);
+  // Not before-quit: the user can still decide to stay when a tab is changing data.
+  app.on("will-quit", sidecar.stop);
   process.on("exit", sidecar.stop);
 
   ipcMain.handle("get-api-base-url", () => sidecarHandle.baseUrl);
@@ -359,7 +361,7 @@ app.whenReady().then(async () => {
     getMainWindow: () => mainWindow,
     connector: () => connectorSetup.launch(mcpService.status().discoveryPath),
   });
-  app.on("before-quit", () => void mcpService.stop());
+  app.on("will-quit", () => void mcpService.stop());
   // The quit may not wait for the async stop, so remove the discovery file here as well.
   process.on("exit", () => rmSync(mcpService.status().discoveryPath, { force: true }));
 
@@ -468,6 +470,7 @@ app.whenReady().then(async () => {
     show: false,
   }));
   configureMainWindowChrome(mainWindow);
+  askBeforeCutOff(mainWindow, (options) => dialog.showMessageBoxSync(mainWindow, options));
   focusRunningApp = () => {
     if (mainWindow.isDestroyed()) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
