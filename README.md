@@ -159,7 +159,7 @@ API tests:
 dotnet test api/Dyno/Dyno.sln
 ```
 
-Website (the deploy workflow uses pnpm 11.9):
+Website (`website/package.json` pins pnpm 11.9; there is no GitHub deploy workflow):
 
 ```bash
 cd website
