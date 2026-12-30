@@ -1,6 +1,14 @@
 {
     "appId": "com.abdalla-nagy.power-tools",
-    "files": ["dist-electron", "dist-react"],
+    "files": [
+        "dist-electron",
+        "dist-react",
+        "!**/*.map",
+        "!node_modules/sentry/**",
+        "!node_modules/@sentry/bundler-plugins/**",
+        "!node_modules/oxc-parser/**",
+        "!node_modules/@oxc-parser/**"
+    ],
     "icon": "./dyno.ico",
     "protocols": [
         {
