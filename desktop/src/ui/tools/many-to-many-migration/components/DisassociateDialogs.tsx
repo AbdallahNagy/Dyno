@@ -1,7 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import { Alert, Button, Modal, Spinner } from "../../../shared/ui";
-import { apiPost } from "../../../shared/api/client";
-import type { TargetPlan } from "../api/useTargetPlan";
+import { targetPlanQuery } from "../api/useTargetPlan";
 import { DISASSOCIATE_EXPLANATION } from "../model/runState";
 
 interface EnableDisassociateDialogProps {
@@ -62,21 +61,15 @@ export function ConfirmDisassociateDialog({
 }: ConfirmDisassociateDialogProps) {
   const plans = useQueries({
     queries: targets.map((target) => ({
-      queryKey: ["many-to-many", "plan-confirm", sourceConnectionId, target.id, schemaName, entity1Filter, entity2Filter],
-      queryFn: () =>
-        apiPost<TargetPlan>(
-          "/api/many-to-many/plan",
-          {
-            schemaName,
-            entity1Filter: entity1Filter || undefined,
-            entity2Filter: entity2Filter || undefined,
-            disassociate: true,
-          },
-          { meta: { connectionId: sourceConnectionId, targetConnectionId: target.id } },
-        ),
+      ...targetPlanQuery({
+        connectionId: sourceConnectionId,
+        targetConnectionId: target.id,
+        schemaName,
+        entity1Filter: entity1Filter || undefined,
+        entity2Filter: entity2Filter || undefined,
+        disassociate: true,
+      }),
       enabled: open,
-      staleTime: 0,
-      gcTime: 0,
     })),
   });
 

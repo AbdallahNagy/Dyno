@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Checkbox, Combobox, Input, Modal, Spinner, Textarea, useToast } from "../../../../shared/ui";
+import { Button, Checkbox, Combobox, Field, Input, Modal, Spinner, Textarea, useToast } from "../../../../shared/ui";
 import { useEntityAttributes } from "../../api/useEntityAttributes";
 import { useStepMutations } from "../../api/useStepMutations";
 import { useStepOptions } from "../../api/useStepOptions";
@@ -30,7 +30,6 @@ import {
   type StepFormState,
 } from "../../model/stepForm";
 import { AttributePickerModal } from "./AttributePickerModal";
-import { FormField, fieldControlClass } from "./FormField";
 
 interface StepDialogProps {
   open: boolean;
@@ -176,7 +175,7 @@ export function StepDialog({
           <>
             <div className="grid grid-cols-2 gap-6 min-h-0">
               <div className="flex flex-col gap-3">
-                <FormField label="Message" htmlFor="step-message" problem={problemFor(problems, "messageId")}>
+                <Field label="Message" id="step-message" error={problemFor(problems, "messageId")}>
                   <Combobox
                     id="step-message"
                     className="[&>input]:bg-raised"
@@ -193,12 +192,11 @@ export function StepDialog({
                       )
                     }
                   />
-                </FormField>
-                <FormField
+                </Field>
+                <Field
                   label="Primary entity"
-                  htmlFor="step-primary-entity"
-                  problem={problemFor(problems, "filterId")}
-                  disabled={!primaryEnabled}
+                  id="step-primary-entity"
+                  error={problemFor(problems, "filterId")}
                 >
                   <Combobox
                     id="step-primary-entity"
@@ -214,11 +212,10 @@ export function StepDialog({
                       )
                     }
                   />
-                </FormField>
-                <FormField
+                </Field>
+                <Field
                   label="Secondary entity"
-                  htmlFor="step-secondary-entity"
-                  disabled={!secondaryEnabled}
+                  id="step-secondary-entity"
                 >
                   <Combobox
                     id="step-secondary-entity"
@@ -234,24 +231,22 @@ export function StepDialog({
                       )
                     }
                   />
-                </FormField>
-                <FormField
+                </Field>
+                <Field
                   label="Filtering attributes"
-                  problem={problemFor(problems, "filteringAttributes")}
-                  disabled={!attributesEnabled}
+                  error={problemFor(problems, "filteringAttributes")}
                 >
-                  <button
+                  <Button
                     type="button"
-                    className={`${fieldControlClass} text-left ${
-                      attributesEnabled ? "" : "cursor-not-allowed"
-                    }`}
+                    variant="secondary"
+                    className="w-full justify-start font-normal"
                     disabled={!attributesEnabled}
                     onClick={() => setPickerOpen(true)}
                   >
                     {filteringAttributesSummary(form.filteringAttributes.length)}
-                  </button>
-                </FormField>
-                <FormField label="Impersonating user" htmlFor="step-user">
+                  </Button>
+                </Field>
+                <Field label="Impersonating user" id="step-user">
                   <Combobox
                     id="step-user"
                     className="[&>input]:bg-raised"
@@ -268,8 +263,8 @@ export function StepDialog({
                       setForm((current) => ({ ...current, impersonatingUserId }))
                     }
                   />
-                </FormField>
-                <FormField label="Execution order" htmlFor="step-rank" problem={problemFor(problems, "rank")}>
+                </Field>
+                <Field label="Execution order" id="step-rank" error={problemFor(problems, "rank")}>
                   <Input
                     id="step-rank"
                     type="number"
@@ -279,9 +274,9 @@ export function StepDialog({
                       setForm((current) => ({ ...current, rank: Number(event.target.value) }))
                     }
                   />
-                </FormField>
+                </Field>
                 <div className="grid grid-cols-3 gap-3">
-                  <FormField label="Stage" problem={problemFor(problems, "stage")}>
+                  <Field label="Stage" error={problemFor(problems, "stage")}>
                     <div className="flex flex-col gap-1">
                       {[10, 20, 40].map((stage) => {
                         const disabled = !preStageAllowed(form.mode) && stage !== 40;
@@ -306,8 +301,8 @@ export function StepDialog({
                         );
                       })}
                     </div>
-                  </FormField>
-                  <FormField label="Execution mode" problem={problemFor(problems, "mode")}>
+                  </Field>
+                  <Field label="Execution mode" error={problemFor(problems, "mode")}>
                     <div className="flex flex-col gap-1">
                       {([0, 1] as const).map((mode) => {
                         const disabled = mode === 1 && !asyncModeAllowed(form.stage);
@@ -332,10 +327,10 @@ export function StepDialog({
                         );
                       })}
                     </div>
-                  </FormField>
-                  <FormField
+                  </Field>
+                  <Field
                     label="Deployment"
-                    problem={problemFor(problems, "supportedDeployment")}
+                    error={problemFor(problems, "supportedDeployment")}
                   >
                     <div className="flex flex-col gap-1">
                       <label className="flex items-center gap-2 text-sm text-fg">
@@ -371,7 +366,7 @@ export function StepDialog({
                         Offline
                       </label>
                     </div>
-                  </FormField>
+                  </Field>
                 </div>
                 <label
                   className={`flex items-center gap-2 text-sm ${
@@ -392,7 +387,7 @@ export function StepDialog({
               </div>
 
               <div className="flex flex-col gap-3">
-                <FormField label="Name" htmlFor="step-name" problem={problemFor(problems, "name")}>
+                <Field label="Name" id="step-name" error={problemFor(problems, "name")}>
                   <Input
                     id="step-name"
                     className="bg-raised"
@@ -401,8 +396,8 @@ export function StepDialog({
                       setForm((current) => ({ ...current, name: event.target.value }))
                     }
                   />
-                </FormField>
-                <FormField label="Description" htmlFor="step-description">
+                </Field>
+                <Field label="Description" id="step-description">
                   <Input
                     id="step-description"
                     className="bg-raised"
@@ -411,11 +406,11 @@ export function StepDialog({
                       setForm((current) => ({ ...current, description: event.target.value }))
                     }
                   />
-                </FormField>
-                <FormField
+                </Field>
+                <Field
                   label="Unsecure configuration"
-                  htmlFor="step-configuration"
-                  problem={problemFor(problems, "configuration")}
+                  id="step-configuration"
+                  error={problemFor(problems, "configuration")}
                 >
                   <Textarea
                     id="step-configuration"
@@ -425,10 +420,10 @@ export function StepDialog({
                       setForm((current) => ({ ...current, configuration: event.target.value }))
                     }
                   />
-                </FormField>
-                <FormField
+                </Field>
+                <Field
                   label="Secure configuration"
-                  problem={problemFor(problems, "secureConfiguration")}
+                  error={problemFor(problems, "secureConfiguration")}
                 >
                   <div className="flex gap-4 text-sm mb-2">
                     {(["keep", "replace", "clear"] as const)
@@ -469,7 +464,7 @@ export function StepDialog({
                       }
                     />
                   ) : null}
-                </FormField>
+                </Field>
               </div>
             </div>
 

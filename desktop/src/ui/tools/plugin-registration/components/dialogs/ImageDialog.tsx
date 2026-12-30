@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Checkbox, Input, Modal, useToast } from "../../../../shared/ui";
+import { Button, Checkbox, Field, Input, Modal, useToast } from "../../../../shared/ui";
 import { useEntityAttributes } from "../../api/useEntityAttributes";
 import { useImageMutations } from "../../api/useImageMutations";
 import { IMAGE_TYPE_LABELS, type ImageDto, type StepDto } from "../../model/contracts";
@@ -14,7 +14,6 @@ import {
   type ImageFormState,
 } from "../../model/imageForm";
 import { AttributePickerModal } from "./AttributePickerModal";
-import { FormField, fieldControlClass } from "./FormField";
 
 interface ImageDialogProps {
   open: boolean;
@@ -90,18 +89,18 @@ export function ImageDialog({
         busy={isPending}
         busyLabel={image ? "Updating image…" : "Registering image…"}
       >
-        <FormField label="Name" htmlFor="image-name" problem={problemFor(problems, "name")}>
+        <Field label="Name" id="image-name" error={problemFor(problems, "name")}>
           <Input
             id="image-name"
             className="bg-raised"
             value={form.name}
             onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
           />
-        </FormField>
-        <FormField
+        </Field>
+        <Field
           label="Entity alias"
-          htmlFor="image-alias"
-          problem={problemFor(problems, "entityAlias")}
+          id="image-alias"
+          error={problemFor(problems, "entityAlias")}
         >
           <Input
             id="image-alias"
@@ -111,8 +110,8 @@ export function ImageDialog({
               setForm((current) => ({ ...current, entityAlias: event.target.value }))
             }
           />
-        </FormField>
-        <FormField label="Image type" problem={problemFor(problems, "imageType")}>
+        </Field>
+        <Field label="Image type" error={problemFor(problems, "imageType")}>
           <div className="flex flex-col gap-1">
             <label
               className={`flex items-center gap-2 text-sm ${
@@ -143,16 +142,17 @@ export function ImageDialog({
               {IMAGE_TYPE_LABELS[1]}
             </label>
           </div>
-        </FormField>
-        <FormField label="Attributes" problem={problemFor(problems, "attributes")}>
-          <button
+        </Field>
+        <Field label="Attributes" error={problemFor(problems, "attributes")}>
+          <Button
             type="button"
-            className={`${fieldControlClass} text-left`}
+            variant="secondary"
+            className="w-full justify-start font-normal"
             onClick={() => setPickerOpen(true)}
           >
             {attributesSummary(form.attributes.length)}
-          </button>
-        </FormField>
+          </Button>
+        </Field>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={closeDialog} disabled={isPending}>
             Cancel
