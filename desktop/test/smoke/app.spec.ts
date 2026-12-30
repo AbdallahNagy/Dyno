@@ -65,6 +65,25 @@ test("launches the desktop app with an isolated profile and opens FetchXML Build
       .click();
 
     await expect(mainWindow.getByRole("tab", { name: "FetchXML Builder" })).toBeVisible();
+
+    // A focused pane separator is one filled line, not an outline on both sides of it.
+    const separator = mainWindow.locator('[role="separator"][tabindex="0"]').first();
+    await mainWindow.keyboard.press("Tab");
+    await separator.focus();
+    const focusStyle = await separator.evaluate((element) => {
+      const probe = document.createElement("div");
+      probe.style.backgroundColor = "var(--color-focus)";
+      document.body.append(probe);
+      const focusColor = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      const style = getComputedStyle(element);
+      return {
+        focusVisible: element.matches(":focus-visible"),
+        outline: style.outlineStyle,
+        filled: style.backgroundColor === focusColor,
+      };
+    });
+    expect(focusStyle).toEqual({ focusVisible: true, outline: "none", filled: true });
   } finally {
     try {
       await electronApp?.close();

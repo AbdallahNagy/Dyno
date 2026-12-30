@@ -43,6 +43,15 @@
     outline-offset: 1px;
   }
 
+  /*
+   * Pane separators are too thin for an outline: it shows as two parallel
+   * lines. Fill the separator instead, so focus is one line.
+   */
+  [role="separator"][tabindex]:focus-visible {
+    outline: none !important;
+    background-color: var(--color-focus) !important;
+  }
+
   ::selection {
     background-color: var(--color-accent-soft);
   }
