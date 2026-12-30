@@ -26,8 +26,8 @@ You already work across Dataverse, Power Platform and Dynamics 365. Dyno is the 
 Dyno is a free, open-source Windows desktop app. It runs on your machine, connects directly to your environments with your own sign-in, and works with Dataverse online and on-premises. It was formerly called Power Tools.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="website/src/assets/images/app-welcome-dark.png">
-  <img src="website/src/assets/images/app-welcome-light.png" alt="The Dyno welcome tab: the dyno wordmark, the tool list in the sidebar, and the two things Dyno does, tools and the MCP server.">
+  <source media="(prefers-color-scheme: dark)" srcset="website/src/assets/images/app-dark.png">
+  <img src="website/src/assets/images/app-light.png" alt="FetchXML Builder in Dyno: filters on the left, matching accounts on the right, and every tool in the sidebar.">
 </picture>
 
 ## Two ways to work. One place.

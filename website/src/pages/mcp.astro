@@ -1,0 +1,310 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const githubUrl = "https://github.com/AbdallahNagy/Dyno";
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const localPath = (path: string) => `${basePath}${path}`;
+const site = Astro.site ?? new URL("https://dyno.abdallahnagy.com");
+const absoluteUrl = (path: string) => new URL(path, site).href;
+
+/** Requests the server's tools can really carry out, each with the kind of answer it gives. */
+const asks = [
+  {
+    id: "debug",
+    ask: "Why did saving an account fail this morning?",
+    answer: "Your AccountPreUpdate plug-in threw a null reference. It reads the credit limit, and this account doesn't have one. Two ways to fix it:",
+    items: ["Handle an empty credit limit in the plug-in", "Run the step only when the credit limit changes"],
+    ordered: false,
+    status: "Found in the plug-in trace log. Nothing was changed."
+  },
+  {
+    id: "change",
+    ask: "Add a Priority choice to Case and put it on the main form.",
+    answer: "Here's what will change in Contoso · Dev:",
+    items: [
+      "Create the Priority choice: Low, Normal, High",
+      "Add the Priority column to Case",
+      "Put it on the main form",
+      "Publish Case"
+    ],
+    ordered: true,
+    allow: true
+  },
+  {
+    id: "app",
+    ask: "Build an app to track equipment loans.",
+    answer: "Equipment Loans is ready to open. It has:",
+    items: [
+      "Equipment and Loan tables, linked to Contact",
+      "Forms and views for both",
+      "A flow that emails overdue borrowers",
+      "A security role for the front desk"
+    ],
+    ordered: false,
+    status: "All in one solution, ready to export."
+  },
+  {
+    id: "delete",
+    ask: "Can I delete the old Region column?",
+    answer: "Not yet. Three things still use it:",
+    items: ["The Account main form", "The Accounts by Region view", "The Assign Territory workflow"],
+    ordered: false,
+    status: "Want them cleaned up first? Just say so."
+  }
+];
+
+const reasons = [
+  { title: "On-premises too", text: "One server for Dataverse online and Dynamics 365 on-premises." },
+  { title: "You have the last word", text: "You see the exact plan before a change runs. Deletes always ask." },
+  { title: "Nothing to host", text: "It runs on your machine, with your sign-in and the connections you already have." }
+];
+
+const structuredData = [
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Dyno MCP",
+    alternateName: "Dyno MCP server for Dataverse",
+    description:
+      "An open-source MCP server that lets Claude Code, Claude Desktop and VS Code read, build and debug in Dataverse and Dynamics 365, online and on-premises.",
+    url: absoluteUrl("/mcp/"),
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "Windows",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    isRelatedTo: { "@type": "SoftwareApplication", name: "Dyno", url: absoluteUrl("/") }
+  }
+];
+---
+
+<BaseLayout
+  title="Dyno MCP: Dataverse MCP Server for Claude Code and VS Code"
+  description="Let Claude Code, Claude Desktop or VS Code build, change and debug in Dataverse and Dynamics 365, online and on-premises. You see the plan before anything changes. Free and open source."
+  structuredData={structuredData}
+>
+  <section class="page-hero">
+    <p class="eyebrow">Dyno MCP</p>
+    <h1>Your agent can do Dataverse now.</h1>
+    <p class="lead">
+      Ask your agent for a fix, a form or a whole app. It does the work in your environment, and you
+      approve what changes.
+    </p>
+    <div class="hero-actions centered-actions">
+      <a class="button primary" href={localPath("/download")}>Download Dyno</a>
+      <a class="button secondary" href="#setup">Connect your agent</a>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="asks-title">
+    <h2 id="asks-title">Ask it something real</h2>
+    <div class="asks">
+      {
+        asks.map((item, index) => (
+          <>
+            <button
+              class="ask"
+              type="button"
+              aria-expanded={index === 0 ? "true" : "false"}
+              aria-controls={`ask-${item.id}`}
+            >
+              {item.ask}
+            </button>
+            <div class="answer" id={`ask-${item.id}`} hidden={index !== 0}>
+              <p class="answer-text">{item.answer}</p>
+              {item.ordered ? (
+                <ol>{item.items.map((line) => <li>{line}</li>)}</ol>
+              ) : (
+                <ul>{item.items.map((line) => <li>{line}</li>)}</ul>
+              )}
+              {item.status && <p class="answer-status">{item.status}</p>}
+              {item.allow && (
+                <div class="answer-actions" aria-hidden="true">
+                  <span>Deny</span>
+                  <span class="answer-allow">Allow</span>
+                </div>
+              )}
+            </div>
+          </>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="section">
+    <ul class="reasons">
+      {
+        reasons.map((reason) => (
+          <li>
+            <h3>{reason.title}</h3>
+            <p>{reason.text}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="band" id="setup">
+    <div class="band-inner setup">
+      <h2>Set it up once</h2>
+      <ol>
+        <li><strong>Install Dyno</strong> and connect to your environment.</li>
+        <li><strong>Turn on the server</strong> in Settings › Agents (MCP).</li>
+        <li><strong>Copy the setup</strong> Dyno shows for your agent, and start asking.</li>
+      </ol>
+      <div class="action-row">
+        <a class="button primary" href={localPath("/download")}>Download Dyno</a>
+        <a class="button secondary" href={`${githubUrl}/blob/main/desktop/docs/mcp-server.md`}>Read the docs</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const asks = document.querySelectorAll<HTMLButtonElement>(".ask");
+
+  asks.forEach((ask) => {
+    ask.addEventListener("click", () => {
+      asks.forEach((other) => {
+        const open = other === ask;
+        other.setAttribute("aria-expanded", String(open));
+        const answer = document.getElementById(other.getAttribute("aria-controls") ?? "");
+        if (answer) answer.hidden = !open;
+      });
+    });
+  });
+</script>
+
+<style>
+  /* Requests on the left, the open one's answer on the right. On phones each answer follows its request. */
+  .asks {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto) 1fr;
+    column-gap: 48px;
+    margin-top: 20px;
+  }
+  .ask {
+    grid-column: 1;
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 22px 0;
+    color: var(--fg-muted);
+    background: none;
+    font: inherit;
+    font-size: 1.2rem;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    transition: color 140ms ease;
+  }
+  .ask:first-child {
+    border-top: 0;
+  }
+  .ask:hover,
+  .ask[aria-expanded="true"] {
+    color: var(--fg-strong);
+  }
+  .answer {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    display: flex;
+    min-height: 304px;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 28px;
+    background: var(--surface);
+  }
+  .answer[hidden] {
+    display: none;
+  }
+  .answer-text {
+    margin: 0;
+    color: var(--fg-strong);
+    font-size: 1.1rem;
+    font-weight: 500;
+  }
+  .answer ul,
+  .answer ol {
+    display: grid;
+    gap: 8px;
+    margin: 18px 0 24px;
+    padding-left: 20px;
+  }
+  .answer li::marker {
+    color: var(--fg-muted);
+  }
+  .answer-status {
+    margin: auto 0 0;
+    color: var(--fg-muted);
+    font-size: 0.95rem;
+  }
+  .answer-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: auto;
+  }
+  .answer-actions span {
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    padding: 6px 18px;
+    color: var(--fg-strong);
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .answer-actions .answer-allow {
+    border-color: var(--accent);
+    color: var(--accent-fg);
+    background: var(--accent);
+  }
+  .reasons {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 40px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .reasons h3 {
+    margin: 0 0 6px;
+  }
+  .reasons p {
+    margin: 0;
+    color: var(--fg-muted);
+  }
+  .setup {
+    display: block;
+  }
+  .setup ol {
+    display: grid;
+    gap: 12px;
+    margin: 20px 0 28px;
+    padding-left: 22px;
+    font-size: 1.1rem;
+  }
+  .setup strong {
+    color: var(--fg-strong);
+  }
+  @media (max-width: 860px) {
+    .asks {
+      display: block;
+    }
+    .ask {
+      display: block;
+      width: 100%;
+      padding: 18px 0;
+      font-size: 1.1rem;
+    }
+    .answer {
+      min-height: 0;
+      margin-bottom: 20px;
+      padding: 20px;
+    }
+    .reasons {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+    }
+  }
+</style>
