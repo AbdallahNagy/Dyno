@@ -182,7 +182,7 @@ online and on-premises.
   "stages": [
     { "name": "Apply", "steps": [ { "column": "contoso_applicantid", "required": true }, { "column": "contoso_name" } ] },
     { "name": "Review", "steps": [ { "column": "contoso_decision", "label": "Decide" } ] },
-    { "name": "Close" }
+    { "name": "Close", "steps": [ { "column": "contoso_closedon" } ] }
   ],
   "state": "active"
 }
@@ -193,11 +193,12 @@ online and on-premises.
   too) columns. A column can appear in more than one stage.
 - The stages replace the flow's stages. A stage that keeps its name keeps its id, so records at it stay there; a
   renamed stage is a new stage. A step that keeps its column keeps its label and required setting unless given.
+- Dataverse activates a flow only when every stage has at least one step. A draft can have stages without steps.
 - Removing a stage is destructive: records at it lose their place in the flow.
 
 ## Branches
 
-A stage can send a record down another path depending on a choice column that is a step of that stage:
+A stage can send a record down another path depending on a choice or number column that is a step of that stage:
 
 {
   "name": "Apply",
@@ -206,16 +207,47 @@ A stage can send a record down another path depending on a choice column that is
 },
 { "name": "Site visit", "steps": [ { "column": "contoso_visitdate" } ], "next": "Decide" },
 { "name": "Event check", "steps": [ { "column": "contoso_urgent" } ] },
-{ "name": "Decide" }
+{ "name": "Decide", "steps": [ { "column": "contoso_decision" } ] }
 
-- Branches are checked in order; the first whose value the column has wins. Otherwise the record goes to next.
+An amount that decides who approves:
+
+{
+  "name": "Request",
+  "steps": [ { "column": "contoso_amount", "required": true } ],
+  "branches": [ { "column": "contoso_amount", "operator": "greaterThan", "value": 100000, "stage": "Board review" } ],
+  "next": "Manager review"
+}
+
+- Branches are checked in order; the first that matches wins. Otherwise the record goes to next.
+- operator is equals (the default), notEquals, greaterThan, greaterOrEqual, lessThan or lessOrEqual. Whole number,
+  decimal, float and currency columns take all six; a choice column takes equals only, with the option's value.
+- Two branches may share a value when their operators differ. Currency is compared as the number in the column.
 - next defaults to the stage after this one in the list, so a stage at the end of a branch usually needs next (to
   join the main path) or end: true (to finish the flow there).
-- All branches of a stage test the same choice column, one value each. Other conditions (and, or, other operators,
-  yes/no or lookup columns) are not written yet.
+- All branches of a stage test the same column, one value each. Other conditions (and, or, comparing two columns, and
+  text, date, yes/no, lookup or status reason columns) are not written yet.
+- Make the number step required. On the server an empty column takes the default path, except that it matches
+  notEquals. The script Dataverse writes for the form compares an empty column as 0, so there it also matches a test
+  that 0 passes, such as lessThan 500. The plan warns about such a branch when the step is not required.
 - bpf_apply refuses a path that reaches a stage twice, a stage no path reaches, and a path that branches more than
   five times. The designer also wants peer branches to all join one stage or all end; keep to that, it is not
   checked.
+
+## Stage workflows
+
+A stage can run classic workflows when a record enters or leaves it:
+
+{
+  "name": "Board review",
+  "steps": [ { "column": "contoso_decision" } ],
+  "workflows": [ { "name": "Notify the board", "on": "enter" }, { "name": "Log the decision", "on": "exit" } ]
+}
+
+- The workflow must exist, run on the flow's table, be activated, be available to run on demand (onDemand in
+  process_apply), and be the only one with that name on the table. bpf_apply links it and never changes it.
+- Background and real-time workflows both work. Create one with process_apply first.
+- Leave workflows out to keep a stage's links; an empty list removes them.
+- Per Microsoft, finishing the process does not count as leaving the last stage, so do not rely on exit there.
 
 ## What happens
 
@@ -234,8 +266,8 @@ progressTable. Add solution and send it back. Remove a flow with remove kind pro
 
 ## Not written yet
 
-Conditions other than a choice column equal to one value, stage workflows, stages on other tables, and task
-flows. A flow that has them reads back with problems, and bpf_apply refuses to rewrite its stages (it can still activate or
+Conditions other than the comparisons above, cloud flows, actions and workflows that are not tied to one stage,
+stages on other tables, and task flows. A flow that has them reads back with problems, and bpf_apply refuses to rewrite its stages (it can still activate or
 deactivate it). Build those in the designer.
 `;
 

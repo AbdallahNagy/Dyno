@@ -1,5 +1,5 @@
 {
-  "description": "A business process flow on one table: its stages in order, each with the columns users fill in, and branches that pick the next stage from a choice column. Written with SDK messages, so it works online and on-premises. The stages replace the flow\u0027s stages. See the guide dyno://guides/business-process-flows.",
+  "description": "A business process flow on one table: its stages in order, each with the columns users fill in, branches that pick the next stage from a choice, number or currency column, and classic workflows that run on entry or exit. Written with SDK messages, so it works online and on-premises. The stages replace the flow\u0027s stages. See the guide dyno://guides/business-process-flows.",
   "type": "object",
   "properties": {
     "solution": {
@@ -28,7 +28,7 @@
             "type": "string"
           },
           "steps": {
-            "description": "The data steps, in order. A stage may have none.",
+            "description": "The data steps, in order. An active flow needs at least one in every stage.",
             "type": "array",
             "items": {
               "type": "object",
@@ -53,18 +53,29 @@
             }
           },
           "branches": {
-            "description": "Branches, checked in order: the first whose value the choice column has sends the record to its stage. All branches of a stage test one choice column that is a step of this stage.",
+            "description": "Branches, checked in order: the first that matches sends the record to its stage. All branches of a stage test one column that is a step of this stage.",
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "column": {
-                  "description": "Logical name of a choice column that is a step of this stage.",
+                  "description": "Logical name of a choice, whole number, decimal, float or currency column that is a step of this stage.",
                   "type": "string"
                 },
+                "operator": {
+                  "description": "Default equals, the only one for a choice column.",
+                  "enum": [
+                    "equals",
+                    "notEquals",
+                    "greaterThan",
+                    "greaterOrEqual",
+                    "lessThan",
+                    "lessOrEqual"
+                  ]
+                },
                 "value": {
-                  "description": "The option value that sends the record down this branch.",
-                  "type": "integer"
+                  "description": "The number to compare with, or the option value of a choice column.",
+                  "type": "number"
                 },
                 "stage": {
                   "description": "Name of the stage the record goes to.",
@@ -75,6 +86,30 @@
                 "column",
                 "value",
                 "stage"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "workflows": {
+            "description": "Classic workflows to run when a record enters or leaves the stage. Default: the stage\u0027s current ones; an empty list removes them.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "description": "Name of an activated classic workflow on the flow\u0027s table that can run on demand.",
+                  "type": "string"
+                },
+                "on": {
+                  "enum": [
+                    "enter",
+                    "exit"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "on"
               ],
               "additionalProperties": false
             }

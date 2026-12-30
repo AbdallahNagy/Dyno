@@ -94,7 +94,7 @@ The agent never needs to know where the environment runs. The same tool list, th
 | `plugin_step_apply` | Steps with their images and enabled state, for a plug-in type, a webhook or a Service Bus endpoint. A step is matched by name or id. | `plugins_register_step`, `plugins_update_step`, `plugins_set_step_state`, `plugins_register_image`, `plugins_update_image` |
 | `flow_apply` | A cloud flow (online only): name, definition, the connection references it uses, and on or off. | (new) |
 | `process_apply` | A classic workflow or custom process action from typed steps, on both deployment types (Phase 5). | (new) |
-| `bpf_apply` | A business process flow on one table: stages in order and their data steps, active or draft. Adds the table that holds progress to the solution. On both deployment types. | (new) |
+| `bpf_apply` | A business process flow on one table: stages in order, their data steps, branches on a choice or number column and the classic workflows a stage runs, active or draft. Adds the table that holds progress to the solution. On both deployment types. | (new) |
 | `role_apply` | A security role with privileges per table and depth, plus miscellaneous privileges. Assigning it to users and teams. Field security profiles. | (new) |
 | `solution_apply` | Publisher, solution, patch, version, and adding components. Rolling up patches (`clone`) is a destructive step in the plan. | `solutions_create`, `solutions_create_patch`, `solutions_add_component`, `solutions_clone` |
 | `config_apply` | Environment variable definitions and values, and connection references. | `envvars_create_definition`, `envvars_set_value` |
@@ -556,7 +556,15 @@ Decisions made while building:
 
 Step 2 (branches) built on 2026-11-29. A stage's branches test one choice column that is a step of the stage, one value each, in order; `next` (default: the following stage in the list) or `end` says where other records go. The XAML is a `ConditionSequence` after the stage's steps, with one `ConditionBranch` per branch whose `Then` is a `SetNextStage`; the client data has a `ConditionStep` and the form script (`CustomJavascriptStep`) the designer saves, which calls `reflow` on the form. Both designer fixtures with branches write back with the same client data, script included. The planner refuses loops, unreachable stages and more than five branching stages on a path; the designer's rule that peer branches all join one stage or all end is not checked. Not verified live yet.
 
-Step 3, process order, built on 2026-11-29: `order` renumbers the table's business process flows (`workflow.processorder`) 1, 2, … with the flow at its place, writing only the rows whose number changes. Stage workflows and stages on other tables wait for designer-made samples from a live environment: no fixture has them, and their XAML is not documented.
+Step 3, process order, built on 2026-11-29: `order` renumbers the table's business process flows (`workflow.processorder`) 1, 2, … with the flow at its place, writing only the rows whose number changes. Stages on other tables wait for designer-made samples from a live environment: no fixture has them, and their XAML is not documented.
+
+Step 4, number branches and stage workflows, built on 2026-12-30. A branch compares a whole number, decimal, float or currency column with one of six operators; a choice column keeps equals only. A stage workflow is an `ActionComposite` between the stage's steps and its `ConditionSequence`, with one trigger: `STAGEENTER` (pipeline stage 40) or `STAGEEXIT` (20), and `ActionType` 2 for a real-time workflow or 3 for a background one. Three things a live environment showed:
+
+- Dataverse registers the triggers of stage workflows only when the flow's row has `triggeroncreate` true and `processtriggerscope` 1. Without them the flow activates and its workflows never run. `bpf_apply` always sets both, and turns them on for a flow that links workflows without them.
+- Dataverse writes the client data and the form script again from the XAML on save. A check for an empty column added to the script is dropped, so the plan warns instead: the script compares an empty number as 0. On the server an empty column matches `notEquals` only.
+- A flow cannot be activated while a stage has no step.
+
+The `Amount_Process` test fixture was not saved in the designer: its XAML is from `bpf_apply` and its client data is what Dataverse wrote for that XAML.
 
 Next: other conditions (and/or, other operators and column types), then stage workflows and stages on other tables, once designer samples exist. Flows with those read back with problems and are not rewritten.
 

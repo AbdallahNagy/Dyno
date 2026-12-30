@@ -27,7 +27,9 @@ Online, prefer a cloud flow to a background workflow for new work. Read only the
 ## Business process flows
 
 - 3 to 5 stages. Each step is a column users really fill at that stage; make a step required only when it gates the next stage.
-- Branch only on a choice column that is a step of the same stage.
+- Branch only on a choice, whole number, decimal, float or currency column that is a step of the same stage. Number columns take `operator` (greaterThan, lessOrEqual, …); make that step required, because an empty number can take a branch on the form.
+- To run something when a record enters or leaves a stage, create an activated, on-demand classic workflow on the same table with `process_apply`, then name it in the stage's `workflows`.
+- Give every stage at least one step, or the flow cannot be activated.
 - The first flow on a table turns business process flows on for that table, which cannot be undone. Tell the user before the first apply on a table.
 
 ## When a run fails

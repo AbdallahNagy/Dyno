@@ -35,6 +35,10 @@ public sealed class BpfTests
             DisplayName = new Label("Kind", 1033),
             OptionSet = new OptionSetMetadata { Options = { new OptionMetadata(new Label("Building", 1033), 1), new OptionMetadata(new Label("Event", 1033), 2) } },
         });
+        world.Schema.AddColumn("new_permit", new IntegerAttributeMetadata { SchemaName = "new_Days", DisplayName = new Label("Days", 1033) });
+        world.Schema.AddColumn("new_permit", new DecimalAttributeMetadata { SchemaName = "new_Rate", DisplayName = new Label("Rate", 1033) });
+        world.Schema.AddColumn("new_permit", new DoubleAttributeMetadata { SchemaName = "new_Score", DisplayName = new Label("Score", 1033) });
+        world.Schema.AddColumn("new_permit", new MoneyAttributeMetadata { SchemaName = "new_Fee", DisplayName = new Label("Fee", 1033) });
         // Activating a flow makes Dataverse name it and create the table that holds each record's progress.
         world.OnExecute = request =>
         {
@@ -73,7 +77,7 @@ public sealed class BpfTests
 
     private Task<Plan> PlanAsync(BpfApplySpec spec) => new BpfPlanner().PlanAsync(spec, world.Context(), CancellationToken.None);
 
-    private Entity Flow => world.Table("workflow").Single();
+    private Entity Flow => world.Table("workflow").Single(w => w.GetAttributeValue<OptionSetValue>("category")?.Value == BpfPlanner.Category);
 
     [Fact]
     public void Reads_a_linear_designer_flow_saved_with_older_namespaces()
@@ -279,7 +283,7 @@ public sealed class BpfTests
     [InlineData("""[ { "name": "A", "steps": [ { "column": "new_odd" } ] } ]""", "cannot show")]
     [InlineData("[]", "at least one stage")]
     [InlineData("""[ { "name": "A", "steps": [ { "column": "new_name" } ], "branches": [ { "column": "new_kind", "value": 1, "stage": "B" } ] }, { "name": "B" } ]""", "not a step of this stage")]
-    [InlineData("""[ { "name": "A", "steps": [ { "column": "new_urgent" } ], "branches": [ { "column": "new_urgent", "value": 1, "stage": "B" } ] }, { "name": "B" } ]""", "choice columns only")]
+    [InlineData("""[ { "name": "A", "steps": [ { "column": "new_urgent" } ], "branches": [ { "column": "new_urgent", "value": 1, "stage": "B" } ] }, { "name": "B" } ]""", "new_urgent is a Boolean column; branches test choice, whole number, decimal, float and currency columns only")]
     [InlineData("""[ { "name": "A", "steps": [ { "column": "new_kind" } ], "branches": [ { "column": "new_kind", "value": 7, "stage": "B" } ] }, { "name": "B" } ]""", "7 is not an option of new_kind")]
     [InlineData("""[ { "name": "A", "steps": [ { "column": "new_kind" } ], "branches": [ { "column": "new_kind", "value": 1, "stage": "Z" } ] }, { "name": "B" } ]""", "names no stage Z")]
     [InlineData("""[ { "name": "A" }, { "name": "B", "next": "A" } ]""", "The stages loop: A → B → A")]
@@ -316,7 +320,7 @@ public sealed class BpfTests
         });
 
         var problem = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec()));
-        Assert.Contains("a condition other than a choice column equal to one value", problem.Problem.Message);
+        Assert.Contains("a condition other than a choice column equal to one value or a number column compared with one", problem.Problem.Message);
         var step = Assert.Single((await PlanAsync(new BpfApplySpec { Solution = "Core", Name = "Permit review", Table = "new_permit", State = BpfState.Active })).Steps);
         Assert.Equal("activateBpf", step.Op);
     }
@@ -384,6 +388,286 @@ public sealed class BpfTests
         var change = Assert.Single((await PlanAsync(Spec(moved))).Steps);
         Assert.Equal(PlanEffect.Change, change.Effect);
         Assert.Contains("changes the steps or branches of Apply", change.Detail);
+    }
+
+    /// <summary>
+    /// The Amount_Process fixture comes from a sandbox: Dataverse wrote its client data and form scripts from the XAML
+    /// alone. It has every number type and both kinds of stage workflow.
+    /// </summary>
+    [Fact]
+    public void Reads_number_branches_and_stage_workflows()
+    {
+        var reading = BpfXaml.Read(Fixture("Amount_Process", ".xaml"));
+
+        Assert.Empty(reading.Problems);
+        var names = reading.Stages.ToDictionary(s => s.Id, s => s.Name);
+        Assert.Equal(
+            [
+                "new_budget GreaterThan 100000.5 Money Board Review",
+                "new_budget LessOrEqual 500 Money Delivery",
+                "new_rate GreaterOrEqual 2.75 Decimal Estimate",
+                "new_hours NotEquals 40 Integer Score",
+                "new_score LessThan 1.125 Float Close",
+            ],
+            reading.Stages.SelectMany(s => s.Branches).Select(b => FormattableString.Invariant($"{b.Column} {b.Operator} {b.Value} {b.Kind} {names[b.Stage]}")));
+        Assert.Equal(
+            ["Intake Exit DLC Background log True", "Delivery Enter DLC Enter log False", "Delivery Exit DLC Exit log False"],
+            reading.Stages.SelectMany(s => s.Workflows.Select(w => $"{s.Name} {w.On} {w.Name} {w.Background}")));
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("ar-EG")]
+    public void Writing_number_branches_and_stage_workflows_back_matches_dataverse_in_every_culture(string culture)
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(culture);
+            var original = Fixture("Amount_Process", ".xaml");
+            var reading = BpfXaml.Read(original);
+            var id = Guid.Parse("f84a8d64-6103-4e36-8df5-2254710479cd");
+
+            Assert.Equal(original, BpfXaml.Write(id, "new_dlcrequest", reading.Stages, 1033));
+            var written = JsonNode.Parse(BpfXaml.ClientData(id, "Amount Process", "", "new_dlcrequest", reading.Stages, 1033))!;
+            var saved = FirstKeys(JsonDocument.Parse(Fixture("Amount_Process", ".clientdata.json")).RootElement)!;
+            Assert.Equal(Keys(saved), Keys(written));
+            Assert.Equal(Shape(saved), Shape(written));
+            Assert.Equal(Scripts(saved).Select(s => DefaultPath(s, reading.Stages)), Scripts(written));
+            Assert.Equal(Conditions(saved), Conditions(written));
+            Assert.Equal(Actions(saved), Actions(written));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = before;
+        }
+    }
+
+    /// <summary>
+    /// The script Dataverse writes sometimes names the stage of the default path, where the designer's samples and
+    /// bpf_apply write '' for it. Only a stage's own next stage counts as its default.
+    /// </summary>
+    private static string DefaultPath(string script, IReadOnlyList<BpfStageModel> stages)
+    {
+        foreach (var stage in stages.Where(s => s.Next is not null))
+        {
+            var call = (string target) => $"else%7bif%20%28Xrm.Page.ui.process%20%21%3d%20null%29%20%7bXrm.Page.ui.process.reflow%28true%2c%27{stage.Id:D}%27%2c%27{target}%27%29";
+            script = script.Replace(call(stage.Next!.Value.ToString("D")), call(""), StringComparison.Ordinal);
+        }
+
+        return script;
+    }
+
+    /// <summary>Dataverse repeats a step's name and description in the client data it writes, which JsonNode refuses.</summary>
+    private static JsonNode? FirstKeys(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object => new JsonObject(element.EnumerateObject().DistinctBy(p => p.Name).Select(p => KeyValuePair.Create(p.Name, FirstKeys(p.Value)))),
+        JsonValueKind.Array => new JsonArray([.. element.EnumerateArray().Select(FirstKeys)]),
+        _ => JsonNode.Parse(element.GetRawText()),
+    };
+
+    /// <summary>The stage workflows without their step numbers, which Dataverse counts without the script steps.</summary>
+    private static List<string> Actions(JsonNode root) =>
+        Steps(root).Where(s => s["actionId"] is not null).Select(s => System.Text.RegularExpressions.Regex.Replace(s.ToJsonString(), @"(ActionStep|Step_)\d+", "$1")).ToList();
+
+    [Fact]
+    public async Task Number_branches_compare_and_describe_to_a_spec_that_plans_nothing()
+    {
+        const string stages = """
+            [
+              { "name": "Apply", "steps": [ { "column": "new_fee", "required": true } ],
+                "branches": [
+                  { "column": "new_fee", "operator": "greaterThan", "value": 100000.50, "stage": "Board" },
+                  { "column": "new_fee", "operator": "equals", "value": 100000.5, "stage": "Close" }
+                ], "next": "Check" },
+              { "name": "Board", "steps": [ { "column": "new_days" } ], "next": "Close" },
+              { "name": "Check", "steps": [ { "column": "new_rate" } ] },
+              { "name": "Close", "steps": [ { "column": "new_due" } ] }
+            ]
+            """;
+        var plan = await PlanAsync(Spec(stages));
+        Assert.Contains("[new_fee > 100000.5 → Board, new_fee = 100000.5 → Close, else → Check]", plan.Steps.Single(s => s.Op == "createBpf").Detail);
+        Assert.Empty(plan.Warnings);
+
+        Assert.Equal(ApplyOutcome.Applied, (await world.ApplyAsync(Family, Spec(stages))).Outcome);
+
+        Assert.Empty((await PlanAsync(Spec(stages))).Steps);
+        Assert.Empty((await PlanAsync(Spec(stages.Replace("100000.50", "100000.5")))).Steps);
+        var spec = SpecOf(BpfPlanner.Describe(Flow));
+        Assert.Equal((BpfOperator.GreaterThan, 100000.5m), (spec.Stages![0].Branches![0].Operator!.Value, spec.Stages[0].Branches![0].Value));
+        Assert.Empty((await PlanAsync(spec)).Steps);
+        var change = Assert.Single((await PlanAsync(Spec(stages.Replace("greaterThan", "greaterOrEqual")))).Steps);
+        Assert.Contains("new_fee ≥ 100000.5 → Board", change.Detail);
+    }
+
+    private static BpfApplySpec SpecOf(Dictionary<string, object?> described) =>
+        JsonSerializer.Deserialize<BpfApplySpec>(JsonSerializer.Serialize(described).Replace("\"name\":\"Permit review\"", "\"solution\":\"Core\",\"name\":\"Permit review\""), JsonSerializerOptions.Web)!;
+
+    private static string Branch(string column, string test) =>
+        $$"""[ { "name": "A", "steps": [ { "column": "{{column}}" } ], "branches": [ { "column": "{{column}}", {{test}}, "stage": "B" } ], "end": true }, { "name": "B" } ]""";
+
+    [Theory]
+    [InlineData("new_kind", "\"operator\": \"notEquals\", \"value\": 1", "a choice column, which a branch tests with equals only")]
+    [InlineData("new_kind", "\"value\": 1.5", "1.5 is not an option of new_kind")]
+    [InlineData("new_days", "\"operator\": \"lessThan\", \"value\": 1.5", "a whole number column, so a branch cannot compare it with 1.5")]
+    [InlineData("new_days", "\"value\": 3000000000", "cannot compare it with 3000000000")]
+    [InlineData("new_due", "\"value\": 1", "new_due is a DateTime column; branches test")]
+    [InlineData("new_name", "\"value\": 1", "new_name is a String column; branches test")]
+    [InlineData("new_applicantid", "\"value\": 1", "new_applicantid is a Lookup column; branches test")]
+    [InlineData("new_fee", "\"value\": 5, \"stage\": \"B\" }, { \"column\": \"new_fee\", \"value\": 5.0", "two branches test new_fee = 5")]
+    public async Task Refuses_branches_it_cannot_write(string column, string test, string message)
+    {
+        var problem = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec(Branch(column, test))));
+        Assert.Contains(message, problem.Problem.Message);
+    }
+
+    /// <summary>The form script Dataverse writes compares an empty column as 0, so the plan says when that matters.</summary>
+    [Theory]
+    [InlineData("lessThan", "5", true)]
+    [InlineData("lessOrEqual", "0", true)]
+    [InlineData("lessThan", "0", false)]
+    [InlineData("greaterThan", "5", false)]
+    [InlineData("greaterThan", "-5", true)]
+    [InlineData("greaterOrEqual", "0", true)]
+    [InlineData("notEquals", "5", true)]
+    [InlineData("equals", "0", false)]
+    public async Task Warns_when_an_empty_column_can_take_a_branch_on_a_form(string comparison, string value, bool warns)
+    {
+        var stages = Branch("new_fee", $"\"operator\": \"{comparison}\", \"value\": {value}");
+
+        Assert.Equal(warns, (await PlanAsync(Spec(stages))).Warnings.Any(w => w.Contains("a record with an empty new_fee also takes the branch", StringComparison.Ordinal)));
+        Assert.Empty((await PlanAsync(Spec(stages.Replace("\"column\": \"new_fee\" } ]", "\"column\": \"new_fee\", \"required\": true } ]")))).Warnings);
+    }
+
+    private Entity AddWorkflow(string name, string table = "new_permit", int state = 1, bool onDemand = true, int mode = 1, int category = 0) => world.Add(new Entity("workflow", Guid.NewGuid())
+    {
+        ["name"] = name,
+        ["type"] = new OptionSetValue(1),
+        ["category"] = new OptionSetValue(category),
+        ["mode"] = new OptionSetValue(mode),
+        ["primaryentity"] = table,
+        ["statecode"] = new OptionSetValue(state),
+        ["ondemand"] = onDemand,
+    });
+
+    private static string Linked(string workflows) =>
+        $$"""[ { "name": "Apply", "steps": [ { "column": "new_name" } ] }, { "name": "Close", "steps": [ { "column": "new_due" } ]{{workflows}} } ]""";
+
+    private const string EnterAndExit = """, "workflows": [ { "name": "Notify team", "on": "enter" }, { "name": "Archive", "on": "exit" } ]""";
+
+    [Fact]
+    public async Task Stage_workflows_are_linked_with_the_settings_that_make_them_run_and_read_back()
+    {
+        var notify = AddWorkflow("Notify team");
+        var archive = AddWorkflow("Archive", mode: 0);
+        AddWorkflow("Notify team", table: "contact");
+        var plan = await PlanAsync(Spec(Linked(EnterAndExit)));
+        Assert.Contains("Close (new_due; on enter runs Notify team; on exit runs Archive)", plan.Steps.Single(s => s.Op == "createBpf").Detail);
+
+        Assert.Equal(ApplyOutcome.Applied, (await world.ApplyAsync(Family, Spec(Linked(EnterAndExit)))).Outcome);
+
+        var reading = BpfXaml.Read(Flow.GetAttributeValue<string>("xaml"));
+        Assert.Empty(reading.Problems);
+        Assert.Equal([(notify.Id, BpfStageEvent.Enter, false), (archive.Id, BpfStageEvent.Exit, true)], reading.Stages[1].Workflows.Select(w => (w.Workflow, w.On, w.Background)));
+        Assert.True(Flow.GetAttributeValue<bool>("triggeroncreate"));
+        Assert.Equal(1, Flow.GetAttributeValue<OptionSetValue>("processtriggerscope").Value);
+        Assert.DoesNotContain(world.Executed.OfType<SetStateRequest>(), s => s.EntityMoniker.Id == notify.Id || s.EntityMoniker.Id == archive.Id);
+        Assert.Equal(1, world.Row("workflow", notify.Id).GetAttributeValue<OptionSetValue>("statecode").Value);
+
+        Assert.Empty((await PlanAsync(Spec(Linked(EnterAndExit)))).Steps);
+        Assert.Empty((await PlanAsync(SpecOf(BpfPlanner.Describe(Flow)))).Steps);
+    }
+
+    [Fact]
+    public async Task Leaving_workflows_out_keeps_them_and_an_empty_list_removes_them()
+    {
+        AddWorkflow("Notify team");
+        AddWorkflow("Archive");
+        await world.ApplyAsync(Family, Spec(Linked(EnterAndExit)));
+
+        Assert.Empty((await PlanAsync(Spec(Linked("")))).Steps);
+        var step = Assert.Single((await PlanAsync(Spec(Linked(", \"workflows\": []")))).Steps);
+        Assert.Contains("changes the workflows of Close", step.Detail);
+        await world.ApplyAsync(Family, Spec(Linked(", \"workflows\": []")));
+        Assert.All(BpfXaml.Read(Flow.GetAttributeValue<string>("xaml")).Stages, s => Assert.Empty(s.Workflows));
+    }
+
+    [Fact]
+    public async Task A_renamed_workflow_reads_back_by_its_new_name_and_a_deactivated_one_warns()
+    {
+        var notify = AddWorkflow("Notify team");
+        AddWorkflow("Archive");
+        await world.ApplyAsync(Family, Spec(Linked(EnterAndExit)));
+        world.Row("workflow", notify.Id)["name"] = "Tell the team";
+
+        var spec = SpecOf(BpfPlanner.Describe(Flow, new Dictionary<Guid, string> { [notify.Id] = "Tell the team" }));
+        Assert.Equal("Tell the team", spec.Stages![1].Workflows![0].Name);
+        Assert.Empty((await PlanAsync(spec)).Steps);
+
+        world.Row("workflow", notify.Id)["statecode"] = new OptionSetValue(0);
+        var plan = await PlanAsync(spec);
+        Assert.Empty(plan.Steps);
+        Assert.Contains("Tell the team, which is not activated", Assert.Single(plan.Warnings));
+    }
+
+    [Fact]
+    public async Task Turns_on_the_triggers_of_a_flow_that_links_workflows_without_them()
+    {
+        AddWorkflow("Notify team");
+        AddWorkflow("Archive");
+        await world.ApplyAsync(Family, Spec(Linked(EnterAndExit)));
+        world.Row("workflow", Flow.Id)["triggeroncreate"] = false;
+        world.Row("workflow", Flow.Id).Attributes.Remove("processtriggerscope");
+
+        Assert.Contains("turns on the triggers of the stage workflows", Assert.Single((await PlanAsync(Spec(Linked("")))).Steps).Detail);
+        await world.ApplyAsync(Family, Spec(Linked("")));
+
+        Assert.True(Flow.GetAttributeValue<bool>("triggeroncreate"));
+        Assert.Empty((await PlanAsync(Spec(Linked("")))).Steps);
+    }
+
+    [Theory]
+    [InlineData("Missing", "there is no classic workflow named Missing")]
+    [InlineData("Elsewhere", "workflow Elsewhere runs on contact, not on new_permit")]
+    [InlineData("Sleeping", "workflow Sleeping is not activated")]
+    [InlineData("Automatic", "workflow Automatic cannot be run on demand")]
+    [InlineData("Twin", "2 workflows on new_permit are named Twin")]
+    [InlineData("Message", "Message is not a classic workflow")]
+    public async Task Refuses_workflows_a_stage_cannot_run(string name, string message)
+    {
+        AddWorkflow("Elsewhere", table: "contact");
+        AddWorkflow("Sleeping", state: 0);
+        AddWorkflow("Automatic", onDemand: false);
+        AddWorkflow("Twin");
+        AddWorkflow("Twin", state: 0);
+        AddWorkflow("Message", category: 3);
+
+        var problem = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec(Linked($$""", "workflows": [ { "name": "{{name}}", "on": "enter" } ]"""))));
+        Assert.Contains(message, problem.Problem.Message);
+    }
+
+    [Fact]
+    public async Task Refuses_the_same_workflow_twice_for_one_event()
+    {
+        AddWorkflow("Notify team");
+
+        var problem = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec(Linked(""", "workflows": [ { "name": "Notify team", "on": "enter" }, { "name": "notify team", "on": "enter" } ]"""))));
+        Assert.Contains("given twice for enter", problem.Problem.Message);
+    }
+
+    [Theory]
+    [InlineData("Event=\"STAGEEXIT\"", "Event=\"PROCESSSTATUSCHANGE\"", "an action other than a classic workflow")]
+    [InlineData("x:Key=\"ActionType\">2<", "x:Key=\"ActionType\">0<", "an action other than a classic workflow")]
+    [InlineData("WorkflowPropertyType.Money, \"500\"", "WorkflowPropertyType.Money, \"1,500\"", "a condition other than")]
+    [InlineData("WorkflowPropertyType.Integer, \"40\"", "WorkflowPropertyType.String, \"40\", \"String\"", "a condition other than")]
+    [InlineData(">LessEqual<", ">Null<", "a condition other than")]
+    public void Reports_actions_and_conditions_it_cannot_write_back(string from, string to, string problem)
+    {
+        var xaml = Fixture("Amount_Process", ".xaml");
+        Assert.Contains(from, xaml);
+
+        Assert.Contains(BpfXaml.Read(xaml.Replace(from, to, StringComparison.Ordinal)).Problems, p => p.Contains(problem, StringComparison.Ordinal));
     }
 
     [Fact]
