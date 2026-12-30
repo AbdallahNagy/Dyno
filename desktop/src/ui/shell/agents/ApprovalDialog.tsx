@@ -6,6 +6,7 @@ import { useApprovalRequests } from "./useApprovalRequests";
 
 /**
  * Asks the user about one agent call at a time. Closing it any way other than Allow means Deny.
+ * Clicking outside does not close it, so a stray click never answers for the user.
  * The arguments are agent-written, so they are only ever shown as text.
  */
 export function ApprovalDialog() {
@@ -20,6 +21,7 @@ export function ApprovalDialog() {
       onClose={() => respond(current.id, false)}
       widthClass="max-w-lg"
       zClass="z-[60]"
+      keepOpenOnOutsideClick
     >
       <div className="flex flex-col gap-1 text-sm text-fg">
         <p>Connection: {current.connection}</p>

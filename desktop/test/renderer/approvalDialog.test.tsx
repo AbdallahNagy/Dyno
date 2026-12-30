@@ -86,6 +86,21 @@ describe("approval dialog", () => {
     expect(respondMcpApproval).toHaveBeenCalledWith("req-1", false);
   });
 
+  it("stays open and unanswered when the user clicks outside it", async () => {
+    const { present, respondMcpApproval } = setup();
+    present(request());
+    const dialog = screen.getByRole("dialog");
+    // The dialog starts listening for outside clicks one tick after it opens.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    const backdrop = dialog.parentElement as HTMLElement;
+    fireEvent.pointerDown(backdrop, { button: 0 });
+    fireEvent.click(backdrop);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(respondMcpApproval).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    expect(respondMcpApproval).toHaveBeenCalledExactlyOnceWith("req-1", true);
+  });
+
   it("removes the dialog when main dismisses the request", () => {
     const { present, dismiss } = setup();
     present(request());
