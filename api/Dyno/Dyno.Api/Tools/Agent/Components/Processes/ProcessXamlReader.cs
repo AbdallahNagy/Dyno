@@ -212,8 +212,6 @@ public static partial class ProcessXamlReader
             return labelled;
         }
 
-        // ── Steps ────────────────────────────────────────────────────────────
-
         private JsonObject Update(XElement sequence)
         {
             var env = new Dictionary<string, object>(StringComparer.Ordinal);
@@ -601,8 +599,6 @@ public static partial class ProcessXamlReader
             _ => null,
         };
 
-        // ── Values ───────────────────────────────────────────────────────────
-
         /// <summary>Interprets an activity that computes a value into env; false when it is not one.</summary>
         private bool Value(XElement activity, Dictionary<string, object> env)
         {
@@ -716,8 +712,6 @@ public static partial class ProcessXamlReader
 
         private static List<PValue> Party(Dictionary<string, object> env, string variable) =>
             env.GetValueOrDefault(variable) is List<PValue> party ? party : throw new Unreadable("The email recipients are not a list Dyno can read.");
-
-        // ── XAML helpers ─────────────────────────────────────────────────────
 
         /// <summary>Dataverse adds a Persist inside a background workflow's steps when it saves them; it is not part of the step.</summary>
         private static IEnumerable<XElement> Activities(XElement step) =>

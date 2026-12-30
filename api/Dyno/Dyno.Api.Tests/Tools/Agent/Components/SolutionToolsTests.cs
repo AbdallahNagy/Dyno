@@ -118,8 +118,6 @@ public sealed class SolutionToolsTests
 
     private static SolutionImportSpec Spec(ImportMode? mode = null, bool? force = null) => new() { Path = FilePath, Mode = mode, Force = force };
 
-    // ── Import ───────────────────────────────────────────────────────────────
-
     [Fact]
     public async Task A_new_solution_plans_one_destructive_import_that_names_the_file_hash_and_options()
     {
@@ -352,8 +350,6 @@ public sealed class SolutionToolsTests
         Assert.Equal("The file is not a valid .zip.", error.Message);
     }
 
-    // ── Export ───────────────────────────────────────────────────────────────
-
     [Fact]
     public async Task Export_writes_a_new_file_and_never_overwrites_one()
     {
@@ -394,8 +390,6 @@ public sealed class SolutionToolsTests
         Assert.Equal(AgentFaults.NotFoundCode, missing.Problem!.Code);
         Assert.Contains("absolute path", relative.Problem!.Message);
     }
-
-    // ── AsyncJobs on older on-premises versions ──────────────────────────────
 
     [Fact]
     public async Task Polling_works_where_asyncoperation_has_no_friendlymessage()

@@ -25,8 +25,6 @@ public sealed class RecordsPlannerTests
 
     private Entity Account(string name) => world.Add(new Entity("account") { ["name"] = name, ["accountnumber"] = name.ToUpperInvariant() });
 
-    // ── records_write ────────────────────────────────────────────────────────
-
     [Fact]
     public async Task Each_operation_is_one_step_that_shows_the_values_it_writes()
     {
@@ -156,8 +154,6 @@ public sealed class RecordsPlannerTests
 
         await Assert.ThrowsAsync<AgentProblemException>(() => new RecordsWritePlanner().PlanAsync(spec, world.Context(), CancellationToken.None));
     }
-
-    // ── records_delete ───────────────────────────────────────────────────────
 
     [Fact]
     public async Task Delete_by_id_names_the_record_and_is_destructive()

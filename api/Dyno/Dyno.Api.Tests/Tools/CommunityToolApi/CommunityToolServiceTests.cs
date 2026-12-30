@@ -10,8 +10,6 @@ public sealed class CommunityToolServiceTests
 {
     private static readonly CancellationToken None = CancellationToken.None;
 
-    // ── data/retrieve ────────────────────────────────────────────────────────
-
     [Fact]
     public async Task Retrieve_returns_a_data_record_with_tagged_values_and_formatted_values()
     {
@@ -72,8 +70,6 @@ public sealed class CommunityToolServiceTests
         AssertProblem(result.Problem, 404, "DataverseFault", "Not found.");
         Assert.Equal(CommunityToolFaults.ObjectDoesNotExist, result.Problem!.DataverseCode);
     }
-
-    // ── data/fetch ───────────────────────────────────────────────────────────
 
     [Fact]
     public async Task Fetch_with_more_records_returns_the_cookie_and_page()
@@ -154,8 +150,6 @@ public sealed class CommunityToolServiceTests
         Assert.Empty(fake.Calls);
     }
 
-    // ── data/create, update, delete ──────────────────────────────────────────
-
     [Fact]
     public async Task Create_decodes_values_and_returns_the_lowercase_id()
     {
@@ -214,8 +208,6 @@ public sealed class CommunityToolServiceTests
         Assert.Equal(("account", id), fake.LastDelete);
     }
 
-    // ── faults ───────────────────────────────────────────────────────────────
-
     [Theory]
     [InlineData(-2147015902)]
     [InlineData(-2147015903)]
@@ -254,8 +246,6 @@ public sealed class CommunityToolServiceTests
             Json.Serialize(new CommunityToolProblem(429, "Throttled", "m", -2147015902).ToError()));
     }
 
-    // ── data/associate, disassociate ─────────────────────────────────────────
-
     [Fact]
     public async Task Associate_sends_the_relationship_and_related_references()
     {
@@ -287,8 +277,6 @@ public sealed class CommunityToolServiceTests
         AssertProblem(result.Problem, 400, "InvalidRequest", "related");
         Assert.Empty(fake.Calls);
     }
-
-    // ── data/execute ─────────────────────────────────────────────────────────
 
     [Theory]
     [InlineData("""{"message":"","parameters":{}}""")]
@@ -356,8 +344,6 @@ public sealed class CommunityToolServiceTests
             $$$"""{"results":{"UserId":{"$type":"Guid","value":"{{{userId}}}"},"Count":3,"Target":{"$type":"EntityReference","logicalName":"systemuser","id":"{{{userId}}}","name":"Ada"},"Raw":"System.Object"}}""",
             Json.Serialize(result.Value));
     }
-
-    // ── data/batch ───────────────────────────────────────────────────────────
 
     [Fact]
     public async Task Batch_of_201_operations_is_bad_input()
@@ -450,8 +436,6 @@ public sealed class CommunityToolServiceTests
         AssertProblem(result.Problem, 400, "InvalidRequest", mentioned);
         Assert.Empty(fake.Calls);
     }
-
-    // ── metadata ─────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task Tables_list_the_public_tables()
@@ -605,8 +589,6 @@ public sealed class CommunityToolServiceTests
 
         Assert.Equal(404, result.Problem!.Status);
     }
-
-    // ── helpers ──────────────────────────────────────────────────────────────
 
     private static void AssertProblem(CommunityToolProblem? problem, int status, string code, string mentioned)
     {

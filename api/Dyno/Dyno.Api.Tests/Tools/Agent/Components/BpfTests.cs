@@ -75,8 +75,6 @@ public sealed class BpfTests
 
     private Entity Flow => world.Table("workflow").Single();
 
-    // ── The designer's XAML ──────────────────────────────────────────────────
-
     [Fact]
     public void Reads_a_linear_designer_flow_saved_with_older_namespaces()
     {
@@ -177,8 +175,6 @@ public sealed class BpfTests
             foreach (var inner in Steps(child!)) yield return inner;
         }
     }
-
-    // ── Planning and applying ────────────────────────────────────────────────
 
     [Fact]
     public async Task Creates_an_active_flow_turns_flows_on_for_the_table_and_adds_the_progress_table_to_the_solution()

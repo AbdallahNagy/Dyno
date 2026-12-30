@@ -170,8 +170,6 @@ public static class McpConnector
             }
         }
 
-        // ── Message handling ─────────────────────────────────────────────────
-
         private async Task HandleInitializeAsync(JsonObject message)
         {
             // Held throughout so the poller cannot start a second session while this one is being made.
@@ -272,8 +270,6 @@ public static class McpConnector
             };
             WriteResult(message["id"], result);
         }
-
-        // ── Connection state ─────────────────────────────────────────────────
 
         private (int Port, string Token)? ReadEndpoint() => McpDiscovery.TryRead(_discoveryPath);
 
@@ -386,8 +382,6 @@ public static class McpConnector
             }
             catch (OperationCanceledException) { }
         }
-
-        // ── HTTP ─────────────────────────────────────────────────────────────
 
         private static HttpRequestMessage NewRequest(HttpMethod method, (int Port, string Token) endpoint, string? sessionId, string accept)
         {
@@ -580,8 +574,6 @@ public static class McpConnector
                 }
             }
         }
-
-        // ── Output ───────────────────────────────────────────────────────────
 
         /// <summary>Writes a JSON-RPC message as one line. Text that is not JSON is dropped so stdout stays clean.</summary>
         private void WriteRaw(string json)

@@ -18,10 +18,10 @@ public sealed record ImportOptions(
 /// <summary>
 /// Solution export and import on both deployment types, with one code path. Import always runs as ExecuteAsync and
 /// is polled through asyncoperation and importjob. Export uses ExportSolutionAsync where it works (online) and the
-/// synchronous ExportSolution otherwise; the caller's token bounds how long either may take.
+/// synchronous ExportSolution otherwise; the caller's token bounds how long either may take. Polls go through
+/// <see cref="RetryPolicy"/>, so a throttled poll during a long online import waits instead of failing the call
+/// while the import keeps running.
 /// </summary>
-/// Polls go through <see cref="RetryPolicy"/>, so a throttled poll during a long online import waits instead of
-/// failing the call while the import keeps running.
 public sealed class AsyncJobs(
     IAgentClient client,
     Func<TimeSpan, CancellationToken, Task>? delay = null,
@@ -79,7 +79,6 @@ public sealed class AsyncJobs(
         return new ImportOutcome(status.Succeeded, importJobId, started.AsyncJobId, job.Progress, message);
     }
 
-    /// <summary>Polls an asyncoperation until it completes or the token ends the wait.</summary>
     public async Task<AsyncJobStatus> WaitAsync(Guid operationId, Func<Task>? onPoll, CancellationToken ct)
     {
         while (true)
@@ -153,7 +152,6 @@ public sealed class AsyncJobs(
     }
 }
 
-/// <summary>Reads the first failure out of an import job's data XML.</summary>
 public static class ImportJobLog
 {
     public static string? FirstError(string? data)

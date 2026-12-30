@@ -251,8 +251,6 @@ public sealed class TranslatorSolutionTests
         Assert.NotEmpty(global);
     }
 
-    // ── Apply into a solution ────────────────────────────────────────────────
-
     private static ApplyRowDto Row(LabelKeyDto key, params (int Lcid, string Text)[] labels) =>
         new() { Key = key, Labels = labels.ToDictionary(label => label.Lcid, label => label.Text) };
 

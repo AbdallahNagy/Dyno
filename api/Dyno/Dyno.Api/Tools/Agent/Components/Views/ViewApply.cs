@@ -147,8 +147,6 @@ public static partial class ViewXml
     public static string NewLayout(int objectTypeCode, string primaryId, string? primaryName) =>
         $"<grid name=\"resultset\" object=\"{objectTypeCode}\" jump=\"{primaryName ?? primaryId}\" select=\"1\" icon=\"1\" preview=\"1\"><row name=\"result\" id=\"{primaryId}\"></row></grid>";
 
-    // ── Reading ──────────────────────────────────────────────────────────────
-
     public static List<ViewColumn> Columns(XDocument layout) =>
         layout.Descendants("row").FirstOrDefault()?.Elements("cell")
             .Select(cell => new ViewColumn { Name = (string?)cell.Attribute("name") ?? "", Width = (int?)cell.Attribute("width") })
@@ -189,8 +187,6 @@ public static partial class ViewXml
 
     private static bool IsFind(XElement filter) => (string?)filter.Attribute("isquickfindfields") == "1";
 
-    // ── Comparing ────────────────────────────────────────────────────────────
-
     public static string Key(IEnumerable<ViewColumn> columns) =>
         string.Join(",", columns.Select(c => $"{c.Name.ToLowerInvariant()}:{c.Width ?? DefaultWidth}"));
 
@@ -201,8 +197,6 @@ public static partial class ViewXml
         ? ""
         : $"{(filter.Type == FilterType.Or ? "or" : "and")}:" + string.Join(";", filter.Conditions.Select(c =>
             $"{c.Column.ToLowerInvariant()} {c.Operator} {c.Value}{(c.Values is null ? "" : "[" + string.Join("|", c.Values) + "]")}"));
-
-    // ── Editing ──────────────────────────────────────────────────────────────
 
     public static void SetColumns(XDocument layout, XDocument fetch, IReadOnlyList<ViewColumn> columns)
     {

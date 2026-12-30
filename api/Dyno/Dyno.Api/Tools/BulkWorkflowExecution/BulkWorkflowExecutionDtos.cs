@@ -74,7 +74,6 @@ public sealed class RunDto
     public string? Message { get; init; }
 }
 
-/// <summary>Everything a run needs once validation has passed.</summary>
 public sealed class PreparedRun
 {
     public required Guid WorkflowId { get; init; }

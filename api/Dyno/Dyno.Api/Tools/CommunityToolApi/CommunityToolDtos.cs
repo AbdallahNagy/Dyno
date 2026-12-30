@@ -5,8 +5,6 @@ namespace Dyno.Api.Tools.CommunityToolApi;
 
 // Shapes match packages/sdk/src/protocol.ts. Values use the tagged encoding of CommunityToolValueCodec.
 
-// ── Requests ─────────────────────────────────────────────────────────────────
-
 public sealed record RetrieveRecordRequest(string? Table, string? Id, IReadOnlyList<string>? Columns);
 
 public sealed record FetchRecordsRequest(string? FetchXml, int? Page, string? PagingCookie, int? PageSize);
@@ -26,8 +24,6 @@ public sealed record ExecuteMessageRequest(string? Message, Dictionary<string, J
 public sealed record BatchOperationDto(string? Op, string? Table, string? Id, Dictionary<string, JsonElement>? Values);
 
 public sealed record BatchRequest(IReadOnlyList<BatchOperationDto>? Operations, bool ContinueOnError);
-
-// ── Responses ────────────────────────────────────────────────────────────────
 
 public sealed record DataRecordDto(
     string LogicalName,

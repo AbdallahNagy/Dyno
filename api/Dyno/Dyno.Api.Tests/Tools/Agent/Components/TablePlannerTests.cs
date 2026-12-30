@@ -49,8 +49,6 @@ public sealed class TablePlannerTests
         new() { SchemaName = "new_Photo", Type = ColumnType.Image, DisplayName = "Photo" },
     ];
 
-    // ── A new table ──────────────────────────────────────────────────────────
-
     [Fact]
     public async Task A_new_table_plans_the_table_then_each_column_in_spec_order()
     {
@@ -190,8 +188,6 @@ public sealed class TablePlannerTests
         var longer = Spec(columns: [new ColumnDefinition { SchemaName = "new_Code", Type = ColumnType.Text, DisplayName = "Code", MaxLength = 21, Format = TextFormat.Url, RequiredLevel = RequiredLevel.Required }]);
         Assert.NotEqual((await world.PlanAsync(longer)).Hash, (await world.PlanAsync(Spec(columns: [EveryType()[0]]))).Hash);
     }
-
-    // ── Existing tables and columns ──────────────────────────────────────────
 
     [Fact]
     public async Task Columns_the_spec_leaves_out_are_never_removed()
@@ -420,8 +416,6 @@ public sealed class TablePlannerTests
         Assert.Equal((false, true, true, true, true), (described.Table.AccessTeams, described.Table.QuickCreate, described.Table.DuplicateDetection, described.Table.Connections, described.Table.Queues));
     }
 
-    // ── Status reasons ───────────────────────────────────────────────────────
-
     private static TableApplySpec Approvals(bool? enforce = true) => Spec(new TableDefinition
     {
         SchemaName = "new_Project",
@@ -551,8 +545,6 @@ public sealed class TablePlannerTests
         Assert.Contains("only custom tables and Case do", step.Reason);
     }
 
-    // ── Choices ──────────────────────────────────────────────────────────────
-
     [Fact]
     public async Task Options_are_matched_by_value_or_label_and_new_ones_take_the_next_free_prefix_value()
     {
@@ -619,8 +611,6 @@ public sealed class TablePlannerTests
         var step = Assert.Single(plan.Steps);
         Assert.Equal((PlanStepKind.Blocked, "Global choice new_nothing does not exist. Create it first."), (step.Kind, step.Reason));
     }
-
-    // ── What cannot change ───────────────────────────────────────────────────
 
     [Fact]
     public async Task Immutable_properties_plan_as_blocked_steps_with_the_reason()
@@ -692,8 +682,6 @@ public sealed class TablePlannerTests
         Assert.Equal(["new_budget", "new_later"], result.Remaining.Steps.Select(s => s.Target));
     }
 
-    // ── Managed components ───────────────────────────────────────────────────
-
     [Fact]
     public async Task A_managed_table_that_is_not_customizable_blocks_every_change()
     {
@@ -739,8 +727,6 @@ public sealed class TablePlannerTests
         Assert.Equal("max length 10 → 20", plan.Steps[1].Detail);
     }
 
-    // ── Capabilities ─────────────────────────────────────────────────────────
-
     [Fact]
     public async Task Without_file_storage_file_and_image_columns_are_unsupported_and_the_rest_still_plans()
     {
@@ -754,8 +740,6 @@ public sealed class TablePlannerTests
         Assert.Contains("file storage", plan.Steps[1].Reason);
         Assert.Contains("note attachments", plan.Steps[1].Route);
     }
-
-    // ── Relationships and keys ───────────────────────────────────────────────
 
     [Fact]
     public async Task Lookups_need_their_target_and_may_point_to_the_new_table_itself()
@@ -925,8 +909,6 @@ public sealed class TablePlannerTests
         Assert.True(plan.IsEmpty);
         Assert.Contains("still being built", Assert.Single(plan.Warnings));
     }
-
-    // ── Spec rules ───────────────────────────────────────────────────────────
 
     [Theory]
     [InlineData("""{"schemaName":"new_A","type":"integer","maxLength":5}""", "maxLength is only for text and memo columns")]
