@@ -56,16 +56,9 @@ export function FieldPicker({
           group: "Related tables",
         }))
       : [];
-    const legacy =
-      value?.kind === "related" ? [{ value: "legacy-related", label: legacyFieldLabel(value) }] : [];
-    return [...legacy, ...fieldOptions, ...relationshipOptions];
-  }, [allowRelationships, fields, sortedFields, sortedRelationships, tables, value]);
-  const selectedValue =
-    value?.kind === "root"
-      ? `field:${value.field}`
-      : value?.kind === "related"
-        ? "legacy-related"
-        : "";
+    return [...fieldOptions, ...relationshipOptions];
+  }, [allowRelationships, fields, sortedFields, sortedRelationships, tables]);
+  const selectedValue = value?.kind === "root" ? `field:${value.field}` : "";
 
   return (
     <Combobox
@@ -102,10 +95,4 @@ function relationshipLabel(
   const target = tables.find((table) => table.logicalName === relationship.targetEntity);
   const lookup = fields.find((field) => field.logicalName === relationship.sourceAttribute);
   return `${lookup?.displayName ?? relationship.sourceAttribute} > ${target?.displayName ?? relationship.targetEntity}`;
-}
-
-function legacyFieldLabel(value: Extract<FieldReference, { kind: "related" }>): string {
-  const path = value.path.map((segment) => segment.label ?? segment.targetEntity);
-  path.push(value.fieldMetadata?.displayName ?? value.field);
-  return path.join(" > ");
 }

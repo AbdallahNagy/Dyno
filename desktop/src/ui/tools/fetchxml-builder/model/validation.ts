@@ -1,6 +1,6 @@
 import type { FilterGroup, FilterNode } from "./types.ts";
 import { NO_VALUE_OPERATORS } from "./operators.ts";
-import { getConditionScope, getFieldReference } from "./fetchxml.ts";
+import { getFieldReference } from "./fetchxml.ts";
 
 export interface ValidationError {
   nodeId: string;
@@ -37,18 +37,6 @@ export function validateTree(root: FilterGroup): ValidationError[] {
             message: "Related table filters can only be added to AND groups.",
           });
         }
-        const scopes = new Set<string>();
-        for (const child of node.children) {
-          if (child.kind === "condition") {
-            scopes.add(getConditionScope(child));
-          }
-        }
-        if (scopes.size > 1) {
-          errors.push({
-            nodeId: node.id,
-            message: "OR groups can only combine conditions from the same table path.",
-          });
-        }
       }
       for (const child of node.children) walk(child);
     } else if (node.kind === "relationship") {
@@ -57,9 +45,6 @@ export function validateTree(root: FilterGroup): ValidationError[] {
       const fieldRef = getFieldReference(node);
       if (!fieldRef) {
         errors.push({ nodeId: node.id, message: "Select a field" });
-      }
-      if (fieldRef?.kind === "related" && fieldRef.path.length === 0) {
-        errors.push({ nodeId: node.id, message: "Select a relationship path" });
       }
       if (!node.operator) {
         errors.push({ nodeId: node.id, message: "Select an operator" });

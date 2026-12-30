@@ -13,7 +13,6 @@ const ADD_COLUMN_KEY = "__add-column";
 interface ResultsGridProps {
   result: FetchResult | null;
   isLoading: boolean;
-  error: string | null;
   page: number;
   onPageChange: (page: number) => void;
   fieldMeta?: FieldMetadata[];
@@ -28,7 +27,6 @@ interface ResultsGridProps {
 export function ResultsGrid({
   result,
   isLoading,
-  error,
   page,
   onPageChange,
   fieldMeta,
@@ -55,14 +53,6 @@ export function ResultsGrid({
     return (
       <div className="flex items-center gap-2 text-fg-muted text-sm p-4">
         <Spinner size={16} /> Running query…
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="text-sm text-danger bg-danger-soft border border-danger rounded-sm px-4 py-3">
-        {error}
       </div>
     );
   }

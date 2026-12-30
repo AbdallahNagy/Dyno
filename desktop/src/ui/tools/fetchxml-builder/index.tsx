@@ -407,7 +407,6 @@ function FetchXmlBuilderPage() {
               <ResultsGrid
                 result={resultData}
                 isLoading={isPending}
-                error={null}
                 page={page}
                 onPageChange={handlePageChange}
                 fieldMeta={fields ?? []}

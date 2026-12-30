@@ -46,13 +46,8 @@ export function ConditionNode({
   actions,
 }: ConditionNodeProps) {
   const field =
-    condition.fieldRef?.kind === "related"
-      ? condition.fieldRef.fieldMetadata ?? null
-      : fields.find((f) => f.logicalName === (condition.fieldRef?.kind === "root" ? condition.fieldRef.field : condition.field)) ?? null;
-  const recordTarget =
-    condition.fieldRef?.kind === "related"
-      ? condition.fieldRef.path[condition.fieldRef.path.length - 1]?.targetEntity ?? rootEntity.logicalName
-      : rootEntity.logicalName;
+    fields.find((f) => f.logicalName === (condition.fieldRef?.kind === "root" ? condition.fieldRef.field : condition.field)) ?? null;
+  const recordTarget = rootEntity.logicalName;
   const nodeErrors = errors.filter((e) => e.nodeId === condition.id);
   const { dragId, beginDrag, endDrag } = useDrag();
   const isDragging = dragId === condition.id;

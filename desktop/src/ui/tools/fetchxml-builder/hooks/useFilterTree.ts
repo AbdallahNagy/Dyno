@@ -232,7 +232,7 @@ function reducer(state: FilterGroup, action: Action): FilterGroup {
         patch.lookupTarget = undefined;
       }
       if (patch.fieldRef !== undefined) {
-        patch.field = patch.fieldRef?.kind === "root" ? patch.fieldRef.field : null;
+        patch.field = patch.fieldRef?.field ?? null;
         patch.operator = null as unknown as Operator;
         patch.value = undefined;
         patch.valueLabels = undefined;
