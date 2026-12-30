@@ -3,13 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { McpStatusInfo } from "../../src/ui/platform/desktopBridge";
 import { ConnectionsProvider } from "../../src/ui/shared/connections";
-import { AgentsContext } from "../../src/ui/shell/agents/AgentsContext";
 import { useSettings } from "../../src/ui/shell/settings/SettingsContext";
 import { SettingsProvider } from "../../src/ui/shell/settings/SettingsProvider";
 import { UpdateProvider } from "../../src/ui/shell/layout/UpdateProvider";
 import type { ConnectionSummary } from "../../src/ui/shared/connections";
 import { renderWithProviders } from "../support/render";
-import { useContext } from "react";
 
 const OFF: McpStatusInfo = {
   enabled: false,
@@ -31,8 +29,8 @@ const OFF: McpStatusInfo = {
 };
 
 function OpenButton() {
-  const { openAgents } = useContext(AgentsContext);
-  return <button onClick={openAgents}>open agents</button>;
+  const { openSettings } = useSettings();
+  return <button onClick={() => openSettings("agents")}>open agents</button>;
 }
 
 function OpenSettingsButton() {

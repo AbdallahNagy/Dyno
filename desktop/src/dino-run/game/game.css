@@ -75,38 +75,6 @@ button.primary:hover {
 .app.is-loading {
   visibility: hidden;
 }
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-}
-.bar .push {
-  margin-left: auto;
-}
-.seg {
-  display: inline-flex;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  overflow: hidden;
-}
-.seg button {
-  border: 0;
-  border-radius: 0;
-  background: var(--surface);
-  color: var(--muted);
-  padding: 3px 10px;
-}
-.seg button + button {
-  border-left: 1px solid var(--line);
-}
-.seg button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent-text) 16%, var(--surface));
-  color: var(--fg-strong);
-}
-.seg button:focus-visible {
-  outline-offset: -2px;
-}
 .lbl {
   color: var(--muted);
   font-size: 12px;
