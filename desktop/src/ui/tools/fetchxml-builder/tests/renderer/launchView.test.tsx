@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { legacyConnection } from "../../../../../../test/support/desktopBridge";
 
 import { ConnectionsProvider } from "../../../../shared/connections";
+import { StatusBarProvider, useStatusItems } from "../../../../shared/status";
 import ToolHost from "../../../../shell/tool-runtime/ToolHost";
 import { fetchXmlBuilderTool } from "../../tool";
 import { httpServer } from "../../../../../../test/support/httpServer";
@@ -103,19 +104,33 @@ class TestResizeObserver {
 beforeAll(() => vi.stubGlobal("ResizeObserver", TestResizeObserver));
 afterAll(() => vi.unstubAllGlobals());
 
+function StatusItemsProbe() {
+  const items = useStatusItems();
+  return (
+    <output aria-label="tool statuses">
+      {items.map((item) => (
+        <span key={item.id}>{item.content}</span>
+      ))}
+    </output>
+  );
+}
+
 function renderLaunched(view?: { id: string; kind: "system" | "personal" }) {
   return renderWithProviders(
     <ConnectionsProvider>
-      <ToolHost
-        tab={{
-          id: "fetchxml-builder-launch",
-          toolId: "fetchxml-builder",
-          title: "FetchXML Builder",
-          connectionId: connection.id,
-          launch: view ? { table: "account", view } : { table: "account" },
-        }}
-        definition={fetchXmlBuilderTool}
-      />
+      <StatusBarProvider>
+        <ToolHost
+          tab={{
+            id: "fetchxml-builder-launch",
+            toolId: "fetchxml-builder",
+            title: "FetchXML Builder",
+            connectionId: connection.id,
+            launch: view ? { table: "account", view } : { table: "account" },
+          }}
+          definition={fetchXmlBuilderTool}
+        />
+        <StatusItemsProbe />
+      </StatusBarProvider>
     </ConnectionsProvider>,
     { bridgeOverrides: toolBridge },
   );
@@ -133,6 +148,7 @@ describe("FetchXML Builder launched view", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "View" })).toHaveValue(viewId));
     expect(screen.getByRole("button", { name: "Columns" })).toHaveTextContent("2 columns");
     expect(screen.getByText("Run a query to see results.")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "tool statuses" })).toBeEmptyDOMElement();
   });
 
   it("keeps the table and says when the view is missing", async () => {

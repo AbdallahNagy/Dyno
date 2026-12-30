@@ -226,7 +226,7 @@ function PluginRegistrationPage() {
   });
 
   return (
-    <ToolSurface className="gap-4">
+    <ToolSurface bleed className="gap-4">
       <ToolHeader
         search={search}
         onSearchChange={setSearch}

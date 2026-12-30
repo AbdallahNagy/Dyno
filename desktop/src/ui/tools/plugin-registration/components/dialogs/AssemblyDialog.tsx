@@ -192,7 +192,7 @@ function InspectionPreview({
         <dt className="text-fg-muted">Version</dt>
         <dd>
           {registeredVersion
-            ? `${registeredVersion} → ${inspection.identity.version}`
+            ? `${registeredVersion} to ${inspection.identity.version}`
             : inspection.identity.version}
         </dd>
         <dt className="text-fg-muted">Public key token</dt>

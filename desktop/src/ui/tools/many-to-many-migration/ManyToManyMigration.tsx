@@ -217,7 +217,7 @@ function ManyToManyMigrationPage() {
     .filter((row) => row !== null);
 
   return (
-    <ToolSurface className="gap-4">
+    <ToolSurface bleed className="gap-4">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <ConnectionsBar
           connections={connections}
