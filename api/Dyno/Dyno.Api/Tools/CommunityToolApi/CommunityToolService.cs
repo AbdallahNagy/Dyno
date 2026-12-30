@@ -25,8 +25,6 @@ public sealed partial class CommunityToolService(ICommunityToolClient client)
     /// <summary>Messages that can carry other requests past the host's permission check.</summary>
     private static readonly HashSet<string> WrapperMessages = new(["ExecuteMultiple", "ExecuteTransaction", "ExecuteAsync"], StringComparer.OrdinalIgnoreCase);
 
-    // ── Data ─────────────────────────────────────────────────────────────────
-
     public Task<CommunityToolResult<DataRecordDto>> RetrieveAsync(RetrieveRecordRequest request, CancellationToken cancellationToken) =>
         Run(async () =>
         {
@@ -161,8 +159,6 @@ public sealed partial class CommunityToolService(ICommunityToolClient client)
             return new BatchResultDto(results);
         });
 
-    // ── Metadata ─────────────────────────────────────────────────────────────
-
     public Task<CommunityToolResult<IReadOnlyList<TableInfoDto>>> GetTablesAsync(CancellationToken cancellationToken) =>
         Run<IReadOnlyList<TableInfoDto>>(
             async () => AttributeExplorerMapper.Tables(await client.RetrieveAllTablesAsync(cancellationToken))
@@ -235,8 +231,6 @@ public sealed partial class CommunityToolService(ICommunityToolClient client)
                 };
             },
             metadata: true);
-
-    // ── Helpers ──────────────────────────────────────────────────────────────
 
     private static async Task<CommunityToolResult<T>> Run<T>(Func<Task<T>> action, bool metadata = false)
     {

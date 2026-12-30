@@ -47,8 +47,6 @@ public static class BpfXaml
     private static readonly XNamespace Mcwo = $"clr-namespace:Microsoft.Crm.Workflow.ObjectModel;assembly=Microsoft.Crm, {Version}";
     private const string ObjectModel = ":#Microsoft.Crm.Workflow.ObjectModel";
 
-    // ── Reading ──────────────────────────────────────────────────────────────
-
     /// <summary>
     /// The stages of a flow. Elements are matched by local name and activity class, so XAML saved by older versions
     /// (Version=7.0.0.0 namespaces) reads the same.
@@ -274,8 +272,6 @@ public static class BpfXaml
     private static string? DisplayName(XElement element) =>
         (string?)element.Attribute("DisplayName") is { } display && display.IndexOf(':') is var colon and >= 0 ? display[(colon + 1)..].Trim() : null;
 
-    // ── Writing ──────────────────────────────────────────────────────────────
-
     /// <summary>The XAML of a linear flow on one table, numbered as the designer numbers its steps.</summary>
     public static string Write(Guid workflowId, string table, IReadOnlyList<BpfStageModel> stages, int language)
     {
@@ -419,8 +415,6 @@ public static class BpfXaml
         };
         return root.ToJsonString();
     }
-
-    // ── Branches ─────────────────────────────────────────────────────────────
 
     /// <summary>The ConditionSequence of a stage's branches, laid out as the designer saves it.</summary>
     private static XElement Condition(BpfStageModel stage, string table, Numbers numbers)

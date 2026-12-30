@@ -57,7 +57,6 @@ public sealed class PlanStep
 
     public PlanStepKind Kind { get; init; } = PlanStepKind.Run;
 
-    /// <summary>Why an unsupported or blocked step cannot run.</summary>
     public string? Reason { get; init; }
 
     /// <summary>For an unsupported step: what works on this environment instead.</summary>

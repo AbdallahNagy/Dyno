@@ -22,8 +22,6 @@ public static class CommunityToolValueCodec
         "OptionSetValueCollection", "EntityReferenceCollection", "Entity", "EntityCollection",
     ];
 
-    // ── JSON -> SDK ──────────────────────────────────────────────────────────
-
     /// <summary>Decodes one value. <paramref name="path"/> names it in error messages.</summary>
     public static object? Decode(JsonElement value, string path) =>
         value.ValueKind switch
@@ -270,8 +268,6 @@ public static class CommunityToolValueCodec
 
     private static CommunityToolValueException Invalid(string path, string message) =>
         new($"{path}: {message}");
-
-    // ── SDK -> JSON ──────────────────────────────────────────────────────────
 
     /// <summary>
     /// Encodes one SDK value into a JSON-serializable value. Unknown types become their ToString().

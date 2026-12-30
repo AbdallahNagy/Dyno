@@ -94,8 +94,6 @@ internal sealed class RowWorld : IAgentClient
     public List<OrganizationRequest> Writes =>
         Executed.Where(r => !r.RequestName.StartsWith("Retrieve", StringComparison.Ordinal)).ToList();
 
-    // ── IAgentClient ─────────────────────────────────────────────────────────
-
     public Task<OrganizationResponse> ExecuteAsync(OrganizationRequest request, CancellationToken cancellationToken)
     {
         Executed.Add(request);
@@ -359,8 +357,6 @@ internal sealed class RowWorld : IAgentClient
 
     public Task<string> WebApiAsync(HttpMethod method, string path, string? body, IReadOnlyDictionary<string, string>? headers, CancellationToken cancellationToken) =>
         throw new InvalidOperationException("The kernel never calls the Web API.");
-
-    // ── Rows ─────────────────────────────────────────────────────────────────
 
     private Guid Create(Entity entity)
     {

@@ -69,8 +69,6 @@ internal sealed class SchemaWorld
         return await kernel.ApplyAsync(spec, preview.Hash, CancellationToken.None);
     }
 
-    // ── Building a starting state ────────────────────────────────────────────
-
     public EntityMetadata AddTable(string schemaName, string display = "Project", string plural = "Projects", bool user = true, string? primary = null)
     {
         var logical = schemaName.ToLowerInvariant();
@@ -191,8 +189,6 @@ internal sealed class SchemaWorld
         Assert.NotNull(setter);
         setter.Invoke(target, [value]);
     }
-
-    // ── Dataverse ────────────────────────────────────────────────────────────
 
     private OrganizationResponse Handle(OrganizationRequest request)
     {
@@ -348,8 +344,6 @@ internal sealed class SchemaWorld
         if (update.Parameters.Contains("HasNotes")) Set(table, "HasNotes", update.HasNotes);
         if (update.Parameters.Contains("HasActivities")) Set(table, "HasActivities", update.HasActivities);
     }
-
-    // ── Solution export and import, for status reason transitions ──────────
 
     /// <summary>An unmanaged export of a solution's tables, holding each one's statuscode column as Dataverse writes it.</summary>
     private byte[] Export(string solution)

@@ -142,8 +142,6 @@ public sealed class RolePlanner : IComponentPlanner<RoleApplySpec>
     private static async Task<bool> HasDescriptionAsync(PlanContext context, CancellationToken ct) =>
         (await context.Metadata.TableAsync("role", ct))?.Attributes is not { } columns || columns.Any(c => c.LogicalName == "description");
 
-    // ── Role ─────────────────────────────────────────────────────────────────
-
     private static async Task PlanRoleAsync(RoleSpec spec, PlanContext context, List<PlanStep> steps, List<string> locks, List<string> warnings, CancellationToken ct)
     {
         var client = context.Client;
@@ -394,8 +392,6 @@ public sealed class RolePlanner : IComponentPlanner<RoleApplySpec>
         return wanted;
     }
 
-    // ── Field security profiles ──────────────────────────────────────────────
-
     private static async Task PlanProfileAsync(FieldSecurityProfileSpec spec, PlanContext context, List<PlanStep> steps, List<string> locks, CancellationToken ct)
     {
         var client = context.Client;
@@ -547,8 +543,6 @@ public sealed class RolePlanner : IComponentPlanner<RoleApplySpec>
             RelatedEntities = [new EntityReference(table, principal.Id)],
         },
     };
-
-    // ── Lookups ──────────────────────────────────────────────────────────────
 
     private sealed record Principal(Guid Id, string Name, Guid BusinessUnitId);
 

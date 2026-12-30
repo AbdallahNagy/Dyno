@@ -310,8 +310,6 @@ public sealed class TranslatorApply(ITranslatorClient client, ITranslatorDelay d
             Message = message,
         });
 
-    // ── Planning ─────────────────────────────────────────────────────────────
-
     public async Task<ApplyPlan> PlanAsync(IReadOnlyList<ApplyRowDto> rows, CancellationToken cancellationToken)
     {
         var units = new List<WriteUnit>();

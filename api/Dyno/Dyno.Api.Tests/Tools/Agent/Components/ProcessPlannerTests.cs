@@ -303,8 +303,6 @@ public sealed class ProcessPlannerTests
         Assert.Empty((await PlanAsync(Spec(update, mode: ProcessMode.Background))).Steps);
     }
 
-    // ── The import Dataverse runs ────────────────────────────────────────────
-
     private string? failImport;
 
     private OrganizationResponse? Import(OrganizationRequest request)

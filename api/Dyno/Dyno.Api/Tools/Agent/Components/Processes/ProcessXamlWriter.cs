@@ -168,8 +168,6 @@ public sealed class ProcessXamlWriter
         return [Keep(step.Keep!, where)];
     }
 
-    // ── Records ──────────────────────────────────────────────────────────────
-
     /// <summary>The InputEntities key and table of primary or a lookup on the primary record.</summary>
     private (string Key, string Table) Record(string? record, string where)
     {
@@ -371,8 +369,6 @@ public sealed class ProcessXamlWriter
             ? new XElement(element)
             : throw Invalid($"{where}.keep: the process has no step {id}. keep only names steps inspect_solution returned for this process.");
 
-    // ── Conditions ───────────────────────────────────────────────────────────
-
     private XElement Condition(ProcessIf branch, string? label, string where)
     {
         var name = StepName("Condition");
@@ -523,8 +519,6 @@ public sealed class ProcessXamlWriter
         return Literal(scope, value, kind, where, inCondition: true);
     }
 
-    // ── Values ───────────────────────────────────────────────────────────────
-
     private void SetValues(Scope scope, Dictionary<string, JsonElement> values, string table, string temp, string where)
     {
         foreach (var (column, json) in values)
@@ -643,8 +637,6 @@ public sealed class ProcessXamlWriter
             _ => $"{where}: a literal {kind} value is not supported yet; copy it from a column instead.",
         });
     }
-
-    // ── XAML building blocks ─────────────────────────────────────────────────
 
     private readonly record struct TargetType(string? Type, bool Omitted)
     {

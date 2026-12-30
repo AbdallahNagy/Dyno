@@ -209,8 +209,6 @@ public static class BusinessRules
     private const string TempEntity = "[CreatedEntities(\"primaryEntity#Temp\")]";
     private const string Recommendation = "RECOMMENDATION";
 
-    // ── Rows ─────────────────────────────────────────────────────────────────
-
     public static async Task<List<BusinessRuleRow>> ReadAsync(IAgentClient client, string table, CancellationToken ct)
     {
         var query = new QueryExpression("workflow")
@@ -403,8 +401,6 @@ public static class BusinessRules
         RuleKind.Lookup => $"{value.Table} '{(string.IsNullOrEmpty(value.Name) ? value.Literal : value.Name)}'",
         _ => value?.Literal ?? "",
     };
-
-    // ── Reading ──────────────────────────────────────────────────────────────
 
     public static RuleReading Read(string xaml)
     {
@@ -764,8 +760,6 @@ public static class BusinessRules
     private static string? Argument(XElement element, string key) =>
         element.Elements().FirstOrDefault(e => e.Name.LocalName == "ActivityReference.Arguments")?.Elements().FirstOrDefault(a => Key(a) == key)?.Value;
 
-    // ── Step numbers ─────────────────────────────────────────────────────────
-
     /// <summary>
     /// The step number of each action, counted through the rule: a recommendation's own composite takes the number
     /// after it, and its actions the numbers after that. Labels and notification ids are made from these numbers.
@@ -786,8 +780,6 @@ public static class BusinessRules
     }
 
     private static bool IsMessage(RuleAction action) => action.Kind is BusinessRuleActionKind.ShowError or BusinessRuleActionKind.Recommend;
-
-    // ── Writing ──────────────────────────────────────────────────────────────
 
     /// <summary>The XAML the designer saves for these branches.</summary>
     public static string Write(Guid id, string table, IReadOnlyList<RuleBranch> branches, int language = 1033)
@@ -1112,8 +1104,6 @@ public static class BusinessRules
         yield return new(XNamespace.Xmlns + "x", Xns.X.NamespaceName);
     }
 
-    // ── The form script ──────────────────────────────────────────────────────
-
     /// <summary>
     /// The client data: the labels of the rule's messages and the script forms run, as the designer writes them.
     /// Variables are numbered in the order the designer numbers them: the columns, then what each branch needs in
@@ -1354,8 +1344,6 @@ public static class BusinessRules
 
         return builder.Append('\'').ToString();
     }
-
-    // ── From the spec ────────────────────────────────────────────────────────
 
     /// <summary>The branches a spec asks for, checked against the table's columns.</summary>
     public static List<RuleBranch> Branches(BusinessRuleDefinition rule, Func<string, RuleColumn> column)

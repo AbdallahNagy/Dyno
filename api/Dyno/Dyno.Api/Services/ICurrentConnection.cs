@@ -3,15 +3,6 @@ using Dyno.Api.Utils;
 
 namespace Dyno.Api.Services;
 
-/// <summary>
-/// Per-request abstraction over the caller's Dataverse connection.
-///
-/// Today the implementation reads token + environment URL out of
-/// <c>HttpContext.Items</c> (populated by <see cref="Filters.DataverseContextFilter"/>).
-/// This indirection exists so v2 third-party tool endpoints, loaded into the
-/// same sidecar process, can depend on a stable scoped service instead of
-/// knowing about specific request headers.
-/// </summary>
 public interface ICurrentConnection
 {
     DataverseConnectionContext Context { get; }

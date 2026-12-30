@@ -105,8 +105,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             if (solution.CheckSchemaName(schemaName) is { } problem) throw new AgentProblemException(problem);
         }
 
-        // ── Table ────────────────────────────────────────────────────────────
-
         public void NewTable()
         {
             var definition = spec.Table;
@@ -278,8 +276,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             if (definition.PrimaryName is { } primary) PrimaryName(primary, existing);
         }
 
-        // ── Duplicate detection rules ────────────────────────────────────────
-
         public async Task DuplicateRulesAsync(List<DuplicateRuleDefinition> rules, CancellationToken ct)
         {
             var existing = current is null ? [] : await Tables.DuplicateRules.ReadAsync(context.Client, table, ct);
@@ -432,8 +428,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             }
         }
 
-        // ── Business rules ───────────────────────────────────────────────────
-
         public async Task BusinessRulesAsync(List<BusinessRuleDefinition> rules, CancellationToken ct)
         {
             var existing = current is null ? [] : await Tables.BusinessRules.ReadAsync(context.Client, table, ct);
@@ -570,8 +564,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             var lookupTargets = attribute is LookupAttributeMetadata lookup ? lookup.Targets?.ToList() : null;
             return new RuleColumn(true, Tables.BusinessRules.KindOf(attribute), options, lookupTargets);
         }
-
-        // ── Status reasons ───────────────────────────────────────────────────
 
         public void StatusReasons()
         {
@@ -737,8 +729,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             };
             UpdateColumn(column, attribute);
         }
-
-        // ── Columns ──────────────────────────────────────────────────────────
 
         public async Task ColumnAsync(ColumnDefinition column, int index, CancellationToken ct)
         {
@@ -1381,8 +1371,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             }
         }
 
-        // ── Many-to-many relationships ───────────────────────────────────────
-
         public async Task ManyToManyAsync(ManyToManyDefinition relationship, CancellationToken ct)
         {
             var name = relationship.SchemaName;
@@ -1436,8 +1424,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             Group = AssociatedMenuGroup.Details,
             Order = PolymorphicLookupRules.DefaultMenuOrder,
         };
-
-        // ── Keys ─────────────────────────────────────────────────────────────
 
         public void Key(KeyDefinition key, TablePlanner planner)
         {
@@ -1509,8 +1495,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                 },
             });
         }
-
-        // ── Managed components ───────────────────────────────────────────────
 
         /// <summary>Turns every step from <paramref name="start"/> on into a blocked step with <paramref name="reason"/>.</summary>
         private void BlockFrom(int start, string reason)

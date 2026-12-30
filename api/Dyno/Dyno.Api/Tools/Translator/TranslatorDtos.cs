@@ -1,6 +1,5 @@
 namespace Dyno.Api.Tools.Translator;
 
-/// <summary>Component kinds the Translator grid reads and writes.</summary>
 public static class LabelKinds
 {
     public const string Table = "table";
@@ -26,7 +25,6 @@ public static class LabelKinds
     };
 }
 
-/// <summary>Which label of a component a row holds.</summary>
 public static class LabelProperties
 {
     public const string DisplayName = "DisplayName";
@@ -80,7 +78,6 @@ public sealed class LabelRowDto
     public bool BooleanSet { get; set; }
     /// <summary>Forms only: document order of the tab or section within its form.</summary>
     public int? Position { get; set; }
-    /// <summary>Set when the row cannot be edited, with the reason.</summary>
     public string? ReadOnlyReason { get; set; }
     /// <summary>Label text per LCID. Languages with no label are left out.</summary>
     public Dictionary<int, string> Labels { get; set; } = [];
@@ -192,12 +189,10 @@ public sealed class TranslatorJobDto
 
 public static class SolutionStatuses
 {
-    /// <summary>The user did not ask to add components to a solution.</summary>
     public const string NotRequested = "notRequested";
     public const string Pending = "pending";
     public const string Running = "running";
     public const string Succeeded = "succeeded";
-    /// <summary>Some components were added and some failed.</summary>
     public const string Partial = "partial";
     public const string Failed = "failed";
     /// <summary>No label write succeeded, so there was nothing to add.</summary>
@@ -216,7 +211,6 @@ public sealed class SolutionResultDto
     public string Status { get; set; } = SolutionStatuses.NotRequested;
     public string? UniqueName { get; set; }
     public string? FriendlyName { get; set; }
-    /// <summary>True when the job created the solution.</summary>
     public bool Created { get; set; }
     public int Added { get; set; }
     public int Failed { get; set; }

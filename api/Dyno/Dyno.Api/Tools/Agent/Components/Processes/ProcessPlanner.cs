@@ -126,8 +126,6 @@ public sealed class ProcessPlanner(
     private static Guid NewId(string name, string table) =>
         new(MD5.HashData(Encoding.UTF8.GetBytes($"process|{table}|{name.ToLowerInvariant()}")));
 
-    // ── What the spec asks for ───────────────────────────────────────────────
-
     private static async Task<ProcessDefinition> WantedAsync(
         ProcessApplySpec spec, string name, string table, string schemaName, SolutionContext solution, Entity? row, PlanContext context, CancellationToken ct)
     {
@@ -255,8 +253,6 @@ public sealed class ProcessPlanner(
         return a.Steps.ToJsonString() == b.Steps.ToJsonString()
             && JsonSerializer.Serialize(a.Arguments) == JsonSerializer.Serialize(b.Arguments);
     }
-
-    // ── What the steps need from the environment ─────────────────────────────
 
     private static async Task<ProcessCatalog> CatalogAsync(
         ProcessApplySpec spec, string table, Microsoft.Xrm.Sdk.Metadata.EntityMetadata primary, ProcessMode mode, ProcessReading? reading, PlanContext context, CancellationToken ct)
@@ -460,8 +456,6 @@ public sealed class ProcessPlanner(
         }
     }
 
-    // ── Saving ───────────────────────────────────────────────────────────────
-
     private async Task SaveAsync(StepContext step, ProcessDefinition process, PublisherInfo publisher, Capabilities capabilities, bool wasActivated, CancellationToken ct)
     {
         var client = step.Client;
@@ -506,8 +500,6 @@ public sealed class ProcessPlanner(
             State = new OptionSetValue(activate ? 1 : 0),
             Status = new OptionSetValue(activate ? 2 : 1),
         }, ct);
-
-    // ── Reading a process back ───────────────────────────────────────────────
 
     /// <summary>
     /// The process in the shape process_apply takes (without solution), for inspect_solution kind process. Child
