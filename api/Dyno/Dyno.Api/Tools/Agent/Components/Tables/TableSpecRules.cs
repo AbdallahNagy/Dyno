@@ -179,8 +179,7 @@ public static partial class TableSpecRules
             InRange(length, 1, type == ColumnType.Memo ? MaxMemoLength : MaxTextLength, $"{at}.maxLength");
         if (column.Precision is { } precision)
         {
-            var max = type switch { ColumnType.Decimal => 10, ColumnType.Float => 5, _ => 4 };
-            InRange(precision, 0, max, $"{at}.precision");
+            InRange(precision, 0, MaxPrecision(type), $"{at}.precision");
         }
 
         if (column.MinValue is { } min && column.MaxValue is { } maxValue && min > maxValue)
@@ -313,6 +312,9 @@ public static partial class TableSpecRules
             }
         }
     }
+
+    /// <summary>The largest precision a spec may set for a decimal, float or money column.</summary>
+    internal static int MaxPrecision(ColumnType type) => type switch { ColumnType.Decimal => 10, ColumnType.Float => 5, _ => 4 };
 
     private static void LogicalName(string? value, string at)
     {

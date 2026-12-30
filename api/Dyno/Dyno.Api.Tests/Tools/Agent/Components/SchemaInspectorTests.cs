@@ -108,6 +108,17 @@ public sealed class SchemaInspectorTests
     }
 
     [Fact]
+    public void A_precision_a_spec_cannot_set_is_left_out_so_the_column_applies_back()
+    {
+        // System exchange rate columns have precision 12; table_apply takes 0 to 10 for decimals.
+        var rate = new DecimalAttributeMetadata { SchemaName = "ExchangeRate", LogicalName = "exchangerate", Precision = 12, MinValue = 0.0000000001m, MaxValue = 100000000000m };
+        var amount = new DecimalAttributeMetadata { SchemaName = "new_Amount", LogicalName = "new_amount", Precision = 4 };
+
+        Assert.Null(SchemaInspector.Describe(rate, 1033)!.Precision);
+        Assert.Equal(4, SchemaInspector.Describe(amount, 1033)!.Precision);
+    }
+
+    [Fact]
     public async Task A_global_choice_is_described_with_its_options()
     {
         var set = Options((1, "Low"), (2, "High"));
