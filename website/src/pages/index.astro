@@ -4,8 +4,8 @@ import Icon from "../components/Icon.astro";
 import DynoWordmark from "../components/DynoWordmark.astro";
 import HeroCycle from "../components/HeroCycle.astro";
 import ToolIcon from "../components/ToolIcon.astro";
-import appDark from "../assets/images/app-welcome-dark.png";
-import appLight from "../assets/images/app-welcome-light.png";
+import appDark from "../assets/images/app-dark.png";
+import appLight from "../assets/images/app-light.png";
 import lensShot from "../../../extension/store/images/3-fields.png";
 import { RELEASED_TOOLS } from "../../../desktop/src/ui/tools/publicCatalog";
 import { toolPath } from "../lib/tools";
@@ -20,15 +20,6 @@ const featured = featuredIds
   .map((id) => RELEASED_TOOLS.find((tool) => tool.id === id))
   .filter((tool) => tool !== undefined);
 const moreCount = RELEASED_TOOLS.length - featured.length;
-
-const safeguards = [
-  { title: "Reads never ask", detail: "Schema, forms, solutions, queries" },
-  { title: "Changes ask you first", detail: "Or trust a dev connection" },
-  { title: "Deletes always ask", detail: "No setting turns this off" },
-  { title: "Online and on-premises", detail: "The same tools on both" }
-];
-
-const clients = ["Claude Code", "Claude Desktop", "VS Code"];
 
 const faqs = [
   {
@@ -91,7 +82,7 @@ const localPath = (path: string) =>
   <section class="home-hero">
     <div class="home-hero-copy">
       <DynoWordmark size={84} tagline />
-      <a class="pill" href="#mcp">New: the Dyno MCP server, online and on-premises</a>
+      <a class="pill" href={localPath("/mcp/")}>New: the Dyno MCP server, online and on-premises</a>
       <h1>The last tool you need for Dataverse.</h1>
       <p class="lead">
         You already work across Dataverse, Power Platform and Dynamics 365. Dyno is the piece that
@@ -100,7 +91,7 @@ const localPath = (path: string) =>
       </p>
       <div class="hero-actions">
         <a class="button primary" href={localPath("/download")}>Download for Windows</a>
-        <a class="button secondary" href="#mcp"><Icon name="radar" class="button-icon" />Set up AI agents</a>
+        <a class="button secondary" href={localPath("/mcp/#setup")}><Icon name="radar" class="button-icon" />Set up AI agents</a>
       </div>
       <p class="fine-print">Free and open source. Runs on your machine with your own sign-in.</p>
     </div>
@@ -132,7 +123,7 @@ const localPath = (path: string) =>
         <a class="pillar-link" href="#tools">Browse all tools →</a>
       </article>
 
-      <article class="pillar pillar-mcp">
+      <article class="pillar pillar-mcp" id="mcp">
         <div class="pillar-head">
           <span class="pillar-icon"><Icon name="radar" /></span>
           <span class="pillar-kicker">2 · MCP server</span>
@@ -144,87 +135,8 @@ const localPath = (path: string) =>
           Dyno, with your sign-in and the connections you already saved. The same tools on
           Dataverse online and on-premises.
         </p>
-        <a class="pillar-link" href="#mcp">See how it works →</a>
+        <a class="pillar-link" href={localPath("/mcp/")}>See what you can ask →</a>
       </article>
-    </div>
-  </section>
-
-  <section class="band" id="mcp">
-    <div class="band-inner">
-      <div class="band-col">
-        <div>
-          <p class="eyebrow">Work agentically</p>
-          <h2>Describe the outcome. Approve the plan. Done.</h2>
-          <p class="lead">
-            Your agent says what it wants your environment to look like. Dyno reads the
-            environment, works out exactly what has to change, and shows you that plan before
-            anything runs.
-          </p>
-        </div>
-        <ol class="steps">
-          <li>
-            <span class="step-number">1</span>
-            <div>
-              <h3>Turn on the server</h3>
-              <p>Settings › Agents (MCP) in Dyno. One switch, and it stays on your machine.</p>
-            </div>
-          </li>
-          <li>
-            <span class="step-number">2</span>
-            <div>
-              <h3>Connect your client</h3>
-              <p>No token in any config file. Dyno shows the setup for your client, ready to copy.</p>
-              <div class="client-names">{clients.map((client) => <span>{client}</span>)}</div>
-            </div>
-          </li>
-          <li>
-            <span class="step-number">3</span>
-            <div>
-              <h3>Ask for what you want</h3>
-              <p>
-                Tables, columns, forms, views, plug-ins, flows, roles, solutions and records. Reads
-                run right away; changes wait for you.
-              </p>
-            </div>
-          </li>
-        </ol>
-      </div>
-
-      <div class="band-col">
-        <figure class="approval" aria-label="Example: an agent asks for a change and Dyno shows the plan first">
-          <div class="chat-bubble">
-            <small>You, in Claude Code</small>
-            Add a Priority choice to Case with Low, Normal and High, and put it on the main form.
-          </div>
-          <div class="approval-card">
-            <div class="approval-title">
-              <Icon name="shield-check" />
-              Claude Code wants to change Contoso · Dev
-            </div>
-            <ol>
-              <li>Create the global choice <code>new_priority</code> with 3 options</li>
-              <li>Add the column <code>new_priority</code> to Case</li>
-              <li>Add the field to the Case main form, General tab</li>
-              <li>Publish Case</li>
-            </ol>
-            <p class="approval-note">Goes into an unmanaged solution. Nothing runs until you approve.</p>
-            <div class="approval-actions" aria-hidden="true">
-              <span class="approval-deny">Deny</span>
-              <span class="approval-approve">Approve 4 steps</span>
-            </div>
-          </div>
-        </figure>
-        <ul class="safeguards">
-          {
-            safeguards.map((item) => (
-              <li>
-                <strong>{item.title}</strong>
-                <span>{item.detail}</span>
-              </li>
-            ))
-          }
-        </ul>
-      </div>
     </div>
   </section>
 
@@ -245,7 +157,7 @@ const localPath = (path: string) =>
         width={appLight.width}
         height={appLight.height}
         loading="lazy"
-        alt="The Dyno app open on its welcome page, with the tools in the sidebar"
+        alt="FetchXML Builder in Dyno, with filters on the left, matching accounts on the right and every tool in the sidebar"
       />
       <img
         class="theme-dark-only"
@@ -253,7 +165,7 @@ const localPath = (path: string) =>
         width={appDark.width}
         height={appDark.height}
         loading="lazy"
-        alt="The Dyno app open on its welcome page, with the tools in the sidebar"
+        alt="FetchXML Builder in Dyno, with filters on the left, matching accounts on the right and every tool in the sidebar"
       />
     </figure>
 
