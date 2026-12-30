@@ -191,6 +191,31 @@ describe("Data Migration", () => {
     ]);
   });
 
+  it("keeps the primary id first when a field is clicked the moment the fields appear", async () => {
+    const requests = mockMigrationApi();
+    renderMigration();
+    await addTarget("Migration Target");
+    const entityButton = await screen.findByRole("button", { name: /Account.*account/ });
+
+    // Runs right after the rows are in the page, before React's effects for them.
+    const clicked = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        const field = screen.queryByText("Account Name");
+        if (!field) return;
+        observer.disconnect();
+        field.click();
+        resolve();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    fireEvent.click(entityButton);
+    await waitFor(() => clicked);
+
+    fireEvent.click(await screen.findByRole("button", { name: "▶ Migrate to Migration Target" }));
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0].body).toMatchObject({ attributes: ["accountid", "name"] });
+  });
+
   it("selects and clears every field from the header checkbox, keeping the primary id", async () => {
     const requests = mockMigrationApi();
     renderMigration();
