@@ -284,8 +284,6 @@ public sealed class FormLayoutTests
         Assert.DoesNotContain(Xml(dashboard.Id).Descendants().Attributes(), a => a.Name == "IsUserDefined");
         var parameters = Xml(dashboard.Id).Descendants("control").Single(c => (string?)c.Attribute("id") == "chart").Element("parameters")!;
         Assert.Equal("Chart", (string?)parameters.Element("ChartGridMode"));
-        // Dataverse refuses IsUserDefined in a dashboard (0x8004E303).
-        Assert.DoesNotContain(Xml(dashboard.Id).Descendants(), e => e.Attribute("IsUserDefined") is not null);
         Assert.Contains(world.Writes.OfType<PublishXmlRequest>(), p => p.ParameterXml.Contains($"<dashboard>{dashboard.Id:D}</dashboard>"));
         Assert.Empty((await PlanAsync(spec)).Steps);
     }

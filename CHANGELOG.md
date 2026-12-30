@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **Selected text is readable in the dark theme.** In the FetchXML, SQL and JSON editors, selected text was almost white on a light violet background.
+- **MCP: `table_apply` accepts what `inspect_schema` returns for exchange rate columns.** `inspect_schema` returned their precision of 12, which `table_apply` refuses because it takes at most 10 for a decimal column. A precision that `table_apply` cannot set is now left out.
 
 ### Security
 
