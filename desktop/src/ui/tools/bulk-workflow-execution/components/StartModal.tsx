@@ -1,7 +1,8 @@
-import { Alert, Button, Modal } from "../../../shared/ui";
+import { Button, Modal } from "../../../shared/ui";
 import { formatCount, LARGE_RUN_THRESHOLD } from "../model/run";
 import type { WorkflowRow } from "../model/types";
 import { modeLabel } from "../model/view";
+import { ErrorLine, WarningLine } from "./Notice";
 
 export function StartModal({
   open,
@@ -41,20 +42,16 @@ export function StartModal({
         <Field label="Delay between batches" value={`${delaySeconds} s`} />
       </dl>
       {count > LARGE_RUN_THRESHOLD ? (
-        <Alert tone="warn">
-          <span className="font-semibold">Warning:</span> This queues a large number of workflow jobs. Each system job and its log use database storage.
-        </Alert>
+        <WarningLine>
+          This queues a large number of workflow jobs. Each system job and its log use database storage.
+        </WarningLine>
       ) : null}
       {realtime ? (
-        <Alert tone="warn">
-          <span className="font-semibold">Warning:</span> Real-time workflows run inside each batch, so batches are slower and can time out.
-        </Alert>
+        <WarningLine>
+          Real-time workflows run inside each batch, so batches are slower and can time out.
+        </WarningLine>
       ) : null}
-      {errorText ? (
-        <Alert tone="danger">
-          <span className="font-semibold">Error:</span> {errorText}
-        </Alert>
-      ) : null}
+      {errorText ? <ErrorLine>{errorText}</ErrorLine> : null}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>
           Cancel

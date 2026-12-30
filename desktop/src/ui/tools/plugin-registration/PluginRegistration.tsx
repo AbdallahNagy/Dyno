@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { MouseEvent } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { Spinner, ToastProvider, ToolSurface, useToast } from "../../shared/ui";
 import { useConnection, useTabConnection } from "../../shared/connections";
@@ -12,13 +13,14 @@ import { useUnregisterMutation } from "./api/useUnregisterMutation";
 import { ToolHeader } from "./components/ToolHeader";
 import { RegistrationTree } from "./components/RegistrationTree";
 import { NodeDetails } from "./components/NodeDetails";
+import { ContextMenu } from "./components/ContextMenu";
 import { ConfirmDialog } from "./components/dialogs/ConfirmDialog";
 import { StepDialog } from "./components/dialogs/StepDialog";
 import { ImageDialog } from "./components/dialogs/ImageDialog";
 import { AssemblyDialog } from "./components/dialogs/AssemblyDialog";
 import { buildCatalogTree, findNode, typeLabel, type TreeNode } from "./model/catalogTree";
 import { toRegistrationError } from "./model/apiError";
-import type { NodeAction } from "./model/nodeActions";
+import { getNodeActions, type NodeAction } from "./model/nodeActions";
 import type { AssemblyDto, CatalogDto, ImageDto, StepDto } from "./model/contracts";
 
 export default function PluginRegistration() {
@@ -55,6 +57,7 @@ function PluginRegistrationPage() {
   const [showSystem, setShowSystem] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; node: TreeNode } | null>(null);
   const [stepDialog, setStepDialog] = useState<StepDialogState | null>(null);
   const [imageDialog, setImageDialog] = useState<ImageDialogState | null>(null);
   const [assemblyDialog, setAssemblyDialog] = useState<{ assembly?: AssemblyDto } | null>(
@@ -71,6 +74,7 @@ function PluginRegistrationPage() {
   useEffect(() => {
     setExpanded(new Set());
     setSelectedId(null);
+    setMenu(null);
     setStepDialog(null);
     setImageDialog(null);
     setAssemblyDialog(null);
@@ -200,6 +204,10 @@ function PluginRegistrationPage() {
     }
   };
 
+  const openMenu = (event: MouseEvent, node: TreeNode) => {
+    setMenu({ x: event.clientX, y: event.clientY, node });
+  };
+
   let emptyMessage = "Right-click this tab and choose Change connection.";
   if (connectionId && catalogQuery.isLoading) emptyMessage = "Loading registrations…";
   else if (connectionId && catalogQuery.isError) {
@@ -244,7 +252,7 @@ function PluginRegistrationPage() {
             onToggle={toggleExpanded}
             onSelect={setSelectedId}
             onActivate={activateNode}
-            onAction={runAction}
+            onContextMenu={openMenu}
             emptyMessage={emptyMessage}
           />
         </Panel>
@@ -253,6 +261,16 @@ function PluginRegistrationPage() {
           <NodeDetails node={selectedNode} />
         </Panel>
       </Group>
+
+      {menu ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          actions={getNodeActions(menu.node)}
+          onSelect={(action) => runAction(action, menu.node)}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
 
       {stepDialog && connectionId ? (
         <StepDialog

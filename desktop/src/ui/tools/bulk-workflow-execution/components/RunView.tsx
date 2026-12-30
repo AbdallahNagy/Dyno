@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Alert, Button, DataTable, ProgressBar, Spinner } from "../../../shared/ui";
+import { Button, DataTable, ProgressBar } from "../../../shared/ui";
 import { useConnection } from "../../../shared/connections";
 import { endSummary, formatCount, formatRemaining, isEndStatus } from "../model/run";
 import type { RunError, RunState, SortState, WorkflowRow } from "../model/types";
 import { modeLabel, nextSort, sortErrors, type ErrorSortKey } from "../model/view";
+import { ErrorLine, LoadingLine } from "./Notice";
 
 export interface RunInfo {
   jobId: string;
@@ -63,10 +64,7 @@ export function RunView({
         ) : null}
 
         {collecting && !ended ? (
-          <div role="status" aria-label="Collecting record IDs…" className="flex items-center gap-2 text-sm text-fg">
-            <Spinner />
-            <span>Collecting record IDs…</span>
-          </div>
+          <LoadingLine label="Collecting record IDs…" />
         ) : run ? (
           <div className="flex flex-col gap-2">
             <ProgressBar
@@ -85,9 +83,7 @@ export function RunView({
         {run && ended ? (
           run.status === "failed" ? (
             <div className="flex flex-col gap-1">
-              <Alert tone="danger">
-                <span className="font-semibold">Error:</span> {endSummary(run)}
-              </Alert>
+              <ErrorLine>{endSummary(run)}</ErrorLine>
               <p className="text-sm text-fg">
                 {formatCount(run.succeeded)} started, {formatCount(run.failed)} errors,{" "}
                 {formatCount(Math.max(0, run.total - run.processed))} not run.

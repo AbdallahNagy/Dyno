@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Field, Input, Modal, useToast } from "../../../../shared/ui";
+import { Button, Modal, useToast } from "../../../../shared/ui";
 import { useAssemblyMutations } from "../../api/useAssemblyMutations";
 import { useCapabilities } from "../../api/useCapabilities";
 import {
@@ -11,6 +11,7 @@ import {
   type RegistrationProblem,
 } from "../../model/contracts";
 import { problemFor, toRegistrationError } from "../../model/apiError";
+import { FormField, fieldControlClass } from "./FormField";
 
 interface AssemblyDialogProps {
   open: boolean;
@@ -115,16 +116,20 @@ export function AssemblyDialog({
       busy={isPending}
       busyLabel={busyLabel}
     >
-      <Field label="Assembly" id="assembly-file" error={problemFor(problems, "assembly")}>
-        <Input
+      <FormField
+        label="Assembly"
+        htmlFor="assembly-file"
+        problem={problemFor(problems, "assembly")}
+      >
+        <input
           id="assembly-file"
           type="file"
           accept=".dll"
-          className="bg-raised"
+          className={fieldControlClass}
           disabled={isPending}
           onChange={(event) => void onFile(event.target.files)}
         />
-      </Field>
+      </FormField>
 
       {inspection ? (
         <InspectionPreview
@@ -133,7 +138,10 @@ export function AssemblyDialog({
         />
       ) : null}
 
-      <Field label="Isolation" error={problemFor(problems, "isolationMode")}>
+      <FormField
+        label="Isolation"
+        problem={problemFor(problems, "isolationMode")}
+      >
         <CapabilityRadios
           name="isolationMode"
           value={isolationMode}
@@ -143,9 +151,9 @@ export function AssemblyDialog({
           frozen={frozen}
           onChange={setIsolationMode}
         />
-      </Field>
+      </FormField>
 
-      <Field label="Source" error={problemFor(problems, "sourceType")}>
+      <FormField label="Source" problem={problemFor(problems, "sourceType")}>
         <CapabilityRadios
           name="sourceType"
           value={sourceType}
@@ -155,7 +163,7 @@ export function AssemblyDialog({
           frozen={frozen}
           onChange={setSourceType}
         />
-      </Field>
+      </FormField>
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={closeDialog} disabled={isPending}>

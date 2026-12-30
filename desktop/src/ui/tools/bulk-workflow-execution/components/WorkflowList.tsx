@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Alert, Button, DataTable, SearchInput, Spinner } from "../../../shared/ui";
+import { Button, DataTable, SearchInput } from "../../../shared/ui";
 import type { SortState, WorkflowRow } from "../model/types";
 import {
   entityLabel,
@@ -9,6 +9,7 @@ import {
   sortWorkflows,
   type WorkflowSortKey,
 } from "../model/view";
+import { ErrorLine, LoadingLine } from "./Notice";
 
 export function WorkflowList({
   workflows,
@@ -71,15 +72,10 @@ export function WorkflowList({
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-3 pb-3">
         {loading ? (
-          <div role="status" aria-label="Loading workflows" className="flex items-center gap-2 text-sm text-fg">
-            <Spinner />
-            <span>Loading workflows</span>
-          </div>
+          <LoadingLine label="Loading workflows" />
         ) : errorText ? (
           <div className="flex flex-col items-start gap-3">
-            <Alert tone="danger">
-              <span className="font-semibold">Error:</span> {errorText}
-            </Alert>
+            <ErrorLine>{errorText}</ErrorLine>
             <Button type="button" variant="secondary" onClick={onRetry}>Retry</Button>
           </div>
         ) : workflows.length === 0 ? (

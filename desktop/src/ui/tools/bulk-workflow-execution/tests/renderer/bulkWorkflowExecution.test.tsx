@@ -247,7 +247,7 @@ describe("Bulk Workflow Execution", () => {
     expect(details.getByText("0 s")).toBeInTheDocument();
     const warning = screen.getByText(/This queues a large number of workflow jobs\./);
     expect(warning).toHaveTextContent("Warning:");
-    expect(warning.closest("[data-tone]")).toHaveAttribute("data-tone", "warn");
+    expect(warning).toHaveAttribute("data-tone", "warn");
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByText("Start workflows")).not.toBeInTheDocument();

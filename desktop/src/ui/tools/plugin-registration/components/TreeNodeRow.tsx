@@ -1,7 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { ContextMenu } from "../../../shared/ui";
+import type { MouseEvent } from "react";
 import type { TreeNode } from "../model/catalogTree";
-import { getNodeActions, type NodeAction } from "../model/nodeActions";
 
 interface TreeNodeRowProps {
   node: TreeNode;
@@ -11,7 +10,7 @@ interface TreeNodeRowProps {
   onToggle: (id: string) => void;
   onSelect: (id: string) => void;
   onActivate?: (node: TreeNode) => void;
-  onAction?: (action: NodeAction, node: TreeNode) => void;
+  onContextMenu?: (event: MouseEvent, node: TreeNode) => void;
 }
 
 export function TreeNodeRow({
@@ -22,7 +21,7 @@ export function TreeNodeRow({
   onToggle,
   onSelect,
   onActivate,
-  onAction,
+  onContextMenu,
 }: TreeNodeRowProps) {
   const hasChildren = node.children.length > 0;
   const isExpanded = expanded.has(node.id);
@@ -30,49 +29,45 @@ export function TreeNodeRow({
 
   return (
     <div>
-      <ContextMenu
-        items={getNodeActions(node).map((action) => ({
-          label: action.label,
-          disabled: Boolean(action.disabledReason),
-          onSelect: () => onAction?.(action, node),
-        }))}
+      <div
+        className={`flex items-center gap-1 py-0.5 pr-2 text-sm ${
+          isSelected
+            ? "bg-hover text-fg-strong"
+            : "text-fg hover:bg-hover"
+        }`}
+        style={{ paddingLeft: `${depth * 16 + 4}px` }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          onSelect(node.id);
+          onContextMenu?.(event, node);
+        }}
       >
-        <div
-          className={`flex items-center gap-1 py-0.5 pr-2 text-sm ${
-            isSelected
-              ? "bg-hover text-fg-strong"
-              : "text-fg hover:bg-hover"
-          }`}
-          style={{ paddingLeft: `${depth * 16 + 4}px` }}
-          onContextMenu={() => onSelect(node.id)}
-        >
-          {hasChildren ? (
-            <button
-              type="button"
-              aria-label={isExpanded ? `Collapse ${node.label}` : `Expand ${node.label}`}
-              onClick={() => onToggle(node.id)}
-              className="w-5 h-5 flex items-center justify-center text-fg-muted"
-            >
-              {isExpanded ? (
-                <ChevronDown size={14} aria-hidden="true" />
-              ) : (
-                <ChevronRight size={14} aria-hidden="true" />
-              )}
-            </button>
-          ) : (
-            <span className="w-5 h-5" />
-          )}
+        {hasChildren ? (
           <button
             type="button"
-            className="flex-1 text-left truncate"
-            aria-selected={isSelected}
-            onClick={() => onSelect(node.id)}
-            onDoubleClick={() => onActivate?.(node)}
+            aria-label={isExpanded ? `Collapse ${node.label}` : `Expand ${node.label}`}
+            onClick={() => onToggle(node.id)}
+            className="w-5 h-5 flex items-center justify-center text-fg-muted"
           >
-            {node.label}
+            {isExpanded ? (
+              <ChevronDown size={14} aria-hidden="true" />
+            ) : (
+              <ChevronRight size={14} aria-hidden="true" />
+            )}
           </button>
-        </div>
-      </ContextMenu>
+        ) : (
+          <span className="w-5 h-5" />
+        )}
+        <button
+          type="button"
+          className="flex-1 text-left truncate"
+          aria-selected={isSelected}
+          onClick={() => onSelect(node.id)}
+          onDoubleClick={() => onActivate?.(node)}
+        >
+          {node.label}
+        </button>
+      </div>
       {hasChildren && isExpanded
         ? node.children.map((child) => (
             <TreeNodeRow
@@ -84,7 +79,7 @@ export function TreeNodeRow({
               onToggle={onToggle}
               onSelect={onSelect}
               onActivate={onActivate}
-              onAction={onAction}
+              onContextMenu={onContextMenu}
             />
           ))
         : null}

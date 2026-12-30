@@ -19,23 +19,15 @@ export interface TargetPlanArgs {
   disassociate: boolean;
 }
 
-export function targetPlanQuery(args: TargetPlanArgs) {
-  const { connectionId, targetConnectionId, ...body } = args;
-  return {
-    queryKey: ["many-to-many", "plan", args] as const,
-    queryFn: () =>
-      apiPost<TargetPlan>("/api/many-to-many/plan", body, {
-        meta: { connectionId, targetConnectionId },
-      }),
-    staleTime: 0,
-    gcTime: 0,
-  };
-}
-
 export function useTargetPlan(args: TargetPlanArgs | null) {
   return useQuery({
     queryKey: ["many-to-many", "plan", args],
-    queryFn: () => targetPlanQuery(args!).queryFn(),
+    queryFn: () => {
+      const { connectionId, targetConnectionId, ...body } = args!;
+      return apiPost<TargetPlan>("/api/many-to-many/plan", body, {
+        meta: { connectionId, targetConnectionId },
+      });
+    },
     enabled: !!args,
     staleTime: 0,
     gcTime: 0,

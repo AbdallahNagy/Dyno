@@ -1,6 +1,7 @@
 import { useId } from "react";
-import { Alert, Button, CodeEditor, Input, Spinner } from "../../../shared/ui";
+import { Button, CodeEditor, Input, Spinner } from "../../../shared/ui";
 import { formatCount, MAX_BATCH_SIZE, MAX_DELAY_SECONDS, MIN_BATCH_SIZE } from "../model/run";
+import { ErrorLine } from "./Notice";
 
 const inputClass = "w-24 bg-raised py-1 text-fg-strong";
 
@@ -110,11 +111,7 @@ export function QueryPanel({
         {matchedCount === 0 ? (
           <p className="text-sm text-fg">No records match. There is nothing to run.</p>
         ) : null}
-        {countError ? (
-          <Alert tone="danger">
-            <span className="font-semibold">Error:</span> {countError}
-          </Alert>
-        ) : null}
+        {countError ? <ErrorLine>{countError}</ErrorLine> : null}
       </div>
     </div>
   );

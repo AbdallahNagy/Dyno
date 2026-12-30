@@ -208,7 +208,9 @@ describe("StepDialog", () => {
     renderDialog();
     await screen.findByLabelText("Name");
     fireEvent.click(screen.getByRole("button", { name: "Register" }));
-    expect(await screen.findByText("Execution order cannot be negative.")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Execution order cannot be negative.",
+    );
     const errorToast = screen.getByText("The registration request is invalid.").closest("[data-toast-type]");
     expect(errorToast).toHaveAttribute("data-toast-type", "error");
   });

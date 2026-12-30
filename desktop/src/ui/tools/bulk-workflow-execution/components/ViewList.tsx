@@ -1,7 +1,8 @@
 import { useMemo } from "react";
-import { Alert, Button, DataTable, SearchInput, Spinner } from "../../../shared/ui";
+import { Button, DataTable, SearchInput } from "../../../shared/ui";
 import type { SortState, ViewRow, WorkflowRow } from "../model/types";
 import { filterViews, nextSort, sortViews, viewKindLabel, type ViewSortKey } from "../model/view";
+import { ErrorLine, LoadingLine } from "./Notice";
 
 export function ViewList({
   workflow,
@@ -56,15 +57,10 @@ export function ViewList({
           </div>
           <div className="min-h-0 flex-1 overflow-auto px-3 pb-3">
             {loading ? (
-              <div role="status" aria-label="Loading views" className="flex items-center gap-2 text-sm text-fg">
-                <Spinner />
-                <span>Loading views</span>
-              </div>
+              <LoadingLine label="Loading views" />
             ) : errorText ? (
               <div className="flex flex-col items-start gap-3">
-                <Alert tone="danger">
-                  <span className="font-semibold">Error:</span> {errorText}
-                </Alert>
+                <ErrorLine>{errorText}</ErrorLine>
                 <Button type="button" variant="secondary" onClick={onRetry}>Retry</Button>
               </div>
             ) : views.length === 0 ? (
