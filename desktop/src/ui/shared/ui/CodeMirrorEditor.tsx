@@ -100,10 +100,6 @@ function selectionOf(state: EditorState): CodeSelection | null {
 /**
  * The CodeMirror implementation behind CodeEditor. Load it through CodeEditor,
  * which imports this module only when an editor is first shown.
- *
- * Code editor (CodeMirror 6) for FetchXML, other markup and SQL. Has syntax
- * highlighting, undo history, auto-closing tags, and Tab to indent; Escape
- * then Tab moves focus out of the editor.
  */
 export default function CodeMirrorEditor({
   ref,

@@ -33,7 +33,6 @@ export function FetchXmlFilterModal({
   const [draft, setDraft] = useState(value);
   const [xmlError, setXmlError] = useState<string | null>(null);
 
-  // Re-sync the draft each time the modal opens.
   useEffect(() => {
     if (open) {
       setDraft(value);

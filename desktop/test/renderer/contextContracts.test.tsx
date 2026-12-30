@@ -51,7 +51,7 @@ describe("renderer context contracts", () => {
   it("rejects each consumer hook outside its provider", () => {
     expect(() => render(<ToastControls />)).toThrow("useToast must be used within ToastProvider");
     expect(() => render(<TabState />)).toThrow("useTabs must be used within a TabProvider");
-    expect(() => render(<StatusState />)).toThrow("useToolStatus must be used within StatusBarProvider");
+    expect(() => render(<StatusState />)).toThrow("useStatusActions must be used within StatusBarProvider");
     expect(() => render(<StatusItemsState />)).toThrow(
       "useStatusItems must be used within StatusBarProvider",
     );
