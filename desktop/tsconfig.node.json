@@ -21,5 +21,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["contentSecurityPolicy.ts", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
+  "include": ["bundledLicenses.ts", "contentSecurityPolicy.ts", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
 }

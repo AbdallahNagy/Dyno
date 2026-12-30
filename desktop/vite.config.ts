@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
+import { bundledLicensesPlugin } from './bundledLicenses'
 import { contentSecurityPolicyPlugin } from './contentSecurityPolicy'
 import { devServerPort } from './src/electron/utils'
 
@@ -18,6 +19,7 @@ export default defineConfig({
   plugins: [
     react(),
     contentSecurityPolicyPlugin(),
+    bundledLicensesPlugin(),
     uploadSourceMaps &&
       sentryVitePlugin({
         org: 'powertools',
