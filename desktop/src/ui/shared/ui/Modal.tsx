@@ -14,11 +14,6 @@ interface ModalProps {
   description?: string;
   widthClass?: string;
   zClass?: string;
-  /**
-   * Kept for callers that open a modal from another modal. Radix stacks
-   * dialogs itself, so Escape and outside clicks only close the top one.
-   */
-  nested?: boolean;
   busy?: boolean;
   busyLabel?: string;
   /**

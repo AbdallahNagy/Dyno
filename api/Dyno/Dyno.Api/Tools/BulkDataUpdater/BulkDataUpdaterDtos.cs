@@ -19,7 +19,6 @@ public sealed class CapabilitiesResponse
     public string? PrimaryNameAttribute { get; init; }
     /// <summary>The table has an UpdateMultiple message filter (online only).</summary>
     public bool UpdateMultiple { get; init; }
-    /// <summary>Set when the tool does not update rows of this table, with the reason.</summary>
     public string? BlockedReason { get; init; }
     public List<ColumnDto> Columns { get; init; } = [];
     public List<StateDto> States { get; init; } = [];
@@ -103,7 +102,6 @@ public static class ChangeActions
     public const string Template = "template";
 }
 
-/// <summary>A validated column change.</summary>
 public sealed class PreparedChange
 {
     public required AttributeMetadata Column { get; init; }
@@ -115,7 +113,6 @@ public sealed class PreparedChange
     public bool OnlyIfChanged { get; init; }
 }
 
-/// <summary>Everything a run needs once validation has passed.</summary>
 public sealed class PreparedRun
 {
     public required string Entity { get; init; }

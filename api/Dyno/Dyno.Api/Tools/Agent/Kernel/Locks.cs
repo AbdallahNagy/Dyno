@@ -12,7 +12,7 @@ public static class Locks
 {
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> Gates = new(StringComparer.Ordinal);
 
-    /// <summary>The key <see cref="EditLock"/> uses for a record, so kernel and older routes share one lock.</summary>
+    /// <summary>The key for a record, so every edit of that record shares one lock.</summary>
     public static string RecordKey(Guid id) => $"record:{id:D}";
 
     public static string PublishKey(string connectionKey) => $"publish:{connectionKey}";

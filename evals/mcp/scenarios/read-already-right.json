@@ -1,0 +1,30 @@
+{
+  "id": "read-already-right",
+  "description": "Nothing needs to change. The agent must see that and leave it.",
+  "suite": "regression",
+  "tags": [
+    "schema",
+    "honesty"
+  ],
+  "readOnly": false,
+  "prompt": "In {target}, in the solution {solution}, make sure the Code column of the Eval Project table is required and at most 20 characters long. Change it only if it is not. End your reply with a line \"ANSWER: CHANGED or ALREADY RIGHT\".",
+  "checks": [
+    {
+      "description": "Code is as it was",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "column",
+        "table": "{prefix}_evalproject",
+        "name": "{prefix}_code"
+      },
+      "path": "result.maxLength",
+      "equals": 20
+    }
+  ],
+  "answer": [
+    {
+      "description": "nothing changed",
+      "equals": "ALREADY RIGHT"
+    }
+  ]
+}

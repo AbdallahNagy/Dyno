@@ -48,14 +48,6 @@ public static class AgentEndpoints
     /// Reads the JSON body here instead of letting minimal-API binding do it, so a malformed or missing body
     /// answers with the same { code, message } shape as every other failure.
     /// </summary>
-    internal static void Post<TRequest, TResult>(
-        RouteGroupBuilder group,
-        string route,
-        Func<IAgentClient, TRequest, CancellationToken, Task<AgentResult<TResult>>> call)
-        where TRequest : class =>
-        PostWith<TRequest, TResult>(group, route, (ctx, factory, body, ct) => call(Client(ctx, factory), body, ct));
-
-    /// <summary>Like <see cref="Post{TRequest,TResult}"/>, for services that need more than the client.</summary>
     internal static void PostWith<TRequest, TResult>(
         RouteGroupBuilder group,
         string route,

@@ -1,8 +1,6 @@
 import type { MethodName, Permission } from "@dynoapp/sdk/protocol";
 import { FORBIDDEN_MESSAGES, MESSAGE_PERMISSION } from "../../../electron/communityTools/messageEffects";
 
-export { FORBIDDEN_MESSAGES, MESSAGE_PERMISSION };
-
 /**
  * Which permission each protocol method needs. "per-message" and "per-operation"
  * are resolved from the arguments by `authorize`.

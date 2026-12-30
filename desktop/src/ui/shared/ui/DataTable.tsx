@@ -22,6 +22,8 @@ interface DataTableProps<T> {
   rows: T[];
   onRowClick?: (row: T) => void;
   onRowDoubleClick?: (row: T) => void;
+  /** Tooltip for a row, for example to say what clicking it does. */
+  getRowTitle?: (row: T) => string | undefined;
   getRowKey: (row: T, index: number) => string;
   selectedKey?: string | null;
   /** Highlights several rows, for tables where the user picks more than one. */
@@ -38,6 +40,8 @@ interface DataTableProps<T> {
    * column widths do not change as virtualized rows scroll into view.
    */
   layout?: "auto" | "fixed";
+  /** With a fixed layout, whether columns widen to fill the table. On by default. Off needs a `width` on every column. */
+  stretch?: boolean;
 }
 
 export function DataTable<T>({
@@ -45,6 +49,7 @@ export function DataTable<T>({
   rows,
   onRowClick,
   onRowDoubleClick,
+  getRowTitle,
   getRowKey,
   selectedKey,
   selectedKeys,
@@ -55,11 +60,14 @@ export function DataTable<T>({
   className,
   resizable = true,
   layout = "auto",
+  stretch = true,
 }: DataTableProps<T>) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const resize = useColumnResize(columns.map((col) => col.key));
   const fixedLayout = layout === "fixed" || resize.resized;
-  const tableStyle = resize.tableStyle ?? (layout === "fixed" ? { tableLayout: "fixed" as const } : undefined);
+  const tableStyle = resize.tableStyle ?? (layout === "fixed"
+    ? { tableLayout: "fixed" as const, ...(stretch ? {} : { width: `calc(${columns.map((col) => col.width ?? "0px").join(" + ")})` }) }
+    : undefined);
   const virtualize = rows.length > VIRTUALIZE_AFTER;
   const virtualizer = useVirtualizer({
     count: virtualize ? rows.length : 0,
@@ -154,6 +162,7 @@ export function DataTable<T>({
                     ref={virtualize ? virtualizer.measureElement : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     onDoubleClick={onRowDoubleClick ? () => onRowDoubleClick(row) : undefined}
+                    title={getRowTitle?.(row)}
                     aria-selected={selectedKey != null || selectedKeys != null ? selected : undefined}
                     aria-rowindex={virtualize ? index + 2 : undefined}
                     className={`border-b border-line last:border-0 transition-colors ${

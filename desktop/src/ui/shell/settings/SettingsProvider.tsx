@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { desktopBridge } from "../../platform/desktopBridge";
-import { AgentsContext } from "../agents/AgentsContext";
 import { SettingsContext } from "./SettingsContext";
 import { SettingsDialog } from "./SettingsDialog";
 import type { SettingsSection } from "./settingsSections";
@@ -16,12 +15,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setOpen(true);
   }, []);
   const closeSettings = useCallback(() => setOpen(false), []);
-  const openAgents = useCallback(() => openSettings("agents"), [openSettings]);
 
   useEffect(() => {
     try {
       const offSettings = desktopBridge.onOpenSettings(() => openSettings());
-      const offAgents = desktopBridge.onOpenAgents(openAgents);
+      const offAgents = desktopBridge.onOpenAgents(() => openSettings("agents"));
       return () => {
         offSettings();
         offAgents();
@@ -30,20 +28,17 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       // No desktop bridge, for example in a plain browser: the menu items do not exist either.
       return undefined;
     }
-  }, [openAgents, openSettings]);
+  }, [openSettings]);
 
   const settings = useMemo(
     () => ({ open, section, openSettings, setSection, closeSettings }),
     [open, section, openSettings, closeSettings],
   );
-  const agents = useMemo(() => ({ openAgents }), [openAgents]);
 
   return (
     <SettingsContext.Provider value={settings}>
-      <AgentsContext.Provider value={agents}>
-        {children}
-        <SettingsDialog />
-      </AgentsContext.Provider>
+      {children}
+      <SettingsDialog />
     </SettingsContext.Provider>
   );
 }

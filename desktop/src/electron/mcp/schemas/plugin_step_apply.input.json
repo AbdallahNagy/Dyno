@@ -1,5 +1,5 @@
 {
-  "description": "Plug-in steps with their images and state. A step is matched by name; steps left out are kept.",
+  "description": "Plug-in steps with their images and state. A step is matched by name; steps left out are kept. On an existing step a property left out is kept too, and an empty list or text clears it.",
   "type": "object",
   "properties": {
     "solution": {
@@ -28,7 +28,7 @@
             "type": "string"
           },
           "table": {
-            "description": "Table logical name. Leave out for a message without a table.",
+            "description": "Table logical name. Leave out for a message without a table; empty takes the table off an existing step.",
             "type": "string"
           },
           "stage": {
@@ -39,14 +39,14 @@
             ]
           },
           "mode": {
-            "description": "Default sync. async runs only in postOperation.",
+            "description": "Default for a new step: sync. async runs only in postOperation.",
             "enum": [
               "sync",
               "async"
             ]
           },
           "rank": {
-            "description": "Order among steps of the same stage. Default 1.",
+            "description": "Order among steps of the same stage. Default for a new step: 1.",
             "type": "integer"
           },
           "filteringAttributes": {
@@ -68,7 +68,7 @@
             "type": "boolean"
           },
           "enabled": {
-            "description": "Default true.",
+            "description": "Default for a new step: true.",
             "type": "boolean"
           },
           "images": {
@@ -81,7 +81,7 @@
                   "type": "string"
                 },
                 "alias": {
-                  "description": "The alias the plug-in reads the image by. Default: name.",
+                  "description": "The alias the plug-in reads the image by. Default for a new image: name.",
                   "type": "string"
                 },
                 "type": {

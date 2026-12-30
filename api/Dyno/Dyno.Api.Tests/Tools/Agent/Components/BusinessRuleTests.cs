@@ -67,8 +67,6 @@ public sealed class BusinessRuleTests
 
     private Task<Plan> PlanAsync(TableApplySpec spec) => SchemaWorld.Planner().PlanAsync(spec, world.Context(), CancellationToken.None);
 
-    // ── Reading the designer's rules ─────────────────────────────────────────
-
     [Fact]
     public void Reads_a_choice_condition_that_hides_and_sets_a_value_with_an_otherwise_branch()
     {
@@ -126,8 +124,6 @@ public sealed class BusinessRuleTests
     }
 
     private const string Unreadable = "<Activity xmlns=\"http://schemas.microsoft.com/netfx/2009/xaml/activities\"><Workflow /></Activity>";
-
-    // ── Writing the designer's layout ────────────────────────────────────────
 
     [Theory]
     [InlineData("hide-and-set", "msdyn_analysiscomponent")]
@@ -214,8 +210,6 @@ public sealed class BusinessRuleTests
     {
         Assert.Equal("'It\\x27s \\x3c\\x2fscript\\x3e \\u00e9t\\u00e9 \\u0628, e.g. a-b_c'", BusinessRules.JsString("It's </script> été ب, e.g. a-b_c"));
     }
-
-    // ── Planning and applying ────────────────────────────────────────────────
 
     [Fact]
     public async Task Creates_and_activates_a_rule_and_then_plans_nothing()

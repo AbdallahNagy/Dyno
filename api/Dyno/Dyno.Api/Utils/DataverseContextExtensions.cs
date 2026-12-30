@@ -6,21 +6,8 @@ namespace Dyno.Api.Utils;
 
 public static class DataverseContextExtensions
 {
-    public static string GetDataverseToken(this HttpContext ctx) =>
-        ctx.GetDataverseConnectionContext() is OnlineConnectionContext online
-            ? online.AccessToken
-            : throw new InvalidOperationException("The current Dataverse connection does not use an online bearer token.");
-
     public static string GetEnvironmentUrl(this HttpContext ctx) =>
         ctx.GetDataverseConnectionContext().EnvironmentUrl;
-
-    public static string? GetTargetDataverseToken(this HttpContext ctx) =>
-        ctx.GetTargetDataverseConnectionContext() is OnlineConnectionContext online
-            ? online.AccessToken
-            : null;
-
-    public static string? GetTargetEnvironmentUrl(this HttpContext ctx) =>
-        ctx.GetTargetDataverseConnectionContext()?.EnvironmentUrl;
 
     public static DataverseConnectionContext GetDataverseConnectionContext(this HttpContext ctx) =>
         (DataverseConnectionContext)ctx.Items[DataverseContextFilter.ConnectionContextKey]!;

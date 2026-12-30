@@ -54,7 +54,7 @@ function manifest(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function setup(builtInToolIds: readonly string[] = ["welcome"]) {
+function setup(builtInToolIds: readonly string[] = ["translator"]) {
   const memory = createMemoryFs();
   const store = createToolStore({ userDataPath: USER_DATA, hostVersion: "1.3.0", builtInToolIds, fs: memory.fs });
 

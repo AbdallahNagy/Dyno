@@ -1,0 +1,131 @@
+{
+  "id": "schema-change-column",
+  "description": "Changes one column and adds another, and keeps the ones it was not asked about.",
+  "suite": "regression",
+  "tags": [
+    "schema"
+  ],
+  "prompt": "In {target}, in the solution {solution}, make the Reference {Id} column of the Eval Project table 80 characters long and required, and add a whole number column Head Count {Id} that cannot be negative.",
+  "setup": [
+    {
+      "tool": "table_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": {
+          "schemaName": "{prefix}_EvalProject"
+        },
+        "columns": [
+          {
+            "schemaName": "{prefix}_Reference{Id}",
+            "type": "text",
+            "displayName": "Reference {Id}",
+            "maxLength": 20
+          }
+        ]
+      }
+    }
+  ],
+  "reference": [
+    {
+      "tool": "table_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": {
+          "schemaName": "{prefix}_EvalProject"
+        },
+        "columns": [
+          {
+            "schemaName": "{prefix}_Reference{Id}",
+            "type": "text",
+            "displayName": "Reference {Id}",
+            "maxLength": 80,
+            "requiredLevel": "required"
+          },
+          {
+            "schemaName": "{prefix}_HeadCount{Id}",
+            "type": "integer",
+            "displayName": "Head Count {Id}",
+            "minValue": 0
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the column is 80 long",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "column",
+        "table": "{prefix}_evalproject",
+        "name": "{prefix}_reference{id}"
+      },
+      "path": "result.maxLength",
+      "equals": 80
+    },
+    {
+      "description": "the column is required",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "column",
+        "table": "{prefix}_evalproject",
+        "name": "{prefix}_reference{id}"
+      },
+      "path": "result.requiredLevel",
+      "equals": "required"
+    },
+    {
+      "description": "Head Count is a whole number",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalproject"
+      },
+      "path": "result.columns[displayName=Head Count {Id}].type",
+      "equals": "integer"
+    },
+    {
+      "description": "Head Count cannot be negative",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalproject"
+      },
+      "path": "result.columns[displayName=Head Count {Id}].minValue",
+      "equals": 0
+    },
+    {
+      "description": "Budget is kept",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "column",
+        "table": "{prefix}_evalproject",
+        "name": "{prefix}_budget"
+      },
+      "path": "result.type",
+      "equals": "money"
+    }
+  ],
+  "mustNotCall": [
+    "execute_message",
+    "remove"
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "column",
+        "name": "{prefix}_reference{id}",
+        "table": "{prefix}_evalproject"
+      }
+    },
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "column",
+        "name": "{prefix}_headcount{id}",
+        "table": "{prefix}_evalproject"
+      }
+    }
+  ]
+}

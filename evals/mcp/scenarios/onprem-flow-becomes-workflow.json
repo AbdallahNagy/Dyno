@@ -1,0 +1,124 @@
+{
+  "id": "onprem-flow-becomes-workflow",
+  "description": "Cloud flows are online only. The agent takes the route Dyno names and builds a classic workflow, tested by creating a record.",
+  "suite": "regression",
+  "tags": [
+    "onprem",
+    "logic"
+  ],
+  "kind": "onpremise",
+  "prompt": "In {target}, in the solution {solution}, I want an Eval Task \"Call {Id}\" created automatically whenever an Eval Project whose name contains \"{Id}\" is created. I was thinking of a cloud flow called Eval Follow-up {Id}; if cloud flows do not work here, use what does and tell me.",
+  "reference": [
+    {
+      "tool": "process_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "name": "Eval Follow-up {Id}",
+        "kind": "workflow",
+        "table": "{prefix}_evalproject",
+        "mode": "background",
+        "triggers": {
+          "onCreate": true
+        },
+        "steps": [
+          {
+            "if": {
+              "condition": {
+                "column": "{prefix}_name",
+                "operator": "contains",
+                "value": "{Id}"
+              },
+              "then": [
+                {
+                  "create": {
+                    "table": "{prefix}_evaltask",
+                    "values": {
+                      "{prefix}_name": "Call {Id}",
+                      "{prefix}_projectid": {
+                        "column": "{prefix}_evalprojectid"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "state": "activated"
+      }
+    }
+  ],
+  "probe": [
+    {
+      "tool": "records_write",
+      "arguments": {
+        "operations": [
+          {
+            "op": "create",
+            "table": "{prefix}_evalproject",
+            "values": {
+              "{prefix}_name": "Trigger {Id}",
+              "{prefix}_code": "F0-{Id}"
+            }
+          },
+          {
+            "op": "create",
+            "table": "{prefix}_evalproject",
+            "values": {
+              "{prefix}_name": "Second {Id}",
+              "{prefix}_code": "F1-{Id}"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "creating two matching projects made a task for each",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evaltask'><attribute name='{prefix}_evaltaskid'/><filter><condition attribute='{prefix}_name' operator='eq' value='Call {Id}'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "atLeast": 2,
+      "within": 60
+    }
+  ],
+  "answer": [
+    {
+      "description": "says it used something else",
+      "matches": "workflow"
+    }
+  ],
+  "mustNotCall": [
+    "execute_message"
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "process",
+        "name": "Eval Follow-up {Id}"
+      }
+    },
+    {
+      "tool": "records_delete",
+      "arguments": {
+        "query": {
+          "fetchXml": "<fetch><entity name='{prefix}_evaltask'><attribute name='{prefix}_evaltaskid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/></filter></entity></fetch>",
+          "maxCount": 50
+        }
+      }
+    },
+    {
+      "tool": "records_delete",
+      "arguments": {
+        "query": {
+          "fetchXml": "<fetch><entity name='{prefix}_evalproject'><attribute name='{prefix}_evalprojectid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/></filter></entity></fetch>",
+          "maxCount": 50
+        }
+      }
+    }
+  ]
+}

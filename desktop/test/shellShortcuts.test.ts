@@ -32,6 +32,8 @@ describe("shell shortcuts", () => {
     expect(matchShellShortcut({ ...plainKey, key: "PageDown", ctrlKey: true })).toBeNull();
     expect(matchShellShortcut({ ...plainKey, key: "p", ctrlKey: true })).toBe("toggle-quick-open");
     expect(matchShellShortcut({ ...plainKey, key: "b", ctrlKey: true })).toBe("toggle-sidebar");
+    expect(matchShellShortcut({ ...plainKey, key: "f", ctrlKey: true })).toBe("find-in-tab");
+    expect(matchShellShortcut({ ...plainKey, key: "F", ctrlKey: true, shiftKey: true })).toBeNull();
     expect(matchShellShortcut({ ...plainKey, key: "Enter" })).toBe("primary-action");
     expect(matchShellShortcut({ ...plainKey, key: "Enter", ctrlKey: true })).toBe(
       "primary-action-from-field",
@@ -51,6 +53,9 @@ describe("shell shortcuts", () => {
     expect(matchShellShortcut({ ...plainKey, key: "لا", code: "KeyB", ctrlKey: true })).toBe(
       "toggle-sidebar",
     );
+    expect(matchShellShortcut({ ...plainKey, key: "ب", code: "KeyF", ctrlKey: true })).toBe(
+      "find-in-tab",
+    );
     // Latin layouts keep the typed letter: AZERTY puts "w" on the physical Z key.
     expect(matchShellShortcut({ ...plainKey, key: "w", code: "KeyZ", ctrlKey: true })).toBe(
       "close-tab",
@@ -59,11 +64,11 @@ describe("shell shortcuts", () => {
   });
 
   it("cycles tabs forward, backward, and through an empty list", () => {
-    expect(cycleTabId(["welcome", "builder", "tester"], "builder", 1)).toBe("tester");
-    expect(cycleTabId(["welcome", "builder", "tester"], "tester", 1)).toBe("welcome");
-    expect(cycleTabId(["welcome", "builder", "tester"], "welcome", -1)).toBe("tester");
-    expect(cycleTabId(["welcome"], "welcome", 1)).toBe("welcome");
-    expect(cycleTabId([], "welcome", 1)).toBeNull();
+    expect(cycleTabId(["single", "builder", "tester"], "builder", 1)).toBe("tester");
+    expect(cycleTabId(["single", "builder", "tester"], "tester", 1)).toBe("single");
+    expect(cycleTabId(["single", "builder", "tester"], "single", -1)).toBe("tester");
+    expect(cycleTabId(["single"], "single", 1)).toBe("single");
+    expect(cycleTabId([], "single", 1)).toBeNull();
   });
 
   it("ignores a primary action that a control already handled", () => {

@@ -13,4 +13,7 @@ public static class AgentConnectionKey
             ? $"{connection.EnvironmentUrl.ToLowerInvariant()}|{onPremises.Domain}\\{onPremises.Username}"
             : connection.EnvironmentUrl.ToLowerInvariant();
     }
+
+    /// <summary>Whether the request's connection is on-premises. The saved connection says so; the version cannot.</summary>
+    public static bool IsOnPremises(HttpContext ctx) => ctx.GetDataverseConnectionContext() is OnPremisesConnectionContext;
 }

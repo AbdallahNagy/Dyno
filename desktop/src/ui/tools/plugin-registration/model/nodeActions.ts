@@ -19,10 +19,6 @@ export interface NodeAction {
   disabledReason?: string;
 }
 
-export function isReadOnlyNode(node: TreeNode): boolean {
-  return node.data.isManaged || node.data.isSystem;
-}
-
 export function readOnlyReason(node: TreeNode): string | undefined {
   if (node.data.isManaged) return "Managed registrations cannot be changed.";
   if (node.data.isSystem) return "System registrations cannot be changed.";

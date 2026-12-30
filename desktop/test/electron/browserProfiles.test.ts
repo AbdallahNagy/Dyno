@@ -169,13 +169,20 @@ describe("browser launcher", () => {
     await subject.openUrl("https://x.test/", { id: "edge" });
     expect(listBrowsers).toHaveBeenCalledTimes(1);
     subject.refresh();
+    expect(listBrowsers).toHaveBeenCalledTimes(1);
     await subject.list();
     expect(listBrowsers).toHaveBeenCalledTimes(2);
   });
 
-  it("reads the browser list ahead of the first open", async () => {
+  // Scanning reads browsers' "Local State" files and starts reg.exe. Doing that
+  // at startup, unasked, looks like an infostealer to antivirus behavior
+  // detection (issue #221), so it waits until a browser is actually needed.
+  it("reads no browsers until a form lists them or a page opens in a chosen browser", async () => {
     const { launcher: subject, listBrowsers, spawn } = launcher();
-    subject.warm();
+    subject.refresh();
+    subject.refresh();
+    await subject.openUrl("https://x.test/", null);
+    expect(listBrowsers).not.toHaveBeenCalled();
     await subject.openUrl("https://x.test/", { id: "edge" });
     expect(listBrowsers).toHaveBeenCalledTimes(1);
     expect(spawn).toHaveBeenCalledTimes(1);
@@ -193,11 +200,11 @@ describe("browser launcher", () => {
     return { subject, spawn, finish: () => finish() };
   }
 
-  it("opens with the last known list while a refresh is read", async () => {
+  it("opens with the last known list after a refresh when it has the chosen browser", async () => {
     const { subject, spawn, finish } = pendingRescan([edge], [edge]);
     await subject.openUrl("https://x.test/", { id: "edge" });
     subject.refresh();
-    // The refresh has not finished, and the open must not wait for it.
+    // The last list has Edge, so the open must not wait for a new scan.
     await expect(subject.openUrl("https://x.test/b", { id: "edge" })).resolves.toEqual({ fallback: false });
     expect(spawn).toHaveBeenCalledTimes(2);
     finish();

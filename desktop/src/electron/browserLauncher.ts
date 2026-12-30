@@ -23,18 +23,23 @@ export function createBrowserLauncher({
   spawn,
   openExternal,
 }: BrowserLauncherDeps) {
-  // The browser list is read once and kept. It is read again only when asked
-  // (a connection changed, or a form lists the browsers).
+  // The browser list is read only when needed: when a form lists the browsers,
+  // or when a page opens in a chosen browser. Reading it means opening
+  // browsers' "Local State" files and starting reg.exe, which antivirus
+  // behavior detection treats as suspicious when an app does it unasked at
+  // startup (issue #221). The list is kept until refresh() marks it out of date.
   let reading: Promise<InstalledBrowser[]> | null = null;
-  // The last list that finished reading. Opening a page uses it while a newer
-  // list is being read, so a click does not wait on the registry scan.
+  // The last list that finished reading. Opening a page uses it when it has
+  // the chosen browser, so a click does not wait on a new scan.
   let lastKnown: InstalledBrowser[] | null = null;
+  let scans = 0;
 
   function scan() {
+    const id = ++scans;
     const current = listBrowsers().catch(() => []);
     reading = current;
     void current.then((list) => {
-      if (reading === current) lastKnown = list;
+      if (id === scans) lastKnown = list;
     });
     return current;
   }
@@ -60,11 +65,6 @@ export function createBrowserLauncher({
   }
 
   return {
-    /** Starts reading the browser list so the first open does not wait for it. */
-    warm() {
-      void browsers();
-    },
-
     /** Installed browsers, without executable paths, for the renderer. */
     async list() {
       return (await browsers()).map(({ id, name, profiles }) => ({ id, name, profiles }));
@@ -100,9 +100,12 @@ export function createBrowserLauncher({
       }
     },
 
-    /** Reads the browser list again, so a newly installed browser or profile shows up. */
+    /**
+     * Marks the browser list out of date, so a newly installed browser or
+     * profile shows up. The list is read again the next time it is needed.
+     */
     refresh() {
-      void scan();
+      reading = null;
     },
   };
 }

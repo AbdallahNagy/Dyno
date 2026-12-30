@@ -101,6 +101,7 @@ export function createFakeDesktopBridge(overrides: DesktopBridgeOverrides = {}):
     crashReports: true,
     version: "1.2.3",
     updatesEnabled: true,
+    betaUpdates: false,
   };
 
   const bridge: DesktopBridge = {
@@ -195,7 +196,17 @@ export function createFakeDesktopBridge(overrides: DesktopBridgeOverrides = {}):
     setThemePreference: async (theme) => (appSettings = { ...appSettings, theme }),
     setUsageStatsEnabled: async (usageStats) => (appSettings = { ...appSettings, usageStats }),
     setCrashReportsEnabled: async (crashReports) => (appSettings = { ...appSettings, crashReports }),
+    setBetaUpdatesEnabled: async (betaUpdates) => (appSettings = { ...appSettings, betaUpdates }),
     openSettingsFolder: async () => undefined,
+    chooseFolder: async () => null,
+    saveTextFile: async () => false,
+    openTextFile: async () => null,
+    reopenTextFile: async () => null,
+    writeTextFile: async () => "saved",
+    saveTextFileAs: async () => null,
+    listToolWork: async () => [],
+    saveToolWork: async () => undefined,
+    removeToolWork: async () => undefined,
     onMcpApprovalPresent: () => () => undefined,
     onMcpApprovalDismiss: () => () => undefined,
     respondMcpApproval: async () => undefined,

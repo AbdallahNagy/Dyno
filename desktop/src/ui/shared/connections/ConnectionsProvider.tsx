@@ -17,7 +17,7 @@ import { toConnectionInfo } from "./connectionNaming";
 import type { ConnectionSummary } from "./types";
 
 export function ConnectionsProvider({ children }: { children: ReactNode }) {
-  const [summaries, setSummaries] = useState<ConnectionSummary[]>([]);
+  const [summaries, setSummaries] = useState<ConnectionSummary[] | null>(null);
   const [activeConnectionId, setActiveConnectionId] = useState<string | null>(null);
   const [isActiveConnectionLoaded, setIsActiveConnectionLoaded] = useState(false);
   const activeConnectionVersion = useRef(0);
@@ -55,7 +55,8 @@ export function ConnectionsProvider({ children }: { children: ReactNode }) {
     return unsubscribeConnections;
   }, []);
 
-  const connections = useMemo(() => summaries.map(toConnectionInfo), [summaries]);
+  const connections = useMemo(() => (summaries ?? []).map(toConnectionInfo), [summaries]);
+  const isConnectionListLoaded = summaries !== null;
 
   const createConnectionWindow = useCallback(
     () => desktopBridge.createConnectionWindow(),
@@ -80,6 +81,7 @@ export function ConnectionsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ConnectionsContextValue>(
     () => ({
       connections,
+      isConnectionListLoaded,
       activeConnectionId,
       isActiveConnectionLoaded,
       createConnectionWindow,
@@ -93,6 +95,7 @@ export function ConnectionsProvider({ children }: { children: ReactNode }) {
       createConnectionWindow,
       deleteConnection,
       isActiveConnectionLoaded,
+      isConnectionListLoaded,
       openConnectionManager,
       setActiveConnection,
     ],

@@ -94,7 +94,7 @@ public sealed class ProcessPlanner(
         if (changes.Count > 0)
         {
             var publisher = solution.Publisher;
-            var version = context.Capabilities.Version;
+            var capabilities = context.Capabilities;
             var language = await context.BaseLanguageAsync(ct);
             var package = definition with { LanguageCode = language };
             steps.Add(new PlanStep
@@ -102,7 +102,7 @@ public sealed class ProcessPlanner(
                 Op = row is null ? "createProcess" : "updateProcess",
                 Target = name,
                 Detail = string.Join("; ", changes) + (activated ? "; deactivated while it is saved" : "") + (definition.Activated ? "; activated after" : "; left in draft"),
-                Action = (step, token) => SaveAsync(step, package, publisher, version, activated, token),
+                Action = (step, token) => SaveAsync(step, package, publisher, capabilities, activated, token),
             });
         }
         else if (definition.Activated != activated)
@@ -125,8 +125,6 @@ public sealed class ProcessPlanner(
     /// <summary>A new process's id comes from its name and table, so planning twice gives the same XAML and hash.</summary>
     private static Guid NewId(string name, string table) =>
         new(MD5.HashData(Encoding.UTF8.GetBytes($"process|{table}|{name.ToLowerInvariant()}")));
-
-    // ── What the spec asks for ───────────────────────────────────────────────
 
     private static async Task<ProcessDefinition> WantedAsync(
         ProcessApplySpec spec, string name, string table, string schemaName, SolutionContext solution, Entity? row, PlanContext context, CancellationToken ct)
@@ -255,8 +253,6 @@ public sealed class ProcessPlanner(
         return a.Steps.ToJsonString() == b.Steps.ToJsonString()
             && JsonSerializer.Serialize(a.Arguments) == JsonSerializer.Serialize(b.Arguments);
     }
-
-    // ── What the steps need from the environment ─────────────────────────────
 
     private static async Task<ProcessCatalog> CatalogAsync(
         ProcessApplySpec spec, string table, Microsoft.Xrm.Sdk.Metadata.EntityMetadata primary, ProcessMode mode, ProcessReading? reading, PlanContext context, CancellationToken ct)
@@ -460,9 +456,7 @@ public sealed class ProcessPlanner(
         }
     }
 
-    // ── Saving ───────────────────────────────────────────────────────────────
-
-    private async Task SaveAsync(StepContext step, ProcessDefinition process, PublisherInfo publisher, string version, bool wasActivated, CancellationToken ct)
+    private async Task SaveAsync(StepContext step, ProcessDefinition process, PublisherInfo publisher, Capabilities capabilities, bool wasActivated, CancellationToken ct)
     {
         var client = step.Client;
         var packageName = $"{PackagePrefix}{process.Id:N}";
@@ -470,7 +464,7 @@ public sealed class ProcessPlanner(
         if (wasActivated) await SetStateAsync(client, process.Id, activate: false, ct);
         try
         {
-            var file = ProcessPackage.Build(packageName, publisher, version, process);
+            var file = ProcessPackage.Build(packageName, publisher, capabilities.Version, capabilities.OnPremises, process);
             var outcome = await new AsyncJobs(client, delay, pollInterval).ImportAsync(file, new ImportOptions(PublishWorkflows: process.Activated), null, ct);
             if (!outcome.Succeeded)
                 throw new AgentProblemException(new AgentProblem(StatusCodes.Status502BadGateway, "DataverseFault", $"Saving {process.Name} failed: {outcome.Message}"));
@@ -506,8 +500,6 @@ public sealed class ProcessPlanner(
             State = new OptionSetValue(activate ? 1 : 0),
             Status = new OptionSetValue(activate ? 2 : 1),
         }, ct);
-
-    // ── Reading a process back ───────────────────────────────────────────────
 
     /// <summary>
     /// The process in the shape process_apply takes (without solution), for inspect_solution kind process. Child

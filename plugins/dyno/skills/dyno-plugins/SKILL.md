@@ -31,6 +31,7 @@ Name each step `<PluginType>: <Message> of <table>`, for example `Contoso.Plugin
 
 ## Custom APIs
 
+- Custom APIs are online only. On-premises, define the message as a custom process action with `process_apply` kind action.
 - `uniqueName` is the prefix plus a PascalCase verb: `con_CloseProject`. Deploy the plug-in first and set `pluginType`.
 - `binding` entity when the API acts on one record. `isFunction` only for reads without side effects.
 - `binding`, `isFunction`, `stepType`, `workflowEnabled` and a parameter's type are fixed once saved; changing one recreates the API, which always asks. Decide them before the first apply.

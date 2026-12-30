@@ -83,12 +83,6 @@ export function invalidCount(drafts: Drafts, baseLcid: number): number {
   return count;
 }
 
-export function countWhere(drafts: Drafts, predicate: (draft: Draft) => boolean): number {
-  let count = 0;
-  for (const draft of drafts.values()) if (predicate(draft)) count++;
-  return count;
-}
-
 /** Groups drafts into one apply row per label key. */
 export function toApplyRows(drafts: Drafts): ApplyRow[] {
   const rows = new Map<string, ApplyRow>();

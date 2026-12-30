@@ -92,8 +92,6 @@ public sealed class EnvironmentVariablesServiceTests
     private static Guid? ConditionGuid(QueryExpression query, string attribute) =>
         query.Criteria.Conditions.FirstOrDefault(c => c.AttributeName == attribute)?.Values.FirstOrDefault() as Guid?;
 
-    // ── Queries ──────────────────────────────────────────────────────────────
-
     [Fact]
     public void Definition_query_pages_the_table_alone_in_a_stable_order()
     {
@@ -134,8 +132,6 @@ public sealed class EnvironmentVariablesServiceTests
         Assert.Contains(("uniquename", ConditionOperator.NotEqual, (object)"Default"), conditions);
         Assert.Equal("publisher", Assert.Single(query.LinkEntities).LinkToEntityName);
     }
-
-    // ── Validation ───────────────────────────────────────────────────────────
 
     [Theory]
     [InlineData(EnvironmentVariableType.Number, "42", true)]
@@ -179,8 +175,6 @@ public sealed class EnvironmentVariablesServiceTests
         Assert.False(EnvironmentVariablesRules.CanCreate((int)EnvironmentVariableType.Secret, onPremises: true));
         Assert.Equal("Data Source", EnvironmentVariablesRules.TypeLabel(100000004));
     }
-
-    // ── List ─────────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task List_reads_every_page_and_joins_values_in_memory()
@@ -256,8 +250,6 @@ public sealed class EnvironmentVariablesServiceTests
         Assert.Equal(501, result.Problem!.Status);
         Assert.Equal(EnvironmentVariablesFaults.NotAvailableCode, result.Problem.Code);
     }
-
-    // ── Save values ──────────────────────────────────────────────────────────
 
     [Fact]
     public async Task Save_creates_a_missing_value_updates_an_existing_one_and_reports_each_row()
@@ -354,8 +346,6 @@ public sealed class EnvironmentVariablesServiceTests
         Assert.Contains("read-only", result.Value!.Results.Single().Error);
         Assert.Empty(client.Requests);
     }
-
-    // ── Definitions ──────────────────────────────────────────────────────────
 
     [Fact]
     public async Task Create_puts_the_definition_in_the_solution_and_the_initial_value_outside_it()

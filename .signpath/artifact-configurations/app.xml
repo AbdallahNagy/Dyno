@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration "app": the unpacked Dyno app, uploaded by
+  .github/workflows/release-desktop.yml as a GitHub artifact (a zip).
+  SignPath does not read this file. Paste it into the project's "app" artifact
+  configuration and keep the two in step. See docs/code-signing.md.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <!-- Electron main executable. -->
+    <pe-file path="Dyno.exe">
+      <authenticode-sign />
+    </pe-file>
+    <!-- Local ASP.NET Core sidecar, a self-contained single-file publish. -->
+    <pe-file path="resources/api/Dyno.Api.exe">
+      <authenticode-sign />
+    </pe-file>
+    <!-- MCP connector that AI clients start. -->
+    <pe-file path="resources/mcp-connector/Dyno.McpConnector.exe">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

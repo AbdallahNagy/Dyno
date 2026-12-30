@@ -47,5 +47,3 @@ public enum WorkflowArgumentDirection
     Input,
     Output
 }
-
-public sealed record AssemblyInspectionErrorDto(string Code, string Message);

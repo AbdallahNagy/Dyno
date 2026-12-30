@@ -43,15 +43,25 @@ import {
   windowBackgroundColor,
 } from "./theme.js";
 import { loadUsageStatsEnabled, saveUsageStatsEnabled, startUsageStats } from "./usageStats.js";
+import { loadBetaUpdatesEnabled, saveBetaUpdatesEnabled } from "./betaUpdates.js";
 import { loadCrashReportsEnabled, saveCrashReportsEnabled } from "./crashReports.js";
 import { registerAppSettingsIpc } from "./appSettingsIpc.js";
+import { registerDialogIpc } from "./dialogIpc.js";
+import { writeWholeFile } from "./writeWholeFile.js";
+import { registerTextFileIpc } from "./textFileIpc.js";
+import { readJsonFile, writeJsonFile } from "./jsonFile.js";
+import { createToolWorkStore, registerToolWorkIpc } from "./toolWork.js";
 import { BUILT_IN_TOOL_IDS } from "./communityTools/builtInToolIds.js";
 import { registerCommunityToolIpc } from "./communityTools/toolIpc.js";
 import { createToolStore } from "./communityTools/toolStore.js";
 import { createConnectorSetup } from "./mcp/connectorSetup.js";
 import { appFolderName } from "./userDataFolder.js";
+import { APP_USER_MODEL_ID } from "./appIdentity.js";
+import { askBeforeCutOff } from "./closeQuestion.js";
 import { registerMcpIpc } from "./mcp/mcpIpc.js";
 import { createApprovalWindow } from "./mcp/approvalWindow.js";
+import { createApprovalNotifier, isApprovalLink, type ApprovalNotifier } from "./mcp/approvalNotification.js";
+import { createDevAutoAllow } from "./mcp/devAutoAllow.js";
 import { createMcpService } from "./mcp/mcpService.js";
 import { readSettings, writeSettings } from "./settings.js";
 import { installToolProtocol, registerToolScheme } from "./communityTools/toolProtocol.js";
@@ -62,8 +72,12 @@ import {
   findDeepLinkArgument,
   type DeepLinkHandler,
 } from "./deepLink.js";
+import { trustSystemCertificates } from "./systemCertificates.js";
 
 const { autoUpdater } = electronUpdater;
+
+// Before any HTTPS request: sign-in and connection checks must work behind antivirus or proxies that re-sign HTTPS.
+trustSystemCertificates();
 
 // Privileged schemes must be registered before the app is ready.
 registerToolScheme();
@@ -74,8 +88,15 @@ if (!isPrimaryInstance) app.quit();
 
 // Links that arrive before the main window and connections are ready wait here.
 let deepLinks: DeepLinkHandler | null = null;
+let approvalNotifier: ApprovalNotifier | null = null;
 const earlyDeepLinks: string[] = [];
 function receiveDeepLink(raw: string) {
+  // Approval links come from the buttons on an approval toast. One that arrives before the app is ready answers
+  // nothing: no request was on screen.
+  if (isApprovalLink(raw)) {
+    approvalNotifier?.handleLink(raw);
+    return;
+  }
   if (deepLinks) deepLinks.handle(raw);
   else earlyDeepLinks.push(raw);
 }
@@ -97,6 +118,9 @@ app.whenReady().then(async () => {
   if (!isPrimaryInstance) return;
   // Packaged builds register dyno:// for the current user. A development run must not take it over.
   if (app.isPackaged) app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
+  // Windows shows notifications only from an app whose ID matches its Start Menu shortcut. A development run has
+  // no shortcut of its own.
+  if (app.isPackaged && process.platform === "win32") app.setAppUserModelId(APP_USER_MODEL_ID);
 
   const theme = initializeTheme();
   const splashWindow = createStartupSplashWindow();
@@ -121,7 +145,8 @@ app.whenReady().then(async () => {
     return;
   }
 
-  app.on("before-quit", sidecar.stop);
+  // Not before-quit: the user can still decide to stay when a tab is changing data.
+  app.on("will-quit", sidecar.stop);
   process.on("exit", sidecar.stop);
 
   ipcMain.handle("get-api-base-url", () => sidecarHandle.baseUrl);
@@ -147,8 +172,6 @@ app.whenReady().then(async () => {
       spawn(executable, args, { detached: true, stdio: "ignore", windowsHide: false }),
     openExternal: (url) => shell.openExternal(url),
   });
-  // Find the installed browsers now, so opening the first record is not held up by the scan.
-  launcher.warm();
   const connectionIpc = registerConnectionIpc({
     ipcMain,
     store,
@@ -280,6 +303,19 @@ app.whenReady().then(async () => {
     },
   });
 
+  // Toast buttons reach Dyno through dyno:// links, which only packaged builds register. Elsewhere the notification
+  // describes the request and a click brings the window forward.
+  const notifier = createApprovalNotifier({
+    actions: process.platform === "win32" && app.isPackaged,
+    show: (options, onClick) => {
+      const notification = new Notification(options);
+      if (onClick) notification.on("click", onClick);
+      notification.show();
+      return { close: () => notification.close() };
+    },
+    respond: (id, allow) => mcpService.respondApproval(id, allow),
+  });
+  approvalNotifier = notifier;
   const mcpService = createMcpService({
     userDataPath: app.getPath("userData"),
     sidecar: sidecarHandle,
@@ -297,16 +333,10 @@ app.whenReady().then(async () => {
       return Array.isArray(saved) ? saved : [];
     },
     writeDisabledTools: (disabledTools) => writeSettings({ mcp: { ...mcpSettings(), disabledTools } }),
+    autoAllows: createDevAutoAllow({ isPackaged: app.isPackaged }),
     approvalUi: createApprovalWindow({
       getWindow: () => mainWindow,
-      notify: (onClick) => {
-        const notification = new Notification({
-          title: "Dyno",
-          body: "An agent is waiting for your approval",
-        });
-        notification.on("click", onClick);
-        notification.show();
-      },
+      notify: (request, onClick) => notifier.notify(request, onClick),
       onUnavailable: () => mcpService.failApprovals(),
     }),
   });
@@ -331,7 +361,7 @@ app.whenReady().then(async () => {
     getMainWindow: () => mainWindow,
     connector: () => connectorSetup.launch(mcpService.status().discoveryPath),
   });
-  app.on("before-quit", () => void mcpService.stop());
+  app.on("will-quit", () => void mcpService.stop());
   // The quit may not wait for the async stop, so remove the discovery file here as well.
   process.on("exit", () => rmSync(mcpService.status().discoveryPath, { force: true }));
 
@@ -385,6 +415,14 @@ app.whenReady().then(async () => {
     theme: { load: loadThemePreference, apply: applyThemePreference, save: saveThemePreference },
     usageStats: { load: loadUsageStatsEnabled, save: saveUsageStatsEnabled },
     crashReports: { load: loadCrashReportsEnabled, save: saveCrashReportsEnabled },
+    betaUpdates: {
+      load: loadBetaUpdatesEnabled,
+      save: (enabled) => {
+        saveBetaUpdatesEnabled(enabled);
+        // The check reports through the update status, so Settings does not wait for it.
+        void updateController?.setBetaUpdates(enabled);
+      },
+    },
     refreshMenu: () => installApplicationMenu(loadThemePreference()),
     folderPath: (folder) =>
       folder === "data" ? app.getPath("userData") : join(app.getPath("userData"), "mcp-activity"),
@@ -394,7 +432,32 @@ app.whenReady().then(async () => {
     },
   });
 
-  await connectionIpc.registerRestoredOnPremises();
+  registerDialogIpc({
+    ipcMain,
+    getMainWindow: () => mainWindow,
+    showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
+    showSaveDialog: (window, options) => dialog.showSaveDialog(window, options),
+    writeText: (path, content) => writeFile(path, content, "utf-8"),
+  });
+
+  registerToolWorkIpc({
+    ipcMain,
+    getMainWindow: () => mainWindow,
+    toolIds: BUILT_IN_TOOL_IDS,
+    store: createToolWorkStore(join(app.getPath("userData"), "tool-work")),
+  });
+
+  const textFilesPath = join(app.getPath("userData"), "text-files.json");
+  registerTextFileIpc({
+    ipcMain,
+    getMainWindow: () => mainWindow,
+    showOpenDialog: (window, options) => dialog.showOpenDialog(window, options),
+    showSaveDialog: (window, options) => dialog.showSaveDialog(window, options),
+    sizeOf: async (path) => (await stat(path)).size,
+    read: (path) => readFile(path),
+    write: writeWholeFile,
+    known: { load: () => readJsonFile(textFilesPath), save: (files) => writeJsonFile(textFilesPath, files) },
+  });
 
   const mainWindow = new BrowserWindow(getMainWindowOptions({
     webPreferences: {
@@ -407,6 +470,7 @@ app.whenReady().then(async () => {
     show: false,
   }));
   configureMainWindowChrome(mainWindow);
+  askBeforeCutOff(mainWindow, (options) => dialog.showMessageBoxSync(mainWindow, options));
   focusRunningApp = () => {
     if (mainWindow.isDestroyed()) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -427,14 +491,17 @@ app.whenReady().then(async () => {
   });
   for (const link of earlyDeepLinks.splice(0)) deepLinks.handle(link);
   mainWindow.on("closed", () => mcpService.failApprovals());
-  // Start only now: an approval asks in this window, and on-premises connections are registered with the sidecar.
-  // Started earlier, a call that needs approval met the window before it existed and held the queue for 5 minutes.
+  // Start only now: an approval asks in this window. Started earlier, a call that needs approval met the window
+  // before it existed and held the queue for 5 minutes.
   if (mcpSettings().enabled === true) void mcpService.start();
-  mainWindow.maximize();
   mainWindow.once("ready-to-show", () => {
     // Let the splash finish its logo animation before the app appears.
     void waitForStartupSplash(splashWindow).then(() => {
       if (mainWindow.isDestroyed()) return;
+      // On Windows, maximize() also shows a hidden window. Called before the first paint, it put the window behind
+      // whatever the user had switched to; Chromium does not paint a covered window, so ready-to-show never came
+      // and the splash stayed up.
+      mainWindow.maximize();
       mainWindow.show();
       if (!splashWindow.isDestroyed()) {
         splashWindow.close();
@@ -444,6 +511,7 @@ app.whenReady().then(async () => {
       isPackaged: app.isPackaged,
       isDevelopment: isDev(),
       updater: autoUpdater,
+      betaUpdates: loadBetaUpdatesEnabled(),
       sendStatus: broadcastUpdateStatus,
     });
     // Same gate as updates: development runs never count as active installs.

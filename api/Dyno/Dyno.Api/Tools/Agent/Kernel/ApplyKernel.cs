@@ -116,8 +116,13 @@ public sealed class ApplyKernel(IApplyFamily family, Func<PlanContext> newContex
 
     public async Task<ApplyResult> ApplyAsync(IApplySpec spec, string approvedHash, CancellationToken ct)
     {
-        var first = await family.PlanAsync(spec, newContext(), ct);
-        using var held = await Locks.TryHoldAllAsync(first.LockKeys, options.LockTimeout, ct);
+        var firstContext = newContext();
+        var first = await family.PlanAsync(spec, firstContext, ct);
+        // Names such as entity:account are the same in every environment, and a change in one must not wait for another.
+        // The publish key already names its environment.
+        var publish = Locks.PublishKey(firstContext.ConnectionKey);
+        var keys = first.LockKeys.Select(lockKey => lockKey == publish ? lockKey : $"{firstContext.ConnectionKey}|{lockKey}");
+        using var held = await Locks.TryHoldAllAsync(keys, options.LockTimeout, ct);
         if (held is null)
         {
             return ApplyResult.Refused(

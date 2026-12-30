@@ -4,6 +4,7 @@ import ConnectionWindow from "./shell/connection-windows/ConnectionWindow";
 import ConnectionDetailsWindow from "./shell/connection-windows/ConnectionDetailsWindow";
 import ConnectionManagerWindow from "./shell/connection-windows/ConnectionManagerWindow";
 import { CommunityToolsProvider } from "./shell/community-tools/CommunityToolsProvider";
+import { LeaveQuestion } from "./shell/tabs/LeaveQuestion";
 import { TabProvider } from "./shell/tabs/TabContext";
 import { PrimaryActionProvider } from "./shared/keyboard";
 
@@ -16,7 +17,7 @@ function App() {
           <Routes>
             <Route
               path="/"
-              element={<Layout />}
+              element={<><Layout /><LeaveQuestion /></>}
             />
             <Route path="/connection" element={<ConnectionWindow />} />
             <Route

@@ -182,7 +182,14 @@ export function PreviewModal({
       )}
 
       <div className="flex-1 min-h-48 overflow-auto border border-line rounded-sm">
-        <table ref={resize.tableRef} className="w-full text-sm text-fg border-collapse" style={resize.tableStyle}>
+        {/* Until a column is resized the table grows with its content, so long
+            names scroll sideways instead of being cut off. Once resized,
+            useColumnResize sets an explicit width and a fixed layout. */}
+        <table
+          ref={resize.tableRef}
+          className={`text-sm text-fg border-collapse ${resize.resized ? "" : "min-w-full w-max"}`}
+          style={resize.tableStyle}
+        >
           <thead className="bg-surface sticky top-0">
             <tr>
               {COLUMNS.map((h) => (
@@ -206,10 +213,13 @@ export function PreviewModal({
                 <td className={`px-3 py-2 text-xs ${resize.resized ? "" : "w-36"}`}>
                   <ActionBadge planned={row.planned} />
                 </td>
-                <td className={`px-3 py-2 text-xs font-mono text-fg truncate ${resize.resized ? "" : "w-80"}`}>
+                <td className={`px-3 py-2 text-xs font-mono text-fg whitespace-nowrap overflow-hidden text-ellipsis ${resize.resized ? "" : "w-80"}`}>
                   {row.id}
                 </td>
-                <td className={`px-3 py-2 text-xs text-fg truncate ${resize.resized ? "" : "max-w-[280px]"}`}>
+                <td
+                  className="px-3 py-2 text-xs text-fg whitespace-nowrap overflow-hidden text-ellipsis"
+                  title={row.name ?? undefined}
+                >
                   {row.name ?? ""}
                 </td>
               </tr>

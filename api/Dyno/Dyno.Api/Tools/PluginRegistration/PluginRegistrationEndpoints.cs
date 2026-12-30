@@ -177,15 +177,6 @@ public static class PluginRegistrationEndpoints
         {
             return Results.Json(ex.Problem, statusCode: ex.StatusCode);
         }
-        catch (AssemblyInspectionValidationException ex)
-        {
-            return Results.Json(
-                new ProblemResponse(
-                    ex.Code,
-                    ex.Message,
-                    [new RegistrationProblem("assembly", ex.Code, ex.Message)]),
-                statusCode: StatusCodes.Status400BadRequest);
-        }
         catch (Exception ex)
         {
             return Results.Json(

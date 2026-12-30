@@ -60,6 +60,12 @@ public enum ProcessOperator
     [JsonStringEnumMemberName("null")] IsNull,
     [JsonStringEnumMemberName("notNull")] NotNull,
     [JsonStringEnumMemberName("in")] In,
+    [JsonStringEnumMemberName("contains")] Contains,
+    [JsonStringEnumMemberName("notContains")] NotContains,
+    [JsonStringEnumMemberName("beginsWith")] BeginsWith,
+    [JsonStringEnumMemberName("notBeginsWith")] NotBeginsWith,
+    [JsonStringEnumMemberName("endsWith")] EndsWith,
+    [JsonStringEnumMemberName("notEndsWith")] NotEndsWith,
 }
 
 [Description("A classic workflow or custom process action, saved through a solution import so it behaves the same online and on-premises. The steps replace the process's steps. See the guide dyno://guides/classic-workflows.")]
@@ -249,6 +255,7 @@ public sealed class ProcessCondition
     [Description("The lookup column on the primary record whose record holds column. Default the primary record.")]
     public string? From { get; init; }
 
+    [Description("contains, beginsWith, endsWith and their not forms test text only.")]
     public ProcessOperator? Operator { get; init; }
 
     public JsonElement? Value { get; init; }

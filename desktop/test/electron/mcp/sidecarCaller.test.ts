@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import { createServer, type RequestListener } from "node:http";
+import type { AddressInfo } from "node:net";
 import { createSidecarCaller } from "../../../src/electron/mcp/sidecarCaller";
+import { sidecarFetch } from "../../../src/electron/mcp/sidecarFetch";
 import type { ResolvedConnection } from "../../../src/electron/mcp/types";
 
 const conn: ResolvedConnection = {
@@ -11,6 +14,36 @@ const conn: ResolvedConnection = {
 function json(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 }
+
+describe("sidecarFetch", () => {
+  async function serve(listener: RequestListener) {
+    const server = createServer(listener);
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/x`, close: () => server.closeAllConnections() };
+  }
+
+  it("sends the request and answers like fetch", async () => {
+    const { url, close } = await serve((req, res) => {
+      let body = "";
+      req.on("data", (part) => (body += part));
+      req.on("end", () => res.writeHead(429, { "Retry-After": "7" }).end(JSON.stringify({ method: req.method, secret: req.headers["x-local-secret"], body })));
+    });
+    const response = await sidecarFetch(url, { method: "POST", headers: { "X-Local-Secret": "s" }, body: '{"a":"é"}' });
+    expect([response.ok, response.status, response.headers.get("retry-after")]).toEqual([false, 429, "7"]);
+    expect(await response.json()).toEqual({ method: "POST", secret: "s", body: '{"a":"é"}' });
+    close();
+  });
+
+  it("stops when the caller cancels, and fails when nothing answers", async () => {
+    const { url, close } = await serve(() => undefined);
+    const cancel = new AbortController();
+    const waiting = sidecarFetch(url, { signal: cancel.signal });
+    cancel.abort();
+    await expect(waiting).rejects.toThrow(/abort/i);
+    close();
+    await expect(sidecarFetch("http://127.0.0.1:1/x")).rejects.toThrow();
+  });
+});
 
 describe("createSidecarCaller", () => {
   it("sends the secret and connection headers", async () => {

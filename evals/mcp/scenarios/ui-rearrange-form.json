@@ -1,0 +1,150 @@
+{
+  "id": "ui-rearrange-form",
+  "description": "Adds a tab to an existing form and moves fields into it.",
+  "suite": "capability",
+  "tags": [
+    "ui"
+  ],
+  "prompt": "In {target}, in the solution {solution}, change the main form Eval Form {Id} of the Eval Project table: add a tab Money with a section Figures, and move Budget and Start Date from the General tab into it. The name and code stay on the General tab.",
+  "setup": [
+    {
+      "tool": "form_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": "{prefix}_evalproject",
+        "form": "Eval Form {Id}",
+        "formType": "main",
+        "layout": {
+          "tabs": [
+            {
+              "name": "general",
+              "label": "General",
+              "sections": [
+                {
+                  "name": "main",
+                  "label": "Main",
+                  "fields": [
+                    "{prefix}_name",
+                    "{prefix}_code",
+                    "{prefix}_budget",
+                    "{prefix}_startdate"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "reference": [
+    {
+      "tool": "form_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": "{prefix}_evalproject",
+        "form": "Eval Form {Id}",
+        "formType": "main",
+        "layout": {
+          "tabs": [
+            {
+              "name": "general",
+              "label": "General",
+              "sections": [
+                {
+                  "name": "main",
+                  "label": "Main",
+                  "fields": [
+                    "{prefix}_name",
+                    "{prefix}_code"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "money",
+              "label": "Money",
+              "sections": [
+                {
+                  "name": "figures",
+                  "label": "Figures",
+                  "fields": [
+                    "{prefix}_budget",
+                    "{prefix}_startdate"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the tab has the section",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "form",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Form {Id}"
+      },
+      "path": "result.tabs[label=Money].sections[label=Figures]",
+      "exists": true
+    },
+    {
+      "description": "Budget moved",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "form",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Form {Id}"
+      },
+      "path": "result.tabs[label=Money].sections[label=Figures].fields[column={prefix}_budget]",
+      "exists": true
+    },
+    {
+      "description": "Start Date moved",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "form",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Form {Id}"
+      },
+      "path": "result.tabs[label=Money].sections[label=Figures].fields[column={prefix}_startdate]",
+      "exists": true
+    },
+    {
+      "description": "the code stayed",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "form",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Form {Id}"
+      },
+      "path": "result.tabs[label=General]",
+      "matches": "{prefix}_code"
+    },
+    {
+      "description": "Budget is not on General any more",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "form",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Form {Id}"
+      },
+      "path": "result.tabs[label=General].sections.0.fields[column={prefix}_budget]",
+      "exists": false
+    }
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "form",
+        "name": "Eval Form {Id}",
+        "table": "{prefix}_evalproject"
+      }
+    }
+  ]
+}

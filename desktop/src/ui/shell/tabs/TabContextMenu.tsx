@@ -10,8 +10,6 @@ interface TabContextMenuProps {
   x: number;
   y: number;
   connectionId: string | null;
-  /** Show "Change connection". Off for tabs that do not use a connection. */
-  canChangeConnection: boolean;
   canCloseOthers: boolean;
   onSelect: (connectionId: string) => void;
   onCloseTab: () => void;
@@ -24,7 +22,6 @@ export default function TabContextMenu({
   x,
   y,
   connectionId,
-  canChangeConnection,
   canCloseOthers,
   onSelect,
   onCloseTab,
@@ -44,19 +41,15 @@ export default function TabContextMenu({
         />
       ) : (
         <>
-          {canChangeConnection ? (
-            <>
-              <button
-                type="button"
-                role="menuitem"
-                className={itemClassName}
-                onClick={() => setListing(true)}
-              >
-                Change connection
-              </button>
-              <div role="separator" className="my-1 border-t border-line" />
-            </>
-          ) : null}
+          <button
+            type="button"
+            role="menuitem"
+            className={itemClassName}
+            onClick={() => setListing(true)}
+          >
+            Change connection
+          </button>
+          <div role="separator" className="my-1 border-t border-line" />
           <button
             type="button"
             role="menuitem"

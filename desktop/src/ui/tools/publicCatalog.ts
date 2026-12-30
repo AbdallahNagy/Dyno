@@ -3,9 +3,9 @@ export interface PublicTool {
   title: string;
   description: string;
   /**
-   * A short line, at most 48 characters, for the tool tiles on the welcome page
-   * and the website home page. Keeping it short keeps every tile the same size;
-   * the full description stays on the tool's page.
+   * A short line, at most 48 characters, for the tool tiles on the website
+   * home page. Keeping it short keeps every tile the same size; the full
+   * description stays on the tool's page.
    */
   summary: string;
   /**
@@ -17,9 +17,8 @@ export interface PublicTool {
 }
 
 /**
- * Activity-bar tools shown on the welcome page and the website.
+ * Activity-bar tools shown on the website.
  * Keep the same order as ACTIVITY_BAR_TOOLS in registry.tsx.
- * Welcome is not listed here.
  */
 export const PUBLIC_TOOLS: readonly PublicTool[] = [
   {
@@ -51,6 +50,13 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     summary: "Move data between environments, step by step.",
   },
   {
+    id: "early-bound-generator",
+    title: "Early Bound Generator",
+    description:
+      "Pick a folder in your source code and the tables you need. Each table gets its own C# file of logical names: the table name, a constant for every column, and an enum for every choice, ready to commit with your plug-ins.",
+    summary: "Generate C# constants for logical names.",
+  },
+  {
     id: "environment-variables-manager",
     title: "Environment Variables Manager",
     description:
@@ -70,6 +76,13 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     description:
       "Paste a FetchXML query, run it as written, and keep a local library of the queries you use.",
     summary: "Run FetchXML as written and keep a library.",
+  },
+  {
+    id: "many-to-many-migration",
+    title: "Many-to-Many Migration",
+    description:
+      "Copy many-to-many associations, such as user roles or custom N:N links, from one environment to several others, with filters, a preview, and per-target results.",
+    summary: "Copy N:N links between environments.",
   },
   {
     id: "plugin-registration",
@@ -98,6 +111,14 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     description:
       "See every solution layer of a Dataverse component, compare any two layers side by side, and remove the unmanaged Active layer.",
     summary: "Compare layers and remove the Active one.",
+  },
+  {
+    id: "sql-query",
+    title: "SQL Query",
+    description:
+      "Query Dataverse with SQL: run SELECT statements with joins, grouping and subqueries, change records with INSERT, UPDATE and DELETE after a confirmation, export results to CSV, and convert between SQL and FetchXML.",
+    summary: "Query Dataverse tables with SQL.",
+    unreleased: true,
   },
   {
     id: "translator",

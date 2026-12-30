@@ -109,14 +109,4 @@ public class AgentPublishersTests
         Assert.Equal("InvalidRequest", AgentPublishers.CheckSchemaName("newrating", contoso)!.Code);
         Assert.Equal("InvalidRequest", AgentPublishers.CheckSchemaName("new_", contoso)!.Code);
     }
-
-    [Fact]
-    public async Task The_publisher_list_hides_microsoft()
-    {
-        var all = await AgentPublishers.ListAsync(Data.Client(), CancellationToken.None);
-        var dtos = AgentPublishers.ToDtos(all);
-
-        Assert.Equal(["contoso", "fabrikam"], dtos.Select(d => d.UniqueName));
-        Assert.Equal("Contoso", dtos[0].FriendlyName);
-    }
 }

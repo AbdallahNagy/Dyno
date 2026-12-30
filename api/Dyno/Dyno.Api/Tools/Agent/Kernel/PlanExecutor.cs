@@ -111,7 +111,6 @@ public sealed class PlanExecutor(IAgentClient client, RetryPolicy retry, string 
         return CreatedIds(response);
     }
 
-    /// <summary>The ids a create, an upsert or a transaction of them made.</summary>
     internal static IReadOnlyList<string> CreatedIds(OrganizationResponse? response) => response switch
     {
         Microsoft.Xrm.Sdk.Messages.CreateResponse created => [created.id.ToString("D")],

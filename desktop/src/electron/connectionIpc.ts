@@ -71,6 +71,17 @@ export function normalizeEnvUrl(serverUrl: string) {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
+/** The first required value missing from a new connection, as a message for the user. */
+function missingConnectionInput(data: ConnectionInput): string | null {
+  if (!data.serverUrl.trim()) return "Enter the server URL.";
+  if (data.crmType === "onpremise") {
+    if (!data.username.trim()) return "Enter the username or email.";
+    // Not trimmed: a password may be made of spaces.
+    if (!data.password) return "Enter the password.";
+  }
+  return null;
+}
+
 function isString(value: unknown): value is string {
   return typeof value === "string";
 }
@@ -154,17 +165,6 @@ export function registerConnectionIpc({
     });
   }
 
-  async function registerRestoredOnPremises() {
-    for (const conn of store.list()) {
-      if (conn.crmType !== "onpremise" || conn.needsPassword) continue;
-      try {
-        await registerStoredOnPremises(conn);
-      } catch (err) {
-        console.error(`Failed to register on-premises connection ${conn.envUrl}:`, err);
-      }
-    }
-  }
-
   async function unregisterStoredOnPremises(conn: StoredOnPremisesConnection) {
     await unregisterOnPremisesConnection({
       apiBaseUrl: sidecar.baseUrl,
@@ -182,6 +182,8 @@ export function registerConnectionIpc({
         return { error: "Enter the password for this connection in Manage connections." };
       }
       try {
+        // Registering signs in to the server, which takes over 20 seconds when it is unreachable (VPN off). So it
+        // happens here, when something uses the connection, and never at start-up.
         await registerStoredOnPremises(conn);
         return { id: conn.id, envUrl: conn.envUrl, crmType: conn.crmType };
       } catch (err) {
@@ -276,6 +278,8 @@ export function registerConnectionIpc({
   });
 
   ipcMain.handle("save-connection-data", async (event: IpcMainInvokeEvent, data: ConnectionInput) => {
+    const missing = missingConnectionInput(data);
+    if (missing) return { success: false, error: missing };
     const envUrl = normalizeEnvUrl(data.serverUrl);
     try {
       if (data.crmType === "online") {
@@ -502,13 +506,10 @@ export function registerConnectionIpc({
   });
 
   return {
-    registerRestoredOnPremises,
     openManager,
     openAddConnection,
     exportToFile,
-    broadcastConnections,
     broadcastActive,
-    getConnectionForRenderer,
     resolveConnectionAuth: getConnectionForRenderer,
     resolveAudienceToken,
     listConnectionSummaries: () => store.summaries(),

@@ -8,6 +8,7 @@
             "schemes": ["dyno"]
         }
     ],
+    "detectUpdateChannel": false,
     "publish": [
         {
             "provider": "github",
@@ -21,6 +22,10 @@
         {
             "from": "src/ui/assets/icons/dyno-icon-256.png",
             "to": "dyno-icon-256.png"
+        },
+        {
+            "from": "../THIRD-PARTY-NOTICES.txt",
+            "to": "THIRD-PARTY-NOTICES.txt"
         }
     ],
     "mac": {
@@ -28,7 +33,7 @@
         "icon": "./dyno.icns",
         "extraResources": [
             {
-                "from": "../api/Dyno/Dyno.Api/bin/Release/net9.0/osx-arm64/publish",
+                "from": "../api/Dyno/Dyno.Api/bin/Release/net10.0/osx-arm64/publish",
                 "to": "api"
             }
         ]
@@ -39,7 +44,7 @@
         "icon": "./dyno.png",
         "extraResources": [
             {
-                "from": "../api/Dyno/Dyno.Api/bin/Release/net9.0/linux-x64/publish",
+                "from": "../api/Dyno/Dyno.Api/bin/Release/net10.0/linux-x64/publish",
                 "to": "api"
             }
         ]
@@ -49,11 +54,11 @@
         "artifactName": "Dyno-Setup.${ext}",
         "extraResources": [
             {
-                "from": "../api/Dyno/Dyno.Api/bin/Release/net9.0/win-x64/publish",
+                "from": "../api/Dyno/Dyno.Api/bin/Release/net10.0/win-x64/publish",
                 "to": "api"
             },
             {
-                "from": "../api/Dyno/Dyno.McpConnector/bin/Release/net9.0/win-x64/publish/Dyno.McpConnector.exe",
+                "from": "../api/Dyno/Dyno.McpConnector/bin/Release/net10.0/win-x64/publish/Dyno.McpConnector.exe",
                 "to": "mcp-connector/Dyno.McpConnector.exe"
             }
         ]

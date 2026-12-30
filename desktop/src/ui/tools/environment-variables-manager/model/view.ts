@@ -8,7 +8,6 @@ export interface SortState {
   direction: "asc" | "desc";
 }
 export const DEFAULT_SORT: SortState = { key: "displayName", direction: "asc" };
-export const SORTABLE_KEYS: readonly SortKey[] = ["displayName", "schemaName", "type", "currentValue"];
 
 /** Unsaved value edits, keyed by definition id. */
 export type Drafts = Readonly<Record<string, string>>;

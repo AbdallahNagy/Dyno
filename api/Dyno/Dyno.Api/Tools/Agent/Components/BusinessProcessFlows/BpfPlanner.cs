@@ -177,8 +177,6 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
 
     public static string LockKey(string name) => $"bpf:{name.ToLowerInvariant()}";
 
-    // ── Process order ────────────────────────────────────────────────────────
-
     /// <summary>
     /// Puts the flow at a place among the table's business process flows by numbering them 1, 2, … in that order
     /// (workflow.processorder), as Order Process Flow in the designer does. Only flows whose number changes are written.
@@ -222,8 +220,6 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
         };
         return (step, current);
     }
-
-    // ── The stages the spec asks for ─────────────────────────────────────────
 
     /// <summary>
     /// The wanted stages. A stage with the name of a current stage keeps its id and category, and a step on a column
@@ -415,8 +411,6 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
         }));
     }
 
-    // ── Saving ───────────────────────────────────────────────────────────────
-
     private static PlanStep Activate(string name, Guid id) => new()
     {
         Op = "activateBpf",
@@ -445,8 +439,6 @@ public sealed class BpfPlanner : IComponentPlanner<BpfApplySpec>
             State = new OptionSetValue(activate ? 1 : 0),
             Status = new OptionSetValue(activate ? 2 : 1),
         }, ct);
-
-    // ── Reading a flow back ──────────────────────────────────────────────────
 
     /// <summary>The flow in the shape bpf_apply takes (without solution), for inspect_solution kind bpf.</summary>
     public static Dictionary<string, object?> Describe(Entity row)

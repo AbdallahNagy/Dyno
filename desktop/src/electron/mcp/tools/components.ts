@@ -108,7 +108,7 @@ export const pluginStepApply: AgentTool = applyTool({
   group: "logic",
   title: "Apply plug-in steps",
   description:
-    "Changes the environment. Creates or updates plug-in steps matched by name, for a plug-in type or a service endpoint: message, table, stage, mode, rank, filtering columns, configuration, images and enabled state. Only what differs runs. Read a step in this shape with inspect_solution kind pluginstep. Unregister with remove.",
+    "Changes the environment. Creates or updates plug-in steps matched by name, for a plug-in type or a service endpoint: message, table, stage, mode, rank, filtering columns, configuration, images and enabled state. Only what differs runs; what the spec leaves out of an existing step is kept. Read a step in this shape with inspect_solution kind pluginstep. Unregister with remove.",
   spec: stepSpec,
   describe: (args, plan) => `apply ${(args.steps as unknown[] | undefined)?.length ?? 0} plug-in step(s) (${steps(plan.steps.length)})`,
   summarize: (args) => `plugin_step_apply ${((args.steps as Array<{ name?: unknown }> | undefined) ?? []).map((s) => str(s.name)).join(", ")}`,
@@ -161,7 +161,7 @@ export const customApiApply: AgentTool = applyTool({
   group: "logic",
   title: "Apply a Custom API",
   description:
-    "Changes the environment. Creates or updates a Custom API, its request parameters and response properties, and the plug-in type that runs it. Fields Dataverse fixes once saved (binding, function, step type, a parameter's type) are changed by deleting and creating again: the plan marks that destructive. Read one with inspect_solution kind customapi.",
+    "Changes the environment. Creates or updates a Custom API, its request parameters and response properties, and the plug-in type that runs it. Fields fixed once saved (binding, function, step type, a parameter's type) are changed by deleting and creating again: the plan marks that destructive. Online only; on-premises use process_apply kind action. Read one with inspect_solution kind customapi.",
   spec: customApiSpec,
   describe: (args, plan) => `apply Custom API ${str(args.uniqueName)} (${steps(plan.steps.length)})`,
   summarize: (args) => `customapi_apply ${str(args.uniqueName)}`,

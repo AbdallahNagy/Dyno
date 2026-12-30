@@ -140,4 +140,13 @@ public sealed class CustomApiPlannerTests
         Assert.Contains(plan.Warnings, w => w.Contains("Reason"));
         Assert.DoesNotContain(world.Writes, r => r is DeleteRequest);
     }
+
+    [Fact]
+    public async Task Without_a_description_the_api_gets_its_display_name_because_Dataverse_requires_one()
+    {
+        await world.ApplyAsync(Family, Spec(display: "Close account"));
+
+        Assert.Equal("Close account", Api["description"]);
+        Assert.Empty((await PlanAsync(Spec(display: "Close account"))).Steps);
+    }
 }

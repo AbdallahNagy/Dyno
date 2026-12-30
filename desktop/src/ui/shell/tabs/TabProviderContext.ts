@@ -19,7 +19,7 @@ export interface TabContextValue {
    * connection unless `options.connectionId` names another one.
    */
   openTool: (toolId: string, options?: OpenToolOptions) => void;
-  /** Add a pre-built tab (used for static tabs like Welcome). */
+  /** Add a pre-built tab (a static tab with its own content). */
   addTab: (tab: TabData) => void;
   closeTab: (tabId: string) => void;
   /** Close every tab except `tabId` and activate it. */

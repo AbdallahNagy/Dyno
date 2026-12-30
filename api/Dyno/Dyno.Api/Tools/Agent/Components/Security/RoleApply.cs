@@ -132,14 +132,17 @@ public sealed class RolePlanner : IComponentPlanner<RoleApplySpec>
         await context.SolutionAsync(spec.Solution, ct);
         var steps = new List<PlanStep>();
         var locks = new List<string>();
-        if (spec.Role is { } role) await PlanRoleAsync(role, context, steps, locks, ct);
+        var warnings = new List<string>();
+        if (spec.Role is { } role) await PlanRoleAsync(role, context, steps, locks, warnings, ct);
         foreach (var profile in spec.FieldSecurityProfiles ?? []) await PlanProfileAsync(profile, context, steps, locks, ct);
-        return new Plan(steps, lockKeys: locks);
+        return new Plan(steps, warnings, locks);
     }
 
-    // ── Role ─────────────────────────────────────────────────────────────────
+    /// <summary>role.description is missing on version 9.1, and writing a column that does not exist fails the whole role.</summary>
+    private static async Task<bool> HasDescriptionAsync(PlanContext context, CancellationToken ct) =>
+        (await context.Metadata.TableAsync("role", ct))?.Attributes is not { } columns || columns.Any(c => c.LogicalName == "description");
 
-    private static async Task PlanRoleAsync(RoleSpec spec, PlanContext context, List<PlanStep> steps, List<string> locks, CancellationToken ct)
+    private static async Task PlanRoleAsync(RoleSpec spec, PlanContext context, List<PlanStep> steps, List<string> locks, List<string> warnings, CancellationToken ct)
     {
         var client = context.Client;
         var name = spec.Name?.Trim() ?? "";
@@ -149,6 +152,12 @@ public sealed class RolePlanner : IComponentPlanner<RoleApplySpec>
         var users = await UsersAsync(client, spec.Users, ct);
         var teams = await TeamsAsync(client, spec.Teams, ct);
         var found = await ComponentKinds.FindAsync(client, ComponentKind.Role, name, null, ct);
+        var description = spec.Description;
+        if (description is not null && !await HasDescriptionAsync(context, ct))
+        {
+            warnings.Add("Roles have no description on this version of Dynamics 365, so the role's description is not set.");
+            description = null;
+        }
 
         Guid roleId;
         Dictionary<Guid, PrivilegeDepth> current;
@@ -158,7 +167,7 @@ public sealed class RolePlanner : IComponentPlanner<RoleApplySpec>
             current = [];
             var businessUnit = await BusinessUnitAsync(client, spec.BusinessUnit, ct);
             var created = new Entity("role", roleId) { ["name"] = name, ["businessunitid"] = new EntityReference("businessunit", businessUnit.Id) };
-            if (spec.Description is not null) created["description"] = spec.Description;
+            if (description is not null) created["description"] = description;
             steps.Add(new PlanStep
             {
                 Op = "createRole",
@@ -183,7 +192,7 @@ public sealed class RolePlanner : IComponentPlanner<RoleApplySpec>
                     steps.Add(PlanStep.Blocked("updateRole", name, $"A role's business unit cannot change; {name} is in another business unit than {wantedUnit.Name}."));
             }
 
-            if (spec.Description is { } description && description != found.Row?.GetAttributeValue<string>("description"))
+            if (description is not null && description != found.Row?.GetAttributeValue<string>("description"))
             {
                 var update = new Entity("role", roleId) { ["description"] = description };
                 steps.Add(new PlanStep
@@ -383,8 +392,6 @@ public sealed class RolePlanner : IComponentPlanner<RoleApplySpec>
         return wanted;
     }
 
-    // ── Field security profiles ──────────────────────────────────────────────
-
     private static async Task PlanProfileAsync(FieldSecurityProfileSpec spec, PlanContext context, List<PlanStep> steps, List<string> locks, CancellationToken ct)
     {
         var client = context.Client;
@@ -536,8 +543,6 @@ public sealed class RolePlanner : IComponentPlanner<RoleApplySpec>
             RelatedEntities = [new EntityReference(table, principal.Id)],
         },
     };
-
-    // ── Lookups ──────────────────────────────────────────────────────────────
 
     private sealed record Principal(Guid Id, string Name, Guid BusinessUnitId);
 

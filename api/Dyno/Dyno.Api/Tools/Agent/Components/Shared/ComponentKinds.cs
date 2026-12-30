@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Text.Json.Serialization;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
@@ -306,16 +305,4 @@ public static class ComponentKinds
     };
 
     internal static AgentProblemException Invalid(string message) => new(AgentFaults.InvalidRequest(message));
-}
-
-/// <summary>A component named by kind, as specs give it.</summary>
-public sealed class ComponentReference
-{
-    public required ComponentKind Kind { get; init; }
-
-    [Description("Logical name, unique name or schema name (by kind), or the id.")]
-    public required string Name { get; init; }
-
-    [Description("Table logical name, for column, key, form and view.")]
-    public string? Table { get; init; }
 }

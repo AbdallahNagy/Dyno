@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
     <PropertyGroup>
-        <TargetFramework>net9.0</TargetFramework>
+        <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>Dyno.Api</RootNamespace>
         <AssemblyName>Dyno.Api</AssemblyName>
-        <InvariantGlobalization>true</InvariantGlobalization>
+        <!-- Culture data is on because libraries need real cultures. SidecarCulture keeps the output culture-neutral. -->
+        <InvariantGlobalization>false</InvariantGlobalization>
     </PropertyGroup>
 
     <!-- Self-contained, single-file publish for sidecar distribution.
@@ -21,7 +22,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.PowerPlatform.Dataverse.Client" Version="1.2.10" />
+        <PackageReference Include="Microsoft.PowerPlatform.Dataverse.Client" Version="1.2.27" />
+        <!-- SQL Query. Pinned exactly: newer engine versions change its public interfaces. Update THIRD-PARTY-NOTICES.txt with it. -->
+        <PackageReference Include="MarkMpn.Sql4Cds.Engine" Version="[10.6.2]" />
     </ItemGroup>
 
     <!-- Deprecated: Dyno.Api.exe with the mcp-connector switch runs the same relay as Dyno.McpConnector.exe, so MCP

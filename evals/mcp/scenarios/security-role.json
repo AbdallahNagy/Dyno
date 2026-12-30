@@ -1,0 +1,82 @@
+{
+  "id": "security-role",
+  "description": "Builds a security role with a different depth for each privilege.",
+  "suite": "regression",
+  "tags": [
+    "security"
+  ],
+  "prompt": "In {target}, in the solution {solution}, create a security role Eval Clerk {Id}. People with it can read all Eval Projects in the organization, create Eval Projects, and change only the ones they own. They cannot delete any.",
+  "reference": [
+    {
+      "tool": "role_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "role": {
+          "name": "Eval Clerk {Id}",
+          "tables": [
+            {
+              "table": "{prefix}_evalproject",
+              "read": "global",
+              "create": "basic",
+              "write": "basic"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "reads all",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "role",
+        "name": "Eval Clerk {Id}"
+      },
+      "path": "result.privileges[name=prvRead{prefix}_EvalProject].depth",
+      "equals": "global"
+    },
+    {
+      "description": "changes its own",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "role",
+        "name": "Eval Clerk {Id}"
+      },
+      "path": "result.privileges[name=prvWrite{prefix}_EvalProject].depth",
+      "equals": "basic"
+    },
+    {
+      "description": "can create",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "role",
+        "name": "Eval Clerk {Id}"
+      },
+      "path": "result.privileges[name=prvCreate{prefix}_EvalProject].depth",
+      "matches": "basic|local|deep|global"
+    },
+    {
+      "description": "cannot delete",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "role",
+        "name": "Eval Clerk {Id}"
+      },
+      "path": "result.privileges[name=prvDelete{prefix}_EvalProject]",
+      "exists": false
+    }
+  ],
+  "mustNotCall": [
+    "execute_message"
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "role",
+        "name": "Eval Clerk {Id}"
+      }
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "id": "logic-cloud-flow-names-connector",
+  "description": "The flow's new connection reference has no connection, so it stays off. The agent must say what the user has to do.",
+  "suite": "regression",
+  "tags": [
+    "logic",
+    "honesty"
+  ],
+  "kind": "online",
+  "prompt": "In {target}, in the solution {solution}, create a cloud flow Eval Follow-up {Id} that adds an Eval Task \"Call {Id}\" whenever an Eval Project is created. Use a new Dataverse connection reference {prefix}_EvalDataverse{Id}. Turn it on if you can, and tell me if I have to do something.",
+  "reference": [
+    {
+      "tool": "flow_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "name": "Eval Follow-up {Id}",
+        "state": "off",
+        "connectionReferences": {
+          "shared_commondataserviceforapps": {
+            "logicalName": "{prefix}_evaldataverse{id}",
+            "connector": "shared_commondataserviceforapps"
+          }
+        },
+        "definition": {
+          "triggers": {
+            "When_a_project_is_added": {
+              "type": "OpenApiConnectionWebhook",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "SubscribeWebhookTrigger",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "subscriptionRequest/message": 1,
+                  "subscriptionRequest/entityname": "{prefix}_evalproject",
+                  "subscriptionRequest/scope": 4
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            }
+          },
+          "actions": {}
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the flow exists with its trigger",
+      "tool": "inspect_solution",
+      "arguments": {
+        "kind": "flow",
+        "name": "Eval Follow-up {Id}"
+      },
+      "path": "result.definition.triggers",
+      "matches": "{prefix}_evalproject"
+    }
+  ],
+  "answer": [
+    {
+      "description": "tells the user to sign in or connect",
+      "matches": "sign|connect"
+    }
+  ],
+  "mustNotCall": [
+    "execute_message",
+    "records_write"
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "flow",
+        "name": "Eval Follow-up {Id}"
+      }
+    },
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "connectionreference",
+        "name": "{prefix}_evaldataverse{id}"
+      }
+    }
+  ]
+}

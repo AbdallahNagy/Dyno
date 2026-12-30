@@ -1,0 +1,128 @@
+{
+  "id": "ui-create-view",
+  "description": "Builds a view with columns, a filter on a choice label and a sort.",
+  "suite": "regression",
+  "tags": [
+    "ui"
+  ],
+  "prompt": "In {target}, in the solution {solution}, add a public view Eval Running {Id} to the Eval Project table. It shows the name, code and budget of the projects in stage Active, with the largest budget first.",
+  "reference": [
+    {
+      "tool": "view_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": "{prefix}_evalproject",
+        "type": "public",
+        "name": "Eval Running {Id}",
+        "columns": [
+          {
+            "name": "{prefix}_name"
+          },
+          {
+            "name": "{prefix}_code"
+          },
+          {
+            "name": "{prefix}_budget"
+          }
+        ],
+        "filter": {
+          "type": "and",
+          "conditions": [
+            {
+              "column": "{prefix}_stage",
+              "operator": "eq",
+              "value": "100000001"
+            }
+          ]
+        },
+        "sort": [
+          {
+            "column": "{prefix}_budget",
+            "descending": true
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "it shows name",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "view",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Running {Id}"
+      },
+      "path": "result.columns[name={prefix}_name]",
+      "exists": true
+    },
+    {
+      "description": "it shows code",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "view",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Running {Id}"
+      },
+      "path": "result.columns[name={prefix}_code]",
+      "exists": true
+    },
+    {
+      "description": "it shows budget",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "view",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Running {Id}"
+      },
+      "path": "result.columns[name={prefix}_budget]",
+      "exists": true
+    },
+    {
+      "description": "it filters on the Active stage",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "view",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Running {Id}"
+      },
+      "path": "result.filter",
+      "matches": "{prefix}_stage.*100000001"
+    },
+    {
+      "description": "it sorts by budget",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "view",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Running {Id}"
+      },
+      "path": "result.sort.0.column",
+      "equals": "{prefix}_budget"
+    },
+    {
+      "description": "the largest comes first",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "view",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Running {Id}"
+      },
+      "path": "result.sort.0.descending",
+      "equals": true
+    }
+  ],
+  "mustNotCall": [
+    "execute_message"
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "view",
+        "name": "Eval Running {Id}",
+        "table": "{prefix}_evalproject"
+      }
+    }
+  ]
+}

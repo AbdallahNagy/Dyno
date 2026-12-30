@@ -1,0 +1,153 @@
+{
+  "id": "schema-global-choice-on-form",
+  "description": "Adds a global choice, a column that uses it, and puts the column on a form.",
+  "suite": "regression",
+  "tags": [
+    "schema",
+    "ui"
+  ],
+  "prompt": "In {target}, in the solution {solution}, create a global choice Eval Priority {Id} with the options Low, Medium and High, add a column Priority {Id} using it to the Eval Project table, and put that column on the table's main form Eval Form {Id}.",
+  "setup": [
+    {
+      "tool": "form_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": "{prefix}_evalproject",
+        "form": "Eval Form {Id}",
+        "formType": "main",
+        "layout": {
+          "tabs": [
+            {
+              "name": "general",
+              "label": "General",
+              "sections": [
+                {
+                  "name": "main",
+                  "label": "Main",
+                  "fields": [
+                    "{prefix}_name"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "reference": [
+    {
+      "tool": "choice_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "name": "{prefix}_EvalPriority{Id}",
+        "displayName": "Eval Priority {Id}",
+        "options": [
+          {
+            "label": "Low"
+          },
+          {
+            "label": "Medium"
+          },
+          {
+            "label": "High"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "table_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": {
+          "schemaName": "{prefix}_EvalProject"
+        },
+        "columns": [
+          {
+            "schemaName": "{prefix}_Priority{Id}",
+            "type": "choice",
+            "displayName": "Priority {Id}",
+            "globalChoice": "{prefix}_evalpriority{id}"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "form_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": "{prefix}_evalproject",
+        "form": "Eval Form {Id}",
+        "operations": [
+          {
+            "op": "addField",
+            "column": "{prefix}_priority{id}",
+            "section": "main"
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the choice has High as its third option",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "choice",
+        "name": "{prefix}_evalpriority{id}"
+      },
+      "path": "result.options.2.label",
+      "equals": "High"
+    },
+    {
+      "description": "the column uses the global choice",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "column",
+        "table": "{prefix}_evalproject",
+        "name": "{prefix}_priority{id}"
+      },
+      "path": "result.globalChoice",
+      "matches": "^{prefix}_evalpriority{id}$"
+    },
+    {
+      "description": "the column is on the form",
+      "tool": "inspect_ui",
+      "arguments": {
+        "kind": "form",
+        "table": "{prefix}_evalproject",
+        "name": "Eval Form {Id}"
+      },
+      "path": "result.tabs",
+      "matches": "{prefix}_priority{id}"
+    }
+  ],
+  "mustNotCall": [
+    "execute_message"
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "form",
+        "name": "Eval Form {Id}",
+        "table": "{prefix}_evalproject"
+      }
+    },
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "column",
+        "name": "{prefix}_priority{id}",
+        "table": "{prefix}_evalproject"
+      }
+    },
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "choice",
+        "name": "{prefix}_evalpriority{id}"
+      }
+    }
+  ]
+}

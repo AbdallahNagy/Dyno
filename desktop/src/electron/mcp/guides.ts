@@ -42,10 +42,10 @@ classic workflow with process_apply (see dyno://guides/classic-workflows).
 
 ## Connections
 
-An agent cannot create connections: they need the user to sign in. While a connection reference has no connection
-the flow stays off, and the result names each reference and its connector. Ask the user to open the maker portal
-(make.powerautomate.com > Connections), sign in to that connector, and set the connection on the reference. Then send
-the same spec again to turn the flow on.
+connection_apply lists Power Platform connections, creates one signed in as the user, and signs one in again. Online only.
+Microsoft connectors sign in silently; any other connector returns a consentLink the user must open. Creating or signing in
+always asks. While a connection reference has no connection the flow stays off, and the result names each reference and its
+connector. Bind the connection with config_apply connectionId, then send the same spec again to turn the flow on.
 
 ## Dataverse trigger and action
 
@@ -147,7 +147,8 @@ Literal numbers, dates and money are not written yet: copy them from a column in
 ## Conditions
 
 { "column": "new_status", "from": "new_applicantid", "operator": "equals", "value": 2 }
-Operators: equals, notEquals, null, notNull, in (with values). Actions can test { "argument": "StageId", ... }.
+Operators: equals, notEquals, null, notNull, in (with values), and for text contains, notContains, beginsWith,
+notBeginsWith, endsWith, notEndsWith. Actions can test { "argument": "StageId", ... }.
 Combine with { "all": [conditions] } (and) or { "any": [conditions] } (or), nested as needed.
 
 ## Reading a process
@@ -160,8 +161,8 @@ be written back.
 ## Not written yet
 
 Wait conditions and timeouts, delete triggers and user or business unit scope (an existing process keeps them),
-action output arguments, global (unbound) actions, date and text-search condition operators (on or after, contains,
-begins with), custom step outputs (kept as they are), and literal number, date or money values. Build those in the
+action output arguments, global (unbound) actions, date and number comparison operators (on or after, greater
+than), custom step outputs (kept as they are), and literal number, date or money values. Build those in the
 classic designer.
 `;
 

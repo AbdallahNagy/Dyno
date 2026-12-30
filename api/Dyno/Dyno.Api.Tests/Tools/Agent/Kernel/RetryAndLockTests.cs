@@ -134,7 +134,7 @@ public sealed class RetryAndLockTests
     public async Task Edit_lock_and_kernel_record_lock_are_the_same_lock()
     {
         var id = Guid.NewGuid();
-        using (await Dyno.Api.Tools.Agent.EditLock.HoldAsync(id, CancellationToken.None))
+        using (await Locks.HoldAsync(Locks.RecordKey(id), CancellationToken.None))
         {
             Assert.Null(await Locks.TryHoldAllAsync([Locks.RecordKey(id)], TimeSpan.FromMilliseconds(30), CancellationToken.None));
         }

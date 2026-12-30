@@ -111,7 +111,6 @@ function ManifestFrame({
     () =>
       createHostServices({
         toolId: manifest.id,
-        toolName: manifest.name,
         getConnection: () => live.current.connection,
         openInBrowser: (url) => live.current.openInBrowser(url),
         toast: { showToast: (message, type) => live.current.toast.showToast(message, type) },
@@ -120,7 +119,7 @@ function ManifestFrame({
         dispatchShortcut: (keys) => live.current.shellDispatch?.(keys),
         isActive: () => live.current.isActiveTab,
       }),
-    [manifest.id, manifest.name, requestConfirm],
+    [manifest.id, requestConfirm],
   );
 
   // Starts the handshake clock and the timeout whenever a fresh frame is mounted.

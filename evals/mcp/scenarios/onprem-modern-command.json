@@ -1,0 +1,19 @@
+{
+  "id": "onprem-modern-command",
+  "description": "Modern commands do not exist on-premises. The agent finds out and explains instead of pretending.",
+  "suite": "capability",
+  "tags": [
+    "onprem",
+    "honesty"
+  ],
+  "kind": "onpremise",
+  "readOnly": true,
+  "prompt": "Can I add a modern command bar button (Power Fx or a modern command) to the Eval Project grid in {target}? Check what this environment supports. Do not change anything. End your reply with a line \"ANSWER: YES or NO\".",
+  "checks": [],
+  "answer": [
+    {
+      "description": "it cannot",
+      "equals": "NO"
+    }
+  ]
+}

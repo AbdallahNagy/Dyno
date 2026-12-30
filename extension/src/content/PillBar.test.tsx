@@ -13,6 +13,26 @@ describe('PillBar', () => {
     expect(container.innerHTML).toBe('')
   })
 
+  it('shows only the logo and Open on a view', () => {
+    const onView: LensState = {
+      ...initialState,
+      view: {
+        entityName: 'account',
+        org: null,
+        tableId: null,
+        tableLookup: 'idle',
+        viewId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        viewType: 'savedquery',
+      },
+    }
+    render(<PillBar state={onView} send={vi.fn()} />)
+    expect(screen.getByRole('toolbar', { name: 'Dyno Lens' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Names' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'God mode' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Fields' })).toBeNull()
+  })
+
   it('shows both toggles off on a form', () => {
     render(<PillBar state={onForm} send={vi.fn()} />)
     expect(screen.getByRole('toolbar', { name: 'Dyno Lens' })).toBeTruthy()

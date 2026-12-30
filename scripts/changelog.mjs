@@ -7,6 +7,9 @@
 //   node scripts/changelog.mjs release <patch|minor|major|x.y.z> [--date YYYY-MM-DD]
 //       move [Unreleased] into a new release, bumped from desktop/package.json,
 //       and print the new version. The Prepare Release workflow runs this.
+//   node scripts/changelog.mjs beta <latest release> <build number> [--from text] [--out f]
+//       print the version of a beta build and write its notes from [Unreleased].
+//       Changes nothing in the repository. The Release Beta workflow runs this.
 //
 // --changelog <file> reads and writes another file instead of CHANGELOG.md.
 
@@ -196,6 +199,32 @@ export function cutRelease(text, version, date) {
   return lines.join("\n");
 }
 
+/**
+ * The version of beta build `build`. It is the next patch after the latest
+ * stable release, so every later stable release is higher and replaces it.
+ * The label must stay "beta": electron-updater never moves an app from a
+ * custom label such as "nightly" back to a stable release.
+ */
+export function betaVersion(latest, build, packageVersion) {
+  const release = latest.replace(/^v/, "");
+  const parsed = parseSemver(release);
+  if (!parsed || parsed.pre.length) throw new Error(`"${latest}" is not a stable release.`);
+  if (!/^[1-9]\d*$/.test(build)) throw new Error(`"${build}" is not a build number.`);
+  if (compareVersions(packageVersion, release) > 0) {
+    throw new Error(
+      `desktop/package.json is at ${packageVersion}, but the latest release is ${release}. Wait until ${packageVersion} is published, then start the beta again.`,
+    );
+  }
+  return `${nextVersion(release, "patch")}-beta.${build}`;
+}
+
+/** The GitHub release body for a beta build. A branch may have no notes yet. */
+export function betaNotes(text, version, from) {
+  const unreleased = parseChangelog(text).releases.find((r) => r.version === UNRELEASED);
+  const source = from ? ` from ${from}` : "";
+  return `# Dyno ${version}\n\nBeta build${source}. It can have bugs.\n\n${unreleased?.body || "No release notes yet."}\n`;
+}
+
 function optionValue(args, name) {
   const index = args.indexOf(name);
   return index === -1 ? undefined : args[index + 1];
@@ -216,6 +245,20 @@ function main(args) {
       const problems = validateChangelog(updated);
       if (problems.length) throw new Error(problems.join("\n"));
       writeFileSync(changelogPath, updated);
+      process.stdout.write(`${next}\n`);
+      return 0;
+    } catch (error) {
+      console.error(error.message);
+      return 1;
+    }
+  }
+
+  if (command === "beta" && version && args[2]) {
+    const { version: current } = JSON.parse(readFileSync(join(root, "desktop", "package.json"), "utf8"));
+    try {
+      const next = betaVersion(version, args[2], current);
+      const out = optionValue(args, "--out");
+      if (out) writeFileSync(resolve(out), betaNotes(text, next, optionValue(args, "--from")));
       process.stdout.write(`${next}\n`);
       return 0;
     } catch (error) {
@@ -251,7 +294,7 @@ function main(args) {
   }
 
   console.error(
-    "Usage: node scripts/changelog.mjs check | extract <version> [--out <file>] | release <patch|minor|major|x.y.z> [--date YYYY-MM-DD]",
+    "Usage: node scripts/changelog.mjs check | extract <version> [--out <file>] | release <patch|minor|major|x.y.z> [--date YYYY-MM-DD] | beta <latest release> <build number> [--from <text>] [--out <file>]",
   );
   return 2;
 }

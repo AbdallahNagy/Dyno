@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import { desktopBridge, type LoadedCommunityTool } from "../../platform/desktopBridge";
 import { CommunityToolsContext } from "./CommunityToolsContext";
-import { bridgeErrorMessage } from "./bridgeErrorMessage";
+import { bridgeErrorMessage } from "../../platform/bridgeErrorMessage";
 import { CommunityToolsDialog } from "./CommunityToolsDialog";
 import { createToolRegistryView, type CommunityDefinitionCache } from "./useToolRegistry";
 

@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Search, X } from "lucide-react";
 import { useFieldControl } from "./useFieldControl";
 import { cn } from "./cn";
@@ -18,6 +19,7 @@ export function SearchInput({
   "aria-label": ariaLabel,
 }: SearchInputProps) {
   const field = useFieldControl();
+  const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div className={cn("relative flex items-center", className)}>
       <Search
@@ -26,6 +28,7 @@ export function SearchInput({
         aria-hidden="true"
       />
       <input
+        ref={inputRef}
         type="text"
         {...field}
         aria-label={ariaLabel}
@@ -37,7 +40,12 @@ export function SearchInput({
       {value && (
         <button
           type="button"
-          onClick={() => onChange("")}
+          // The button disappears once the field is empty, so it must not take focus from the field.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onChange("");
+            inputRef.current?.focus();
+          }}
           className="absolute right-2 rounded-sm text-fg-muted hover:text-fg-strong"
           aria-label="Clear search"
         >

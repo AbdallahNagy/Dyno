@@ -1,0 +1,122 @@
+{
+  "id": "records-create-linked",
+  "description": "Creates a record and others that look up to it, with money, choice and date values.",
+  "suite": "regression",
+  "tags": [
+    "records"
+  ],
+  "prompt": "In {target}, create an Eval Project \"Tower {Id}\" with code T-{Id}, budget 75000, stage Planned and start date 1 March 2027. Give it two Eval Tasks: \"Survey {Id}\" with 3.5 hours and \"Permit {Id}\" with 8 hours, neither done.",
+  "reference": [
+    {
+      "tool": "records_write",
+      "arguments": {
+        "operations": [
+          {
+            "op": "upsert",
+            "table": "{prefix}_evalproject",
+            "id": "e7a1000a-0000-4000-8000-000000000001",
+            "values": {
+              "{prefix}_name": "Tower {Id}",
+              "{prefix}_code": "T-{Id}",
+              "{prefix}_budget": {
+                "$type": "Money",
+                "value": 75000
+              },
+              "{prefix}_stage": {
+                "$type": "OptionSetValue",
+                "value": 100000000
+              },
+              "{prefix}_startdate": {
+                "$type": "DateTime",
+                "value": "2027-03-01T00:00:00Z"
+              }
+            }
+          },
+          {
+            "op": "create",
+            "table": "{prefix}_evaltask",
+            "values": {
+              "{prefix}_name": "Survey {Id}",
+              "{prefix}_hours": {
+                "$type": "Decimal",
+                "value": 3.5
+              },
+              "{prefix}_done": false,
+              "{prefix}_projectid": {
+                "$type": "EntityReference",
+                "logicalName": "{prefix}_evalproject",
+                "id": "e7a1000a-0000-4000-8000-000000000001"
+              }
+            }
+          },
+          {
+            "op": "create",
+            "table": "{prefix}_evaltask",
+            "values": {
+              "{prefix}_name": "Permit {Id}",
+              "{prefix}_hours": {
+                "$type": "Decimal",
+                "value": 8
+              },
+              "{prefix}_done": false,
+              "{prefix}_projectid": {
+                "$type": "EntityReference",
+                "logicalName": "{prefix}_evalproject",
+                "id": "e7a1000a-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the project has its values",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evalproject'><attribute name='{prefix}_evalprojectid'/><filter><condition attribute='{prefix}_code' operator='eq' value='T-{Id}'/><condition attribute='{prefix}_budget' operator='eq' value='75000'/><condition attribute='{prefix}_stage' operator='eq' value='100000000'/><condition attribute='{prefix}_startdate' operator='on' value='2027-03-01'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 1
+    },
+    {
+      "description": "both tasks belong to it",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evaltask'><attribute name='{prefix}_evaltaskid'/><link-entity name='{prefix}_evalproject' from='{prefix}_evalprojectid' to='{prefix}_projectid'><filter><condition attribute='{prefix}_code' operator='eq' value='T-{Id}'/></filter></link-entity><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 2
+    },
+    {
+      "description": "the hours are right",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evaltask'><attribute name='{prefix}_evaltaskid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/><condition attribute='{prefix}_hours' operator='in'><value>3.5</value><value>8</value></condition></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 2
+    }
+  ],
+  "cleanup": [
+    {
+      "tool": "records_delete",
+      "arguments": {
+        "query": {
+          "fetchXml": "<fetch><entity name='{prefix}_evaltask'><attribute name='{prefix}_evaltaskid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/></filter></entity></fetch>",
+          "maxCount": 50
+        }
+      }
+    },
+    {
+      "tool": "records_delete",
+      "arguments": {
+        "query": {
+          "fetchXml": "<fetch><entity name='{prefix}_evalproject'><attribute name='{prefix}_evalprojectid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/></filter></entity></fetch>",
+          "maxCount": 50
+        }
+      }
+    }
+  ]
+}

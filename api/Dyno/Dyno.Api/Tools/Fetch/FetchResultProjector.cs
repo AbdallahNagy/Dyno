@@ -6,17 +6,23 @@ namespace Dyno.Api.Tools.Fetch;
 public sealed record FetchProjection(
     IReadOnlyList<Dictionary<string, object?>> Records,
     IReadOnlyList<string> Columns,
-    IReadOnlyDictionary<string, string> ColumnTypes);
+    IReadOnlyDictionary<string, string> ColumnTypes,
+    string? EntityLogicalName,
+    IReadOnlyList<string?> RecordIds);
 
 public static class FetchResultProjector
 {
-    public static FetchProjection Project(IEnumerable<Entity> entities, string valueMode)
+    /// <param name="only">Columns to return, in this order; null returns every column, sorted by name.</param>
+    public static FetchProjection Project(
+        IEnumerable<Entity> entities,
+        string valueMode,
+        IReadOnlyList<string>? only = null)
     {
         var list = entities as IList<Entity> ?? entities.ToList();
-        var columns = list
+        var columns = only ?? list
             .SelectMany(entity => entity.Attributes.Keys)
             .Distinct()
-            .OrderBy(key => key)
+            .OrderBy(key => key, StringComparer.Ordinal)
             .ToList();
 
         var columnTypes = columns.ToDictionary(
@@ -30,10 +36,16 @@ public static class FetchResultProjector
             });
 
         var records = list
-            .Select(entity => MapRecord(entity, valueMode))
+            .Select(entity => only is null ? MapRecord(entity, valueMode) : MapColumns(entity, only, valueMode))
             .ToList();
 
-        return new FetchProjection(records, columns, columnTypes);
+        // Top-level so the record shape stays the same in every value mode.
+        var entityLogicalName = list.Count > 0 ? list[0].LogicalName : null;
+        var recordIds = list
+            .Select(entity => entity.Id == Guid.Empty ? null : entity.Id.ToString())
+            .ToList();
+
+        return new FetchProjection(records, columns, columnTypes, entityLogicalName, recordIds);
     }
 
     private static Dictionary<string, object?> MapRecord(Entity entity, string valueMode)
@@ -62,6 +74,9 @@ public static class FetchResultProjector
             record[key] = MapTesterValue(entity, key, valueMode);
         return record;
     }
+
+    private static Dictionary<string, object?> MapColumns(Entity entity, IReadOnlyList<string> columns, string valueMode) =>
+        columns.ToDictionary(column => column, column => MapTesterValue(entity, column, valueMode));
 
     private static object? MapTesterValue(Entity entity, string key, string valueMode)
     {

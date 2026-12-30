@@ -49,8 +49,6 @@ public sealed class TablePlannerTests
         new() { SchemaName = "new_Photo", Type = ColumnType.Image, DisplayName = "Photo" },
     ];
 
-    // ── A new table ──────────────────────────────────────────────────────────
-
     [Fact]
     public async Task A_new_table_plans_the_table_then_each_column_in_spec_order()
     {
@@ -191,8 +189,6 @@ public sealed class TablePlannerTests
         Assert.NotEqual((await world.PlanAsync(longer)).Hash, (await world.PlanAsync(Spec(columns: [EveryType()[0]]))).Hash);
     }
 
-    // ── Existing tables and columns ──────────────────────────────────────────
-
     [Fact]
     public async Task Columns_the_spec_leaves_out_are_never_removed()
     {
@@ -253,6 +249,25 @@ public sealed class TablePlannerTests
         Assert.Equal("display name 'Kennung' → 'Code'", Assert.Single(plan.Steps).Detail);
     }
 
+    [Theory]
+    [InlineData(40, PlanEffect.Destructive)]
+    [InlineData(60, PlanEffect.Change)]
+    public async Task Lowering_a_maximum_length_is_destructive_and_raising_it_is_not(int length, PlanEffect effect)
+    {
+        world.AddTable("new_Project");
+        world.AddColumn("new_project", new StringAttributeMetadata { SchemaName = "new_Code", MaxLength = 50 });
+        world.AddColumn("new_project", new MemoAttributeMetadata { SchemaName = "new_Notes", MaxLength = 50 });
+
+        var plan = await world.PlanAsync(Spec(columns:
+        [
+            new() { SchemaName = "new_Code", Type = ColumnType.Text, MaxLength = length },
+            new() { SchemaName = "new_Notes", Type = ColumnType.Memo, MaxLength = length },
+        ]));
+
+        Assert.Equal(2, plan.Steps.Count);
+        Assert.All(plan.Steps, s => Assert.Equal((effect, effect == PlanEffect.Destructive), (s.Effect, s.Detail!.Contains("can be cut", StringComparison.Ordinal))));
+    }
+
     [Fact]
     public async Task Column_updates_reread_the_column_and_send_only_the_named_changes_with_the_solution()
     {
@@ -274,8 +289,35 @@ public sealed class TablePlannerTests
         Assert.True(update.MergeLabels);
         var text = (StringAttributeMetadata)update.Attribute;
         Assert.Equal((80, AttributeRequiredLevel.Recommended, true, "Email"), (text.MaxLength!.Value, text.RequiredLevel.Value, text.IsAuditEnabled.Value, text.FormatName.Value));
-        // One path on both deployment types: the SDK message, never the Web API.
+        // The SDK message took it, so the Web API stays out.
         Assert.Empty(world.Client.WebCalls);
+    }
+
+    [Fact]
+    public async Task A_required_level_the_SDK_message_ignores_goes_through_the_Web_API_and_keeps_the_other_changes()
+    {
+        world.AddTable("new_Project");
+        world.AddColumn("new_project", new StringAttributeMetadata { SchemaName = "new_Code", MaxLength = 50 });
+        StringAttributeMetadata Code() => (StringAttributeMetadata)world.Column("new_project", "new_code");
+        // As Dataverse online does it: the message succeeds and the level stays.
+        world.IgnoreRequiredLevel = true;
+        world.Client.OnWebApi = (method, _, body) =>
+        {
+            if (method == HttpMethod.Get) return """{"@odata.context":"x","LogicalName":"new_code","MaxLength":50,"RequiredLevel":{"Value":"None"}}""";
+            Assert.Contains("\"@odata.type\":\"#Microsoft.Dynamics.CRM.StringAttributeMetadata\"", body);
+            Assert.DoesNotContain("odata.context", body);
+            // The definition is the published one, so the new length is lost until it is sent again.
+            Code().MaxLength = 50;
+            Code().RequiredLevel = new AttributeRequiredLevelManagedProperty(AttributeRequiredLevel.ApplicationRequired);
+            return "";
+        };
+
+        var result = await world.ApplyAsync(Spec(columns: [new() { SchemaName = "new_Code", Type = ColumnType.Text, MaxLength = 80, RequiredLevel = RequiredLevel.Required }]));
+
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        Assert.Equal((80, AttributeRequiredLevel.ApplicationRequired), (Code().MaxLength!.Value, Code().RequiredLevel.Value));
+        Assert.Equal([HttpMethod.Get, HttpMethod.Put], world.Client.WebCalls.Select(c => c.Method));
+        Assert.Equal("Core", world.Client.WebCalls[1].Headers!["MSCRM.SolutionUniqueName"]);
     }
 
     [Fact]
@@ -373,8 +415,6 @@ public sealed class TablePlannerTests
         var described = await new Dyno.Api.Tools.Agent.Components.Inspect.SchemaInspector(world.Client).DescribeTableAsync("new_project", English, CancellationToken.None);
         Assert.Equal((false, true, true, true, true), (described.Table.AccessTeams, described.Table.QuickCreate, described.Table.DuplicateDetection, described.Table.Connections, described.Table.Queues));
     }
-
-    // ── Status reasons ───────────────────────────────────────────────────────
 
     private static TableApplySpec Approvals(bool? enforce = true) => Spec(new TableDefinition
     {
@@ -505,8 +545,6 @@ public sealed class TablePlannerTests
         Assert.Contains("only custom tables and Case do", step.Reason);
     }
 
-    // ── Choices ──────────────────────────────────────────────────────────────
-
     [Fact]
     public async Task Options_are_matched_by_value_or_label_and_new_ones_take_the_next_free_prefix_value()
     {
@@ -573,8 +611,6 @@ public sealed class TablePlannerTests
         var step = Assert.Single(plan.Steps);
         Assert.Equal((PlanStepKind.Blocked, "Global choice new_nothing does not exist. Create it first."), (step.Kind, step.Reason));
     }
-
-    // ── What cannot change ───────────────────────────────────────────────────
 
     [Fact]
     public async Task Immutable_properties_plan_as_blocked_steps_with_the_reason()
@@ -646,8 +682,6 @@ public sealed class TablePlannerTests
         Assert.Equal(["new_budget", "new_later"], result.Remaining.Steps.Select(s => s.Target));
     }
 
-    // ── Managed components ───────────────────────────────────────────────────
-
     [Fact]
     public async Task A_managed_table_that_is_not_customizable_blocks_every_change()
     {
@@ -693,8 +727,6 @@ public sealed class TablePlannerTests
         Assert.Equal("max length 10 → 20", plan.Steps[1].Detail);
     }
 
-    // ── Capabilities ─────────────────────────────────────────────────────────
-
     [Fact]
     public async Task Without_file_storage_file_and_image_columns_are_unsupported_and_the_rest_still_plans()
     {
@@ -708,8 +740,6 @@ public sealed class TablePlannerTests
         Assert.Contains("file storage", plan.Steps[1].Reason);
         Assert.Contains("note attachments", plan.Steps[1].Route);
     }
-
-    // ── Relationships and keys ───────────────────────────────────────────────
 
     [Fact]
     public async Task Lookups_need_their_target_and_may_point_to_the_new_table_itself()
@@ -879,8 +909,6 @@ public sealed class TablePlannerTests
         Assert.True(plan.IsEmpty);
         Assert.Contains("still being built", Assert.Single(plan.Warnings));
     }
-
-    // ── Spec rules ───────────────────────────────────────────────────────────
 
     [Theory]
     [InlineData("""{"schemaName":"new_A","type":"integer","maxLength":5}""", "maxLength is only for text and memo columns")]

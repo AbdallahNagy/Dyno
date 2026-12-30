@@ -1,4 +1,6 @@
-import type { FormInfo } from '../bridge/protocol'
+import type { TableInfo, ViewInfo } from '../bridge/protocol'
+
+export type DynoTool = 'fetchxml-builder' | 'fetchxml-tester'
 
 /** The Dyno download page, for when the dyno:// link doesn't open Dyno. */
 export const DOWNLOAD_URL = 'https://dyno.abdallahnagy.com/download'
@@ -24,18 +26,37 @@ function makerHost(orgUrl: string): string | null {
  * The table in the Default Solution in the maker portal. Null without an
  * environment id (on-premises) or before the table's metadata id is known.
  */
-export function makerPortalUrl(form: FormInfo): string | null {
-  const org = form.org
-  if (!org?.environmentId || !form.tableId) return null
+export function makerPortalUrl(table: TableInfo): string | null {
+  const org = table.org
+  if (!org?.environmentId || !table.tableId) return null
   const host = makerHost(org.url)
   if (!host) return null
   const env = encodeURIComponent(org.environmentId)
-  return `https://${host}/environments/${env}/solutions/${DEFAULT_SOLUTION_ID}/entities/${encodeURIComponent(form.tableId)}`
+  return `https://${host}/environments/${env}/solutions/${DEFAULT_SOLUTION_ID}/entities/${encodeURIComponent(table.tableId)}`
+}
+
+/** The table's Views list in the Default Solution. Null on-premises, like the table link. */
+export function makerPortalViewsUrl(table: TableInfo): string | null {
+  const base = makerPortalUrl(table)
+  return base ? `${base}/views` : null
 }
 
 /** The link that opens the table in Dyno's Attribute Explorer. Mirrors parseDeepLink in desktop/src/electron/deepLink.ts. */
-export function dynoUrl(form: FormInfo): string | null {
-  if (!form.org) return null
-  const query = new URLSearchParams({ org: form.org.url, table: form.entityName })
+export function dynoUrl(table: TableInfo): string | null {
+  if (!table.org) return null
+  const query = new URLSearchParams({ org: table.org.url, table: table.entityName })
+  return `dyno://open?${query.toString()}`
+}
+
+/** Opens FetchXML Builder or FetchXML Tester on the view. */
+export function dynoViewUrl(view: ViewInfo, tool: DynoTool): string | null {
+  if (!view.org) return null
+  const query = new URLSearchParams({
+    org: view.org.url,
+    table: view.entityName,
+    tool,
+    view: view.viewId,
+    viewType: view.viewType,
+  })
   return `dyno://open?${query.toString()}`
 }

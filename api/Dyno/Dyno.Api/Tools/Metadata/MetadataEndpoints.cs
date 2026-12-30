@@ -27,7 +27,7 @@ public static class MetadataEndpoints
 
             var entities = response.EntityMetadata
                 .Where(e => e.IsIntersect == false && e.IsPrivate == false)
-                .OrderBy(e => e.DisplayName?.UserLocalizedLabel?.Label ?? e.LogicalName)
+                .OrderBy(e => e.DisplayName?.UserLocalizedLabel?.Label ?? e.LogicalName, StringComparer.Ordinal)
                 .Select(e => new
                 {
                     logicalName = e.LogicalName,
@@ -60,7 +60,7 @@ public static class MetadataEndpoints
                 var defaultViewColumns = await DefaultViewColumns.RetrieveAsync(svc, logicalName);
                 var attrs = response.EntityMetadata.Attributes
                     .Where(a => a.AttributeOf is null)
-                    .OrderBy(a => a.DisplayName?.UserLocalizedLabel?.Label ?? a.LogicalName)
+                    .OrderBy(a => a.DisplayName?.UserLocalizedLabel?.Label ?? a.LogicalName, StringComparer.Ordinal)
                     .Select(a => new
                     {
                         logicalName = a.LogicalName,
@@ -154,7 +154,7 @@ public static class MetadataEndpoints
                         !string.IsNullOrWhiteSpace(r.targetEntity) &&
                         !string.IsNullOrWhiteSpace(r.sourceAttribute) &&
                         !string.IsNullOrWhiteSpace(r.targetAttribute))
-                    .OrderBy(r => r.displayName));
+                    .OrderBy(r => r.displayName, StringComparer.Ordinal));
             }
             catch (Exception ex)
             {

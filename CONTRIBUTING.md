@@ -14,7 +14,7 @@ Have an idea that isn't an issue yet? Start a [discussion](https://github.com/Ab
 
 ## Set up
 
-You need Windows, Node.js 24, and the .NET 9 SDK.
+You need Windows, Node.js 24, and the .NET 10 SDK.
 
 ```powershell
 cd desktop

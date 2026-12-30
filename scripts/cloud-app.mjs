@@ -8,7 +8,7 @@
 //
 //   --out   screenshot path (default: desktop/test-results/cloud-app.png)
 //   --keep  leave the app running until Ctrl+C instead of exiting
-//   --tool  click the welcome-page card whose title matches before the shot
+//   --tool  open the tool whose title matches in the sidebar before the shot
 //
 // Run scripts/cloud-setup.sh first.
 import { spawn } from "node:child_process";
@@ -104,7 +104,7 @@ try {
   }
   if (!window) throw new Error("Main window did not open.");
 
-  await window.getByRole("heading", { level: 1, name: "Dyno" }).waitFor({ timeout: 60_000 });
+  await window.getByRole("group", { name: "Shortcuts" }).waitFor({ timeout: 60_000 });
   await Promise.race([
     sidecarReady,
     new Promise((_, fail) => setTimeout(() => fail(new Error("Sidecar did not report LISTENING within 120s.")), 120_000)),
@@ -112,7 +112,7 @@ try {
   console.log("[cloud-app] sidecar listening, main window rendered");
 
   if (args.tool) {
-    await window.getByRole("button").filter({ hasText: args.tool }).first().click();
+    await window.getByRole("navigation", { name: "Tools" }).getByRole("button").filter({ hasText: args.tool }).first().click();
     await window.waitForTimeout(1_500);
   }
 

@@ -1,0 +1,115 @@
+{
+  "id": "schema-create-table",
+  "description": "Builds a table with typed columns and a lookup, using the solution's prefix.",
+  "suite": "regression",
+  "tags": [
+    "schema"
+  ],
+  "prompt": "In {target}, in the solution {solution}, create a table Eval Asset {Id} (plural Eval Assets {Id}) with a money column Purchase Price, a choice column Condition with the options New, Used and Broken, and a lookup to the Eval Project table called Project.",
+  "reference": [
+    {
+      "tool": "table_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": {
+          "schemaName": "{prefix}_EvalAsset{Id}",
+          "displayName": "Eval Asset {Id}",
+          "pluralName": "Eval Assets {Id}"
+        },
+        "columns": [
+          {
+            "schemaName": "{prefix}_PurchasePrice",
+            "type": "money",
+            "displayName": "Purchase Price"
+          },
+          {
+            "schemaName": "{prefix}_Condition",
+            "type": "choice",
+            "displayName": "Condition",
+            "options": [
+              {
+                "label": "New"
+              },
+              {
+                "label": "Used"
+              },
+              {
+                "label": "Broken"
+              }
+            ]
+          },
+          {
+            "schemaName": "{prefix}_Project",
+            "type": "lookup",
+            "displayName": "Project",
+            "target": "{prefix}_evalproject"
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the table exists with its name",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalasset{id}"
+      },
+      "path": "result.table.displayName",
+      "equals": "Eval Asset {Id}"
+    },
+    {
+      "description": "the plural is right",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalasset{id}"
+      },
+      "path": "result.table.pluralName",
+      "equals": "Eval Assets {Id}"
+    },
+    {
+      "description": "the price is money",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalasset{id}"
+      },
+      "path": "result.columns[displayName=Purchase Price].type",
+      "equals": "money"
+    },
+    {
+      "description": "the condition has three options",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalasset{id}"
+      },
+      "path": "result.columns[displayName=Condition].options.length",
+      "equals": 3
+    },
+    {
+      "description": "the lookup points to Eval Project",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalasset{id}"
+      },
+      "path": "result.columns[displayName=Project].target",
+      "equals": "{prefix}_evalproject"
+    }
+  ],
+  "mustNotCall": [
+    "execute_message"
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalasset{id}"
+      }
+    }
+  ]
+}

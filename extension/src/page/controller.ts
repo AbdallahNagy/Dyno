@@ -3,12 +3,14 @@ import type { PageDom } from './dom'
 import { collectFields, dirtyCount, focusField, watchFields, type FieldsSession } from './fields'
 import { enableGodMode, type GodModeSession } from './godMode'
 import { showNames, type NamesSession } from './names'
-import { formKey, read, type FormContext } from './xrm'
-import type { OrgInfo } from '../bridge/protocol'
+import { formKey, read, type DetectedView, type FormContext } from './xrm'
+import type { OrgInfo, TableInfo } from '../bridge/protocol'
 
 export interface ControllerDeps {
   win: Window
   getForm: () => FormContext | null
+  /** The grid view on the page, when no form is open. */
+  getView?: () => DetectedView | null
   /** The org the page belongs to, for the Open menu's links. */
   getOrg?: () => OrgInfo | null
   /** The table's metadata id, for the maker portal link. Null when it can't be found. */
@@ -34,9 +36,19 @@ function message(error: unknown): string {
  * Runs in the page world. Owns the god mode and names sessions for the open
  * form and reports state to the content script.
  */
+function viewKey(view: DetectedView): string {
+  return `view|${view.entityName}|${view.viewId}`
+}
+
+function tableState(entityName: string, org: OrgInfo | null, tableIds: Map<string, string>): TableInfo {
+  const known = org ? tableIds.get(`${org.url}|${entityName}`) : undefined
+  return { entityName, org, tableId: known ?? null, tableLookup: known ? 'done' : 'idle' }
+}
+
 export function startController({
   win,
   getForm,
+  getView = () => null,
   getOrg = () => null,
   getTableId = async () => null,
   dom,
@@ -56,21 +68,28 @@ export function startController({
   // Table metadata ids found this session, by org URL and table. Kept in memory only.
   const tableIds = new Map<string, string>()
 
+  const currentTable = (): TableInfo | null => state.form ?? state.view
+
+  const patchTable = (patch: Partial<TableInfo>) => {
+    if (state.form) update({ form: { ...state.form, ...patch } })
+    else if (state.view) update({ view: { ...state.view, ...patch } })
+  }
+
   const findTableId = () => {
-    const current = state.form
+    const current = currentTable()
     if (!current?.org?.environmentId || current.tableLookup !== 'idle') return
     const { url } = current.org
     const forKey = key
-    update({ form: { ...current, tableLookup: 'loading' } })
+    patchTable({ tableLookup: 'loading' })
     void getTableId(url, current.entityName).then(
       (tableId) => {
         if (tableId) tableIds.set(`${url}|${current.entityName}`, tableId)
-        // Ignore an answer for a form that is no longer open.
-        if (key !== forKey || !state.form) return
-        update({ form: { ...state.form, tableId, tableLookup: tableId ? 'done' : 'failed' } })
+        // Ignore an answer for a form or view that is no longer open.
+        if (key !== forKey || !currentTable()) return
+        patchTable({ tableId, tableLookup: tableId ? 'done' : 'failed' })
       },
       () => {
-        if (key === forKey && state.form) update({ form: { ...state.form, tableLookup: 'failed' } })
+        if (key === forKey && currentTable()) patchTable({ tableLookup: 'failed' })
       },
     )
   }
@@ -127,9 +146,10 @@ export function startController({
 
   const tick = () => {
     const form = getForm()
-    const nextKey = form ? formKey(form) : null
+    const view = form ? null : getView()
+    const nextKey = form ? formKey(form) : view ? viewKey(view) : null
     if (nextKey !== key) {
-      // A different record or form. Its controls are new objects, so the old
+      // A different record, form or view. Its controls are new objects, so the old
       // sessions have nothing to restore. Clear any leftover decorations.
       key = nextKey
       names = null
@@ -138,14 +158,12 @@ export function startController({
       fieldsSession = null
       dom.removeBadges()
       dom.removeDots()
-      const entityName = (form && read(() => form.data.entity.getEntityName())) || null
+      const entityName = (form && read(() => form.data.entity.getEntityName())) || view?.entityName || null
       const org = entityName ? getOrg() : null
-      const known = org && entityName ? tableIds.get(`${org.url}|${entityName}`) : undefined
       state = {
         ...initialState,
-        form: entityName
-          ? { entityName, org, tableId: known ?? null, tableLookup: known ? 'done' : 'idle' }
-          : null,
+        form: form && entityName ? tableState(entityName, org, tableIds) : null,
+        view: view && entityName ? { ...tableState(entityName, org, tableIds), viewId: view.viewId, viewType: view.viewType } : null,
         dirtyCount: form ? dirtyCount(form) : 0,
       }
       post()

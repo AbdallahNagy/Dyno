@@ -30,4 +30,3 @@ Desktop must ship the `dyno://` handler (#207) in a release before the first lis
 4. `npm run check`, then `npm run package`. Upload `release/dyno-lens-<version>.zip`. Extension CI builds the same zip as the `dyno-lens-package` artifact.
 5. **Chrome Web Store** ([developer dashboard](https://chrome.google.com/webstore/devconsole)): upload the zip, fill in **Store listing** and **Privacy practices** from the files here, set visibility, and submit for review.
 6. **Edge Add-ons** ([Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview)): upload the same zip, fill in **Properties** and **Store listings**, and publish.
-7. After the first approval, replace the placeholder store links on the website's Dyno Lens page (`storeLinks` in `website/src/pages/lens/index.astro`) and in `extension/README.md`.

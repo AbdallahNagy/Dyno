@@ -64,7 +64,7 @@ Screens, empty and error states, and what not to build. This section is written 
 
 ### Agent tools
 
-Which agent tools the tool adds to the Dyno MCP server, so AI agents can do the same work without a screen. List each as `<group>_<verb>_<noun>` in one of the groups `connections`, `metadata`, `records`, `schema`, `solutions`, `plugins` or `envvars`, with its effect class (read, change or destructive) and the `/api/agent` route that backs it. Write `None.` when the tool adds none, such as a tool that only shows data agents can already read. Dyno decides the effect class, never the tool, and a destructive tool always asks the user. The developer implements what this section lists; see `desktop/docs/mcp-server.md`.
+Which agent tools the tool adds to the Dyno MCP server, so AI agents can do the same work without a screen. List each as `<group>_<verb>_<noun>` in one of the groups `connections`, `read`, `records`, `records-delete`, `schema`, `ui`, `logic`, `security`, `solutions` or `remove`, with its effect class (read, change or destructive) and the `/api/agent` route that backs it. Write `None.` when the tool adds none, such as a tool that only shows data agents can already read. Dyno decides the effect class, never the tool, and a destructive tool always asks the user. The developer implements what this section lists; see `desktop/docs/mcp-server.md`.
 
 ### Implementation notes and test evidence
 
@@ -76,15 +76,15 @@ Only decisions the user must make. Write `None.` when there are none. Do not del
 
 ## Multiple tabs
 
-Activity-bar tools allow more than one tab by default. Set `allowMultipleInstances: true`. Choosing the tool in the sidebar opens another tab, and each tab keeps its own state. A tool sets `allowMultipleInstances: false` only when a second tab cannot work, and the brief says why. Welcome stays a single tab. One selected environment is not a reason to block a second tab.
+Activity-bar tools allow more than one tab by default. Set `allowMultipleInstances: true`. Choosing the tool in the sidebar opens another tab, and each tab keeps its own state. A tool sets `allowMultipleInstances: false` only when a second tab cannot work, and the brief says why. One selected environment is not a reason to block a second tab.
 
 ## Public listing
 
-Activity-bar tools appear on the welcome page and the website from one list: `desktop/src/ui/tools/publicCatalog.ts`.
+Activity-bar tools appear on the website from one list: `desktop/src/ui/tools/publicCatalog.ts`.
 
-`PUBLIC_TOOLS` follows `ACTIVITY_BAR_TOOLS` in `desktop/src/ui/tools/registry.tsx`. Each entry uses that tool's id and title, the one-sentence description from `### UX`, and a `summary` of at most 48 characters. The summary is what the tool tiles on the welcome page and the website home page show, so every tile stays the same size; the description is for the Tools tab and the tool's page.
+`PUBLIC_TOOLS` follows `ACTIVITY_BAR_TOOLS` in `desktop/src/ui/tools/registry.tsx`. Each entry uses that tool's id and title, the one-sentence description from `### UX`, and a `summary` of at most 48 characters. The summary is what the tool tiles on the website home page show, so every tile stays the same size; the description is for the Tools tab and the tool's page.
 
-The welcome page, `website/src/pages/index.astro`, and the website's Tools tab (`website/src/pages/tools/index.astro`) render the catalog. Adding a tool means adding that catalog entry. It does not mean editing any screen's tool markup. Welcome is not a public tool.
+`website/src/pages/index.astro` and the website's Tools tab (`website/src/pages/tools/index.astro`) render the catalog. Adding a tool means adding that catalog entry. It does not mean editing any screen's tool markup.
 
 ### Unreleased tools
 
@@ -100,7 +100,7 @@ A new tool reaches `main` before it reaches the installer people download. So a 
 },
 ```
 
-The welcome page shows every entry, because it runs inside the build that has the tool. The website and the README table list `RELEASED_TOOLS`, which leaves flagged entries out. Prepare Release removes every flag in the release pull request (`scripts/release-tools.mjs`), so merging that pull request lists the new tools on the website as the installer that has them is published. Do not remove the flag by hand. See `docs/releasing.md`.
+The website and the README table list `RELEASED_TOOLS`, which leaves flagged entries out. Prepare Release removes every flag in the release pull request (`scripts/release-tools.mjs`), so merging that pull request lists the new tools on the website as the installer that has them is published. Do not remove the flag by hand. See `docs/releasing.md`.
 
 ### Website tool page
 

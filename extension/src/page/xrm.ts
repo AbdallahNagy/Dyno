@@ -1,4 +1,4 @@
-import { isEnvironmentId, isOrgUrl, type OrgInfo } from '../bridge/protocol'
+import { isEnvironmentId, isOrgUrl, isViewType, normalizeViewId, type OrgInfo, type ViewType } from '../bridge/protocol'
 
 /**
  * The small part of the Dynamics 365 client API (`Xrm`) the extension uses.
@@ -92,9 +92,27 @@ interface XrmGlobalContext {
   organizationSettings?: { bapEnvironmentId?: unknown } | null
 }
 
+interface XrmPageContext {
+  input?: {
+    pageType?: unknown
+    entityName?: unknown
+    viewId?: unknown
+    viewType?: unknown
+  } | null
+}
+
 interface XrmGlobal {
   Page?: Partial<FormContext> | null
-  Utility?: { getGlobalContext?(): XrmGlobalContext | null } | null
+  Utility?: {
+    getGlobalContext?(): XrmGlobalContext | null
+    getPageContext?(): XrmPageContext | null
+  } | null
+}
+
+export interface DetectedView {
+  entityName: string
+  viewId: string
+  viewType: ViewType
 }
 
 /**
@@ -138,6 +156,31 @@ export function getOrgInfo(win: Window = window): OrgInfo | null {
     if (!isOrgUrl(url)) return null
     const environmentId = context?.organizationSettings?.bapEnvironmentId
     return { url, environmentId: isEnvironmentId(environmentId) ? environmentId : null }
+  } catch {
+    return null
+  }
+}
+
+function viewTypeFromContext(value: unknown): ViewType | null {
+  if (isViewType(value)) return value
+  if (value === 1039 || value === '1039') return 'savedquery'
+  if (value === 4230 || value === '4230') return 'userquery'
+  return null
+}
+
+/**
+ * The view from `Xrm.Utility.getPageContext().input`. Null when the page isn't
+ * a grid view, the API is missing, or the id isn't a GUID.
+ */
+export function getViewFromPageContext(win: Window = window): DetectedView | null {
+  try {
+    const input = (win as Window & { Xrm?: XrmGlobal }).Xrm?.Utility?.getPageContext?.()?.input
+    if (!input || input.pageType !== 'entitylist') return null
+    if (typeof input.entityName !== 'string' || !input.entityName) return null
+    const viewId = normalizeViewId(input.viewId)
+    const viewType = viewTypeFromContext(input.viewType)
+    if (!viewId || !viewType) return null
+    return { entityName: input.entityName, viewId, viewType }
   } catch {
     return null
   }

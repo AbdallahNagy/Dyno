@@ -25,7 +25,7 @@ The tool lives in the current desktop shell. Read these before specifying placem
 - Tool sidebar in `desktop/src/ui/shell/layout/ActivityBar.tsx` (search, then one entry per activity-bar tool)
 - Tabs and status bar around the tool surface
 
-Activity-bar tools allow more than one tab. Specify `allowMultipleInstances: true`. Choosing the sidebar entry opens another tab. Each tab keeps its own filter, selection, and editor state, and still follows the selected environment. Do not list another tab of this tool under what not to build. Set `allowMultipleInstances: false` only when the capability list cannot work with a second tab, and say why. Welcome is the single-tab exception. Do not copy that pattern.
+Activity-bar tools allow more than one tab. Specify `allowMultipleInstances: true`. Choosing the sidebar entry opens another tab. Each tab keeps its own filter, selection, and editor state, and still follows the selected environment. Do not list another tab of this tool under what not to build. Set `allowMultipleInstances: false` only when the capability list cannot work with a second tab, and say why.
 
 Reuse shared controls exported from `desktop/src/ui/shared/ui/index.ts`. Read that file for the current list (for example `Button`, `Combobox`, `DataTable`, `EmptyState`, `Modal`, `Tabs`, `Toolbar`, and `useToast`).
 
@@ -52,7 +52,7 @@ Append `### UX` to the brief. Do not rewrite earlier sections, including `### Da
 Specify:
 
 - How the tool is opened from the sidebar, including title and tooltip
-- Public listing: that same title and one sentence for the welcome page and the website. Write it for a developer who has not opened the tool. Do not mention sidecar endpoints, SDK messages, or WinForms.
+- Public listing: that same title and one sentence for the website. Write it for a developer who has not opened the tool. Do not mention sidecar endpoints, SDK messages, or WinForms.
 - Whether a title-bar menu item is required, and which menu
 - The flow inside the tool tab, including a draggable divider when the tab is split into two views
 - Loading, empty, success, and error states

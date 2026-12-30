@@ -61,6 +61,8 @@ export interface McpServiceDeps {
     dismiss(id: string): void;
     attention(): void;
   };
+  /** Connections where no call asks the user. Development builds only; see devAutoAllow.ts. */
+  autoAllows?(connection: string): boolean;
 }
 
 export interface McpService {
@@ -116,7 +118,7 @@ export function createMcpService(deps: McpServiceDeps): McpService {
     dismiss: () => undefined,
     attention: () => undefined,
   };
-  const gate: ApprovalGate = createApprovalGate(approvalUi);
+  const gate: ApprovalGate = createApprovalGate({ ...approvalUi, autoAllows: deps.autoAllows });
 
   let host: HttpHost | null = null;
   let handler: McpRequestHandler | null = null;
@@ -193,7 +195,16 @@ export function createMcpService(deps: McpServiceDeps): McpService {
   return {
     recentActivity: (limit) => log.recent(limit),
     pendingApproval: () => gate.current(),
-    respondApproval: (id, allow) => gate.respond(id, allow),
+    respondApproval(id, allow) {
+      if (gate.current()?.id !== id) return;
+      gate.respond(id, allow);
+      // An answer can come from the dialog or from the notification; take the request down from both.
+      try {
+        approvalUi.dismiss(id);
+      } catch {
+        // The answer stands; a window that is gone shows nothing.
+      }
+    },
     failApprovals: () => gate.failAll("unavailable"),
     start: () => enqueue(doStart),
     stop: () => enqueue(doStop),

@@ -31,7 +31,7 @@ function vsCodeConfigJson(status: McpStatusInfo): string {
   );
 }
 
-/** The agent clients Dyno shows setup for, in Settings and on the welcome page. */
+/** The agent clients Dyno shows setup for, in Settings. */
 export const MCP_CLIENTS: readonly McpClient[] = [
   { id: "claude-code", label: "Claude Code", hint: "Run this in a terminal.", snippet: claudeCodeCommand },
   {

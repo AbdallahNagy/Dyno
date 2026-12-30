@@ -37,6 +37,8 @@ export interface ApprovalGateDeps {
   attention(): void;
   /** How long a presented request waits for an answer. Default 5 minutes. */
   timeoutMs?: number;
+  /** Connections where nothing asks, not even a destructive call. Development builds only; see devAutoAllow.ts. */
+  autoAllows?(connection: string): boolean;
 }
 
 export interface ApprovalGate {
@@ -56,8 +58,8 @@ interface Pending {
 }
 
 /**
- * Decides whether an agent call may run. Only a change on a connection that allows changes skips the
- * user; everything else is queued and shown one request at a time, so one answer never covers two calls.
+ * Decides whether an agent call may run. Only a change on a connection that allows changes, or any
+ * call on a development build's sandbox, skips the user; everything else is queued and shown one request at a time, so one answer never covers two calls.
  */
 export function createApprovalGate(deps: ApprovalGateDeps): ApprovalGate {
   const timeoutMs = deps.timeoutMs ?? 300_000;
@@ -107,6 +109,7 @@ export function createApprovalGate(deps: ApprovalGateDeps): ApprovalGate {
   return {
     decide(req, connectionAllowsChanges, signal) {
       if (signal?.aborted) return Promise.resolve("cancelled");
+      if (deps.autoAllows?.(req.connection)) return Promise.resolve("auto");
       if (req.effect === "change" && connectionAllowsChanges) return Promise.resolve("auto");
       return new Promise<ApprovalOutcome>((resolve) => {
         const entry: Pending = { request: { ...req, id: randomUUID() }, resolve };

@@ -13,12 +13,14 @@ import { bulkWorkflowExecutionTool } from "../src/ui/tools/bulk-workflow-executi
 import { fetchXmlBuilderTool } from "../src/ui/tools/fetchxml-builder/tool";
 import { fetchXmlTesterTool } from "../src/ui/tools/fetchxml-tester/tool";
 import { attributeExplorerTool } from "../src/ui/tools/attribute-explorer/tool";
+import { earlyBoundGeneratorTool } from "../src/ui/tools/early-bound-generator/tool";
 import { dataMigrationTool } from "../src/ui/tools/data-migration/tool";
 import { environmentVariablesManagerTool } from "../src/ui/tools/environment-variables-manager/tool";
 import { pluginRegistrationTool } from "../src/ui/tools/plugin-registration/tool";
 import { polymorphicLookupTool } from "../src/ui/tools/polymorphic-lookup-creator/tool";
 import { solutionComponentsMoverTool } from "../src/ui/tools/solution-components-mover/tool";
 import { solutionLayersExplorerTool } from "../src/ui/tools/solution-layers-explorer/tool";
+import { sqlQueryTool } from "../src/ui/tools/sql-query/tool";
 import { translatorTool } from "../src/ui/tools/translator/tool";
 import { workflowActivitiesTool } from "../src/ui/tools/workflow-activities-viewer/tool";
 
@@ -77,20 +79,22 @@ describe("tool registry", () => {
     );
   });
 
-  it("keeps Welcome singleton and projects the existing activity order", () => {
+  it("lists the built-in tools and projects the existing activity order", () => {
     expect(BUILT_IN_TOOLS.map((tool) => tool.id)).toEqual([
-      "welcome",
       "attribute-explorer",
       "bulk-data-updater",
       "bulk-workflow-execution",
       "data-migration",
+      "early-bound-generator",
       "environment-variables-manager",
       "fetchxml-builder",
       "fetchxml-tester",
+      "many-to-many-migration",
       "plugin-registration",
       "polymorphic-lookup-creator",
       "solution-components-mover",
       "solution-layers-explorer",
+      "sql-query",
       "translator",
       "workflow-activities-viewer",
     ]);
@@ -99,17 +103,19 @@ describe("tool registry", () => {
       "bulk-data-updater",
       "bulk-workflow-execution",
       "data-migration",
+      "early-bound-generator",
       "environment-variables-manager",
       "fetchxml-builder",
       "fetchxml-tester",
+      "many-to-many-migration",
       "plugin-registration",
       "polymorphic-lookup-creator",
       "solution-components-mover",
       "solution-layers-explorer",
+      "sql-query",
       "translator",
       "workflow-activities-viewer",
     ]);
-    expect(TOOL_REGISTRY.welcome.allowMultipleInstances).toBe(false);
     expect(TOOL_REGISTRY["polymorphic-lookup-creator"].allowMultipleInstances).toBe(true);
     expect(TOOL_REGISTRY["workflow-activities-viewer"].allowMultipleInstances).toBe(true);
     expect(TOOL_REGISTRY["workflow-activities-viewer"].title).toBe("Workflow Activities Viewer");
@@ -125,6 +131,9 @@ describe("tool registry", () => {
     expect(TOOL_REGISTRY["attribute-explorer"].title).toBe("Attribute Explorer");
     expect(TOOL_REGISTRY["attribute-explorer"].showInActivityBar).toBe(true);
     expect(TOOL_REGISTRY["data-migration"]).toBe(dataMigrationTool);
+    expect(TOOL_REGISTRY["early-bound-generator"]).toBe(earlyBoundGeneratorTool);
+    expect(earlyBoundGeneratorTool.allowMultipleInstances).toBe(true);
+    expect(earlyBoundGeneratorTool.showInActivityBar).toBe(true);
     expect(TOOL_REGISTRY["fetchxml-builder"]).toBe(fetchXmlBuilderTool);
     expect(TOOL_REGISTRY["fetchxml-tester"]).toBe(fetchXmlTesterTool);
     expect(TOOL_REGISTRY["plugin-registration"]).toBe(pluginRegistrationTool);
@@ -144,6 +153,10 @@ describe("tool registry", () => {
     expect(solutionLayersExplorerTool.tooltip).toBe(
       "Inspect and compare the solution layers of a component, and remove its unmanaged Active layer",
     );
+    expect(TOOL_REGISTRY["sql-query"]).toBe(sqlQueryTool);
+    expect(sqlQueryTool.allowMultipleInstances).toBe(true);
+    expect(sqlQueryTool.title).toBe("SQL Query");
+    expect(sqlQueryTool.tooltip).toBe("Query Dataverse with SQL");
     expect(TOOL_REGISTRY["environment-variables-manager"]).toBe(environmentVariablesManagerTool);
     expect(environmentVariablesManagerTool.allowMultipleInstances).toBe(true);
     expect(environmentVariablesManagerTool.showInActivityBar).toBe(true);

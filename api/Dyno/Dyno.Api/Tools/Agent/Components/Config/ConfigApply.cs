@@ -58,7 +58,7 @@ public sealed class ConnectionReferenceDefinition
     [Description("The connector, for example shared_office365. Fixed when created.")]
     public required string Connector { get; init; }
 
-    [Description("The connection to use (its name in the maker portal). An agent cannot create connections.")]
+    [Description("The connection to use (its name in the maker portal).")]
     public string? ConnectionId { get; init; }
 
     public string? Description { get; init; }

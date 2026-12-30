@@ -1,10 +1,10 @@
-# The MCP server lives in Electron main, is reached over stdio by default, and Power Tools decides approval
+# The MCP server lives in Electron main, is reached over stdio by default, and Dyno decides approval
 
 Status: accepted, 2026-11-12
 
 ## Context
 
-Power Tools will let AI agents (Claude Code, Claude Desktop, Copilot) work with Dataverse through the running app, using the user's signed-in connections. Connections, tokens, the active connection and any user prompt all live in the running Electron app. MCP clients start stdio servers themselves, as their own child processes. Agents will make schema and plugin changes as well as reads, and some of those changes cannot be undone. The full design is in `desktop/docs/superpowers/specs/2026-11-12-mcp-server-design.md`.
+Dyno will let AI agents (Claude Code, Claude Desktop, Copilot) work with Dataverse through the running app, using the user's signed-in connections. Connections, tokens, the active connection and any user prompt all live in the running Electron app. MCP clients start stdio servers themselves, as their own child processes. Agents will make schema and plugin changes as well as reads, and some of those changes cannot be undone. The full design is in `desktop/docs/superpowers/specs/2026-11-12-mcp-server-design.md`.
 
 ## Decision
 
@@ -14,7 +14,7 @@ Power Tools will let AI agents (Claude Code, Claude Desktop, Copilot) work with 
   - It is bound to 127.0.0.1.
   - It is off by default, behind a Settings switch.
   - It checks the `Host` header, rejects any request carrying an `Origin` header, requires a bearer token, and requires a live MCP session.
-- Clients connect through a small stdio connector (`powertools-mcp`) by default.
+- Clients connect through a small stdio connector (`Dyno.McpConnector.exe`) by default.
   - The connector reads the port and a per-launch token from a discovery file in the user's profile.
   - It relays JSON-RPC to the endpoint and holds no MCP logic of its own.
 - The connector is the only way in. There is no direct HTTP option for clients that only accept a URL (see below).
@@ -26,7 +26,7 @@ Power Tools will let AI agents (Claude Code, Claude Desktop, Copilot) work with 
 
 **Approval**
 
-- Power Tools classifies every call as read, change or destructive. It uses one fixed table, shared with the community tool Broker, and derives the class from the arguments for `execute_message` and argument-dependent tools.
+- Dyno classifies every call as read, change or destructive. It uses one fixed table, shared with the community tool Broker, and derives the class from the arguments for `execute_message` and argument-dependent tools.
 - A tool's own declarations and MCP annotations never decide approval.
 - Reads run.
 - Changes run without a prompt only when the target connection's "Let agents make non-destructive changes without asking" switch is on.

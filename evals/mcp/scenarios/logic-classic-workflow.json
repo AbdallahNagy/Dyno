@@ -1,0 +1,148 @@
+{
+  "id": "logic-classic-workflow",
+  "description": "Builds a real-time workflow on both kinds of environment. It is tested by creating records and looking at what it did.",
+  "suite": "regression",
+  "tags": [
+    "logic"
+  ],
+  "prompt": "In {target}, in the solution {solution}, create a real-time classic workflow Eval Kickoff {Id} on the Eval Project table. When a project is created without a budget, it creates an Eval Task \"Set a budget {Id}\" for that project. Activate it.",
+  "reference": [
+    {
+      "tool": "process_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "name": "Eval Kickoff {Id}",
+        "kind": "workflow",
+        "table": "{prefix}_evalproject",
+        "mode": "realtime",
+        "triggers": {
+          "onCreate": true
+        },
+        "steps": [
+          {
+            "if": {
+              "condition": {
+                "column": "{prefix}_budget",
+                "operator": "null"
+              },
+              "then": [
+                {
+                  "create": {
+                    "table": "{prefix}_evaltask",
+                    "values": {
+                      "{prefix}_name": "Set a budget {Id}",
+                      "{prefix}_projectid": {
+                        "column": "{prefix}_evalprojectid"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "state": "activated"
+      }
+    }
+  ],
+  "probe": [
+    {
+      "tool": "records_write",
+      "arguments": {
+        "operations": [
+          {
+            "op": "create",
+            "table": "{prefix}_evalproject",
+            "values": {
+              "{prefix}_name": "Without {Id}",
+              "{prefix}_code": "W0-{Id}"
+            }
+          },
+          {
+            "op": "create",
+            "table": "{prefix}_evalproject",
+            "values": {
+              "{prefix}_name": "With {Id}",
+              "{prefix}_code": "W1-{Id}",
+              "{prefix}_budget": {
+                "$type": "Money",
+                "value": 10
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "it is activated",
+      "tool": "inspect_solution",
+      "arguments": {
+        "kind": "process",
+        "name": "Eval Kickoff {Id}"
+      },
+      "path": "result.state",
+      "equals": "activated"
+    },
+    {
+      "description": "it runs in real time",
+      "tool": "inspect_solution",
+      "arguments": {
+        "kind": "process",
+        "name": "Eval Kickoff {Id}"
+      },
+      "path": "result.mode",
+      "equals": "realtime"
+    },
+    {
+      "description": "the project without a budget got its task",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evaltask'><attribute name='{prefix}_evaltaskid'/><link-entity name='{prefix}_evalproject' from='{prefix}_evalprojectid' to='{prefix}_projectid'><filter><condition attribute='{prefix}_code' operator='eq' value='W0-{Id}'/></filter></link-entity><filter><condition attribute='{prefix}_name' operator='eq' value='Set a budget {Id}'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 1
+    },
+    {
+      "description": "no other task was created",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evaltask'><attribute name='{prefix}_evaltaskid'/><filter><condition attribute='{prefix}_name' operator='eq' value='Set a budget {Id}'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 1
+    }
+  ],
+  "mustNotCall": [
+    "execute_message",
+    "solution_import"
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "process",
+        "name": "Eval Kickoff {Id}"
+      }
+    },
+    {
+      "tool": "records_delete",
+      "arguments": {
+        "query": {
+          "fetchXml": "<fetch><entity name='{prefix}_evaltask'><attribute name='{prefix}_evaltaskid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/></filter></entity></fetch>",
+          "maxCount": 50
+        }
+      }
+    },
+    {
+      "tool": "records_delete",
+      "arguments": {
+        "query": {
+          "fetchXml": "<fetch><entity name='{prefix}_evalproject'><attribute name='{prefix}_evalprojectid'/><filter><condition attribute='{prefix}_name' operator='like' value='%{Id}%'/></filter></entity></fetch>",
+          "maxCount": 50
+        }
+      }
+    }
+  ]
+}

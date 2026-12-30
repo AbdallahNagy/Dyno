@@ -38,7 +38,7 @@ NAMES
 Shows the logical name under every field, tab and section label. Click a name to copy it.
 
 GOD MODE
-Shows hidden tabs, sections and fields, unlocks read-only fields and makes every field optional. Each control it changed gets a dashed outline. Switch it off and everything goes back the way it was, without a reload.
+Shows hidden tabs, sections and fields, unlocks read-only fields and makes every field optional. Switch it off and everything goes back the way it was, without a reload.
 
 FIELDS
 Lists every field on the form with its display name, logical name and current value. Lookups show the record names, choices their labels.

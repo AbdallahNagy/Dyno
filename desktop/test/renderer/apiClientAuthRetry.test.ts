@@ -87,4 +87,28 @@ describe("API client mutation 401 policy", () => {
     expect(attempts).toBe(1);
     expect(refreshToken).not.toHaveBeenCalled();
   });
+
+  it("sends the known sign-in at once when the request may not wait for a new one", async () => {
+    let calls = 0;
+    installDesktopBridge(
+      createFakeDesktopBridge({
+        getApiBaseUrl: async () => SIDECAR_BASE_URL,
+        getLocalSecret: async () => "local-secret",
+        // The second time, somebody has to sign in, and nobody does.
+        getConnection: async () =>
+          ++calls === 1 ? { ...ONLINE_PRIMARY, expiresOn: new Date().toISOString() } : new Promise<never>(() => {}),
+      }),
+    );
+    let stopped = 0;
+    httpServer.use(http.post(`${SIDECAR_BASE_URL}/stop`, () => {
+      stopped += 1;
+      return HttpResponse.json({});
+    }));
+
+    const { apiPost } = await import("../../src/ui/shared/api/client");
+    const meta = { connectionId: ONLINE_PRIMARY.id, anyCachedAuth: true };
+    await apiPost("/stop", undefined, { meta });
+    await apiPost("/stop", undefined, { meta });
+    expect([stopped, calls]).toEqual([2, 1]);
+  });
 });

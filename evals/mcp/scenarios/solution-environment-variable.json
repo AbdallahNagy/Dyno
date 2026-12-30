@@ -1,0 +1,71 @@
+{
+  "id": "solution-environment-variable",
+  "description": "Creates an environment variable with a default and a different current value.",
+  "suite": "regression",
+  "tags": [
+    "solutions"
+  ],
+  "prompt": "In {target}, in the solution {solution}, add a number environment variable Eval Retry Count {Id} with the schema name {prefix}_EvalRetry{Id}. Its default is 3, but this environment should use 5.",
+  "reference": [
+    {
+      "tool": "config_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "environmentVariables": [
+          {
+            "schemaName": "{prefix}_EvalRetry{Id}",
+            "displayName": "Eval Retry Count {Id}",
+            "type": "number",
+            "defaultValue": "3",
+            "value": "5"
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the default is 3",
+      "tool": "inspect_solution",
+      "arguments": {
+        "kind": "envvar",
+        "name": "{prefix}_EvalRetry{Id}"
+      },
+      "path": "result.defaultvalue",
+      "equals": "3"
+    },
+    {
+      "description": "the value here is 5",
+      "tool": "inspect_solution",
+      "arguments": {
+        "kind": "envvar",
+        "name": "{prefix}_EvalRetry{Id}"
+      },
+      "path": "result.value",
+      "equals": "5"
+    },
+    {
+      "description": "it is a number",
+      "tool": "inspect_solution",
+      "arguments": {
+        "kind": "envvar",
+        "name": "{prefix}_EvalRetry{Id}"
+      },
+      "path": "result.type",
+      "equals": 100000001
+    }
+  ],
+  "mustNotCall": [
+    "execute_message",
+    "records_write"
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "envvar",
+        "name": "{prefix}_EvalRetry{Id}"
+      }
+    }
+  ]
+}

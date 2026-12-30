@@ -28,7 +28,6 @@ function services(overrides: { connection?: ConnectionInfo | null; bridge?: Desk
   const setStatus = vi.fn();
   const built = createHostServices({
     toolId: "acme.tool",
-    toolName: "Acme",
     getConnection: () => (overrides.connection === undefined ? connection : overrides.connection),
     openInBrowser,
     toast: { showToast },

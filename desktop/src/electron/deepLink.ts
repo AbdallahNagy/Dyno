@@ -1,6 +1,8 @@
 /**
  * `dyno://` links. Dyno Lens opens `dyno://open?org=<https org url>&table=<logical name>`
- * to show a table in Attribute Explorer. Anything else is ignored: a link can come from any web page.
+ * to show a table in Attribute Explorer, or the same with `tool`, `view` and `viewType`
+ * to open FetchXML Builder or FetchXML Tester on a view. Anything else is ignored:
+ * a link can come from any web page.
  */
 
 export const DEEP_LINK_SCHEME = "dyno";
@@ -13,18 +15,32 @@ const MAX_LINK_LENGTH = 2048;
 const LOGICAL_NAME = /^[a-z][a-z0-9_]{0,127}$/;
 // An online org has no path. An on-premises org may have one segment: https://crm.contoso.com/contoso.
 const ORG_PATH = /^(\/[A-Za-z0-9._~-]+)?\/?$/;
+const VIEW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ALLOWED_KEYS = new Set(["org", "table", "tool", "view", "viewType"]);
+const FETCHXML_TOOLS = new Set(["fetchxml-builder", "fetchxml-tester"]);
+
+export type DeepLinkToolId = "attribute-explorer" | "fetchxml-builder" | "fetchxml-tester";
+export type DeepLinkViewKind = "system" | "personal";
+
+export interface DeepLinkView {
+  id: string;
+  kind: DeepLinkViewKind;
+}
 
 export interface OpenTableLink {
   /** The org URL, normalized: lowercase origin, plus the on-premises org segment if any, no trailing slash. */
   org: string;
   table: string;
+  toolId: DeepLinkToolId;
+  view?: DeepLinkView;
 }
 
 /** What the main window should open. Mirrors DeepLinkRequest in src/ui/platform/desktopBridge.ts. */
 export interface DeepLinkRequest {
-  toolId: "attribute-explorer";
+  toolId: DeepLinkToolId;
   connectionId: string;
   table: string;
+  view?: DeepLinkView;
 }
 
 /** Normalizes an http(s) URL to compare connections: lowercase origin and path, no trailing slash. */
@@ -54,7 +70,41 @@ function parseOrg(value: string | null): string | null {
   return urlKey(url.href);
 }
 
-/** Reads `dyno://open?org=…&table=…`. Returns null for anything else. */
+function parseViewId(value: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim().replace(/^\{|\}$/g, "").toLowerCase();
+  return VIEW_ID.test(trimmed) ? trimmed : null;
+}
+
+function parseView(view: string | null, viewType: string | null): DeepLinkView | null | undefined {
+  if (view === null && viewType === null) return undefined;
+  if (view === null || viewType === null) return null;
+  const id = parseViewId(view);
+  if (!id) return null;
+  if (viewType === "savedquery") return { id, kind: "system" };
+  if (viewType === "userquery") return { id, kind: "personal" };
+  return null;
+}
+
+/** Logs a rejected link with only the scheme and host, never the query. */
+export function logRejectedDeepLink(raw: unknown): void {
+  if (typeof raw !== "string") {
+    console.warn("Rejected dyno:// link");
+    return;
+  }
+  try {
+    const url = new URL(raw);
+    if (url.protocol === `${DEEP_LINK_SCHEME}:`) {
+      console.warn(`Rejected ${url.protocol}//${url.host} link`);
+      return;
+    }
+  } catch {
+    // Fall through when the value is not a URL.
+  }
+  if (raw.toLowerCase().startsWith(`${DEEP_LINK_SCHEME}:`)) console.warn("Rejected dyno:// link");
+}
+
+/** Reads `dyno://open?org=…&table=…`, with optional `tool`, `view` and `viewType`. Returns null for anything else. */
 export function parseDeepLink(raw: unknown): OpenTableLink | null {
   if (typeof raw !== "string" || raw.length > MAX_LINK_LENGTH) return null;
   let url: URL;
@@ -68,13 +118,27 @@ export function parseDeepLink(raw: unknown): OpenTableLink | null {
   // Browsers and Windows may add a slash after the host.
   if (url.pathname !== "" && url.pathname !== "/") return null;
 
-  const keys = [...url.searchParams.keys()].sort();
-  if (keys.length !== 2 || keys[0] !== "org" || keys[1] !== "table") return null;
+  const keys = [...url.searchParams.keys()];
+  if (new Set(keys).size !== keys.length) return null;
+  if (keys.some((key) => !ALLOWED_KEYS.has(key))) return null;
+  if (!url.searchParams.has("org") || !url.searchParams.has("table")) return null;
 
   const org = parseOrg(url.searchParams.get("org"));
   const table = url.searchParams.get("table");
   if (!org || !table || !LOGICAL_NAME.test(table)) return null;
-  return { org, table };
+
+  const tool = url.searchParams.get("tool");
+  let toolId: DeepLinkToolId = "attribute-explorer";
+  if (tool !== null) {
+    if (!FETCHXML_TOOLS.has(tool)) return null;
+    toolId = tool as DeepLinkToolId;
+  }
+
+  const view = parseView(url.searchParams.get("view"), url.searchParams.get("viewType"));
+  if (view === null) return null;
+  if (view && !FETCHXML_TOOLS.has(toolId)) return null;
+
+  return view ? { org, table, toolId, view } : { org, table, toolId };
 }
 
 /** The `dyno:` link among a process's arguments, if any. Windows passes it as its own argument. */
@@ -111,7 +175,10 @@ export function createDeepLinkHandler(deps: DeepLinkHandlerDeps) {
   /** Handles one link. Returns false when the link is not one Dyno accepts. */
   function handle(raw: unknown): boolean {
     const link = parseDeepLink(raw);
-    if (!link) return false;
+    if (!link) {
+      logRejectedDeepLink(raw);
+      return false;
+    }
     deps.focusMainWindow();
 
     const connectionId = findConnectionForOrg(deps.listConnections(), link.org, deps.activeConnectionId());
@@ -120,7 +187,9 @@ export function createDeepLinkHandler(deps: DeepLinkHandlerDeps) {
       return true;
     }
     if (deps.activeConnectionId() !== connectionId) deps.setActiveConnection(connectionId);
-    pending = { toolId: "attribute-explorer", connectionId, table: link.table };
+    pending = link.view
+      ? { toolId: link.toolId, connectionId, table: link.table, view: link.view }
+      : { toolId: link.toolId, connectionId, table: link.table };
     deps.notifyMainWindow();
     return true;
   }

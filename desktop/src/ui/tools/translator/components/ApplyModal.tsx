@@ -1,5 +1,5 @@
-import { useId, useState } from "react";
-import { Alert, Button, Checkbox, DataTable, Field, Input, Modal, ProgressBar, Select } from "../../../shared/ui";
+import { useId, useMemo, useState } from "react";
+import { Alert, Button, Checkbox, Combobox, DataTable, Field, Input, Modal, ProgressBar, Select } from "../../../shared/ui";
 import { summarizeByScope, type Draft, type Drafts } from "../model/drafts";
 import { languageHeader, plural } from "../model/labels";
 import { solutionLabel, solutionNeedsAttention, uniqueNameFrom, type SolutionTargetDraft } from "../model/solutionTarget";
@@ -249,28 +249,29 @@ function ExistingSolutionField({ option }: { option: SolutionOption }) {
   const { target, onChange } = option;
   const [touched, setTouched] = useState(false);
   const empty = !option.solutionsLoading && !option.solutionsError && option.solutions.length === 0;
+  // The value is the unique name, so typing it narrows the list as well as the display name.
+  const solutionOptions = useMemo(
+    () => option.solutions.map((solution) => ({ value: solution.uniqueName, label: solutionLabel(solution) })),
+    [option.solutions],
+  );
   return (
     <Field
       label="Unmanaged solution"
       error={option.solutionsError ?? (touched ? option.errors.existing : undefined)}
       hint={empty ? "This environment has no unmanaged solution. Create a new one instead." : undefined}
     >
-      <Select
+      <Combobox
         value={target.existing}
+        options={solutionOptions}
+        placeholder={option.solutionsLoading ? "Loading solutions…" : "Choose a solution"}
+        emptyMessage="No solution matches."
         disabled={option.solutionsLoading || option.solutions.length === 0}
         onBlur={() => setTouched(true)}
-        onChange={(event) => {
+        onChange={(existing) => {
           setTouched(true);
-          onChange({ ...target, existing: event.target.value });
+          onChange({ ...target, existing });
         }}
-      >
-        <option value="">{option.solutionsLoading ? "Loading solutions…" : "Choose a solution"}</option>
-        {option.solutions.map((solution) => (
-          <option key={solution.solutionId} value={solution.uniqueName}>
-            {solutionLabel(solution)}
-          </option>
-        ))}
-      </Select>
+      />
     </Field>
   );
 }

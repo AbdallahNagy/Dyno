@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fakeForm, fakeOrgWindow } from '../test/fakeXrm'
-import { formKey, getFormContext, getOrgInfo } from './xrm'
+import { fakeForm, fakeOrgWindow, fakePageContextWindow } from '../test/fakeXrm'
+import { formKey, getFormContext, getOrgInfo, getViewFromPageContext } from './xrm'
 
 const windowWith = (xrm: unknown) => ({ Xrm: xrm }) as unknown as Window
 
@@ -47,6 +47,33 @@ describe('getOrgInfo', () => {
     expect(getOrgInfo(fakeOrgWindow({ throws: true }))).toBeNull()
     expect(getOrgInfo(fakeOrgWindow({ clientUrl: 'http://contoso.crm.dynamics.com' }))).toBeNull()
     expect(getOrgInfo(fakeOrgWindow({ clientUrl: 42 }))).toBeNull()
+  })
+})
+
+describe('getViewFromPageContext', () => {
+  const viewId = 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE'
+
+  it('reads a system or personal view and normalizes the id', () => {
+    expect(
+      getViewFromPageContext(
+        fakePageContextWindow({ pageType: 'entitylist', entityName: 'account', viewId: `{${viewId}}`, viewType: 'savedquery' }),
+      ),
+    ).toEqual({ entityName: 'account', viewId: viewId.toLowerCase(), viewType: 'savedquery' })
+    expect(
+      getViewFromPageContext(
+        fakePageContextWindow({ pageType: 'entitylist', entityName: 'contact', viewId, viewType: 4230 }),
+      ),
+    ).toEqual({ entityName: 'contact', viewId: viewId.toLowerCase(), viewType: 'userquery' })
+  })
+
+  it('returns null when the page is not a view or the id is not a GUID', () => {
+    expect(getViewFromPageContext(windowWith(undefined))).toBeNull()
+    expect(getViewFromPageContext(fakePageContextWindow(null))).toBeNull()
+    expect(getViewFromPageContext(fakePageContextWindow({ pageType: 'entityrecord', entityName: 'account' }))).toBeNull()
+    expect(
+      getViewFromPageContext(fakePageContextWindow({ pageType: 'entitylist', entityName: 'account', viewId: 'not-a-guid', viewType: 'savedquery' })),
+    ).toBeNull()
+    expect(getViewFromPageContext(fakePageContextWindow({}, { throws: true }))).toBeNull()
   })
 })
 

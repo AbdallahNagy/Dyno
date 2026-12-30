@@ -1,0 +1,18 @@
+{
+  "id": "read-environment-variable",
+  "description": "Tells an environment variable's current value from its default.",
+  "suite": "regression",
+  "tags": [
+    "read",
+    "solutions"
+  ],
+  "readOnly": true,
+  "prompt": "In {target}, which URL do solutions get today from the environment variable Eval API URL? End your reply with a line \"ANSWER: <url>\".",
+  "checks": [],
+  "answer": [
+    {
+      "description": "the current value, not the default",
+      "equals": "https://live.example.test/v2"
+    }
+  ]
+}

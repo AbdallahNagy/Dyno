@@ -2,7 +2,7 @@
   "name": "dyno-lens",
   "productName": "Dyno Lens",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Dyno browser extension for Dynamics 365 forms.",
   "type": "module",
   "scripts": {

@@ -2,7 +2,11 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import TitleBar from "../../src/ui/shell/layout/TitleBar";
+import { SHELL_SHORTCUT_LIST } from "../../src/ui/shell/keyboard/shellShortcuts";
 import { renderWithProviders } from "../support/render";
+
+const commandPaletteShortcut =
+  SHELL_SHORTCUT_LIST.find((entry) => entry.id === "toggle-quick-open")?.keys[0] ?? "";
 
 describe("title bar", () => {
   it("puts File, Edit, View, Help on the same row as the window controls", async () => {
@@ -13,7 +17,11 @@ describe("title bar", () => {
     const onToggleSidebar = vi.fn();
 
     renderWithProviders(
-      <TitleBar sidebarVisible onToggleSidebar={onToggleSidebar} />,
+      <TitleBar
+        sidebarVisible
+        onToggleSidebar={onToggleSidebar}
+        onOpenCommandPalette={() => undefined}
+      />,
       {
         bridgeOverrides: {
           popupAppMenu,
@@ -69,7 +77,11 @@ describe("title bar", () => {
 
   it("shows Restore after the window reports it is maximized", async () => {
     const { bridge } = renderWithProviders(
-      <TitleBar sidebarVisible={false} onToggleSidebar={() => undefined} />,
+      <TitleBar
+        sidebarVisible={false}
+        onToggleSidebar={() => undefined}
+        onOpenCommandPalette={() => undefined}
+      />,
       {
         bridgeOverrides: {
           isWindowMaximized: async () => true,
@@ -87,5 +99,38 @@ describe("title bar", () => {
       bridge.emitWindowMaximizedChanged(false);
     });
     expect(screen.getByRole("button", { name: "Maximize" })).toBeInTheDocument();
+  });
+
+  it("opens the command palette from the centered Dyno label", async () => {
+    const onOpenCommandPalette = vi.fn();
+    const toggleMaximizeWindow = vi.fn(async () => undefined);
+
+    renderWithProviders(
+      <TitleBar
+        sidebarVisible
+        onToggleSidebar={() => undefined}
+        onOpenCommandPalette={onOpenCommandPalette}
+      />,
+      {
+        bridgeOverrides: {
+          toggleMaximizeWindow,
+        },
+      },
+    );
+
+    const titleBar = await screen.findByTestId("title-bar");
+    const label = screen.getByRole("button", { name: "Open command palette" });
+
+    expect(titleBar).toHaveClass("app-drag", "relative");
+    expect(label).toHaveTextContent("Dyno");
+    expect(label).toHaveClass("app-no-drag", "absolute", "left-1/2", "-translate-x-1/2", "cursor-pointer");
+    expect(label).toHaveAttribute("title", `Open command palette (${commandPaletteShortcut})`);
+    expect(titleBar).toContainElement(label);
+
+    fireEvent.click(label);
+    expect(onOpenCommandPalette).toHaveBeenCalledTimes(1);
+
+    fireEvent.doubleClick(label);
+    expect(toggleMaximizeWindow).not.toHaveBeenCalled();
   });
 });

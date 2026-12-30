@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { ToastProvider, useToast } from "../../src/ui/shared/ui";
 import {
   StatusBarProvider,
-  useStatusBar,
   useStatusItems,
 } from "../../src/ui/shared/status";
+import { useStatusActions } from "../../src/ui/shared/status/useStatusActions";
 import { TabProvider } from "../../src/ui/shell/tabs/TabContext";
 import { useTabs } from "../../src/ui/shell/tabs/useTabs";
 
@@ -25,14 +25,15 @@ function TabState() {
   const { activeTabId, openTool, tabs } = useTabs();
   return (
     <>
-      <button type="button" onClick={() => openTool("welcome")}>Open welcome</button>
+      <button type="button" onClick={() => openTool("translator")}>Open Translator</button>
       <output aria-label="tab state">{activeTabId}:{tabs.length}</output>
     </>
   );
 }
 
 function StatusState() {
-  const { items, setStatus } = useStatusBar();
+  const { setStatus } = useStatusActions();
+  const items = useStatusItems();
   return (
     <>
       <button type="button" onClick={() => setStatus("sync", "Syncing")}>Set status</button>
@@ -50,7 +51,7 @@ describe("renderer context contracts", () => {
   it("rejects each consumer hook outside its provider", () => {
     expect(() => render(<ToastControls />)).toThrow("useToast must be used within ToastProvider");
     expect(() => render(<TabState />)).toThrow("useTabs must be used within a TabProvider");
-    expect(() => render(<StatusState />)).toThrow("useStatusBar must be used within StatusBarProvider");
+    expect(() => render(<StatusState />)).toThrow("useStatusActions must be used within StatusBarProvider");
     expect(() => render(<StatusItemsState />)).toThrow(
       "useStatusItems must be used within StatusBarProvider",
     );
@@ -67,8 +68,8 @@ describe("renderer context contracts", () => {
       </>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Open welcome" }));
-    expect(screen.getByRole("status", { name: "tab state" })).toHaveTextContent("welcome:1");
+    fireEvent.click(screen.getByRole("button", { name: "Open Translator" }));
+    expect(screen.getByRole("status", { name: "tab state" })).toHaveTextContent(/^translator-\d+:1$/);
     fireEvent.click(screen.getByRole("button", { name: "Set status" }));
     expect(screen.getByRole("status", { name: "status state" })).toHaveTextContent("sync");
     expect(screen.getByRole("status", { name: "status items state" })).toHaveTextContent(

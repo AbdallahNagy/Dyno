@@ -3,13 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { McpStatusInfo } from "../../src/ui/platform/desktopBridge";
 import { ConnectionsProvider } from "../../src/ui/shared/connections";
-import { AgentsContext } from "../../src/ui/shell/agents/AgentsContext";
 import { useSettings } from "../../src/ui/shell/settings/SettingsContext";
 import { SettingsProvider } from "../../src/ui/shell/settings/SettingsProvider";
 import { UpdateProvider } from "../../src/ui/shell/layout/UpdateProvider";
 import type { ConnectionSummary } from "../../src/ui/shared/connections";
 import { renderWithProviders } from "../support/render";
-import { useContext } from "react";
 
 const OFF: McpStatusInfo = {
   enabled: false,
@@ -31,8 +29,8 @@ const OFF: McpStatusInfo = {
 };
 
 function OpenButton() {
-  const { openAgents } = useContext(AgentsContext);
-  return <button onClick={openAgents}>open agents</button>;
+  const { openSettings } = useSettings();
+  return <button onClick={() => openSettings("agents")}>open agents</button>;
 }
 
 function OpenSettingsButton() {
@@ -399,7 +397,7 @@ describe("Settings dialog", () => {
       usageStats: true,
       crashReports: true,
       version: "1.2.3",
-      updatesEnabled: true,
+      updatesEnabled: true, betaUpdates: false,
     }));
     renderShell({ bridgeOverrides: { setThemePreference } });
     fireEvent.click(screen.getByText("open settings"));
@@ -432,7 +430,7 @@ describe("Settings dialog", () => {
   });
 
   it("refreshes when a preference changes from the native menu", async () => {
-    const getAppSettings = vi.fn(async () => ({ theme: "system" as const, usageStats: true, crashReports: true, version: "1.2.3", updatesEnabled: true }));
+    const getAppSettings = vi.fn(async () => ({ theme: "system" as const, usageStats: true, crashReports: true, version: "1.2.3", updatesEnabled: true, betaUpdates: false }));
     const view = renderShell({ bridgeOverrides: { getAppSettings } });
     fireEvent.click(screen.getByText("open settings"));
     await waitFor(() => expect(getAppSettings).toHaveBeenCalledTimes(1));
@@ -497,10 +495,28 @@ describe("Settings dialog", () => {
     expect(checkForUpdates).toHaveBeenCalledTimes(1);
   });
 
+  it("turns beta updates on through main", async () => {
+    const setBetaUpdatesEnabled = vi.fn(async () => ({ theme: "system" as const, usageStats: true, crashReports: true, version: "1.2.3", updatesEnabled: true, betaUpdates: true }));
+    renderWithProviders(
+      <UpdateProvider>
+        <SettingsProvider><OpenSettingsButton /></SettingsProvider>
+      </UpdateProvider>,
+      { bridgeOverrides: { setBetaUpdatesEnabled } },
+    );
+    fireEvent.click(screen.getByText("open settings"));
+    fireEvent.click(await screen.findByRole("button", { name: "Updates & About" }));
+    const toggle = await screen.findByRole("switch", { name: "Get beta updates" });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle).toBeChecked());
+    expect(setBetaUpdatesEnabled).toHaveBeenCalledWith(true);
+  });
+
   it("says a development build does not check for updates", async () => {
     renderShell({
       bridgeOverrides: {
-        getAppSettings: async () => ({ theme: "system", usageStats: true, crashReports: true, version: "1.2.3", updatesEnabled: false }),
+        getAppSettings: async () => ({ theme: "system", usageStats: true, crashReports: true, version: "1.2.3", updatesEnabled: false, betaUpdates: false }),
       },
     });
     fireEvent.click(screen.getByText("open settings"));

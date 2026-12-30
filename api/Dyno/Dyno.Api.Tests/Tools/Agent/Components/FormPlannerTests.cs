@@ -154,6 +154,108 @@ public sealed class FormPlannerTests
         Assert.Equal(PlanStepKind.Blocked, Assert.Single(plan.Steps).Kind);
     }
 
+    private const string StarsManifest = """
+        <manifest>
+          <control namespace="con_Contoso" constructor="Stars" version="1.0.0" control-type="standard">
+            <type-group name="text"><type>SingleLine.Text</type><type>Multiple</type></type-group>
+            <property name="rating" of-type-group="text" usage="bound" required="true" />
+            <property name="maxStars" of-type="Whole.None" usage="input" required="true" />
+            <property name="size" of-type="Enum" usage="input" required="true" default-value="small" />
+          </control>
+        </manifest>
+        """;
+
+    private void AddControls()
+    {
+        world.Add(new Entity("customcontrol") { ["name"] = "con_Contoso.Stars", ["manifest"] = StarsManifest });
+        world.Add(new Entity("customcontrol")
+        {
+            ["name"] = "MscrmControls.FieldControls.ToggleControl",
+            ["manifest"] = """<manifest><control namespace="MscrmControls.FieldControls" constructor="ToggleControl"><property name="value" of-type="TwoOptions" usage="bound" required="true" /></control></manifest>""",
+        });
+    }
+
+    private static FormOperation StarsOn(string column, params FormFactor[] factors) => new()
+    {
+        Op = FormOp.SetControl,
+        Column = column,
+        Control = "con_Contoso.Stars",
+        FormFactors = factors.Length == 0 ? null : [.. factors],
+        ControlParameters = new() { ["maxStars"] = "5" },
+    };
+
+    [Fact]
+    public async Task Set_control_writes_a_control_description_for_each_form_factor_and_is_idempotent()
+    {
+        AddControls();
+        var spec = Spec(StarsOn("websiteurl"));
+
+        var result = await world.ApplyAsync(Family, spec);
+
+        Assert.Equal(ApplyOutcome.Applied, result.Outcome);
+        var control = Xml.Descendants("control").Single(c => (string?)c.Attribute("datafieldname") == "websiteurl");
+        var id = (string?)control.Attribute("uniqueid");
+        Assert.False(string.IsNullOrEmpty(id));
+        var description = Xml.Root!.Element("controlDescriptions")!.Elements("controlDescription").Single();
+        Assert.Equal(id, (string?)description.Attribute("forControl"));
+        var custom = description.Elements("customControl").ToList();
+        Assert.Equal((string?)control.Attribute("classid"), (string?)custom[0].Attribute("id"));
+        Assert.Equal("websiteurl", custom[0].Element("parameters")!.Element("datafieldname")!.Value);
+        Assert.Equal(["0", "1", "2"], custom.Skip(1).Select(c => (string?)c.Attribute("formFactor")));
+        var parameters = custom[1].Element("parameters")!;
+        Assert.Equal("SingleLine.Text", (string?)parameters.Element("rating")!.Attribute("type"));
+        Assert.Equal("websiteurl", parameters.Element("rating")!.Value);
+        Assert.Equal("true", (string?)parameters.Element("maxStars")!.Attribute("static"));
+        Assert.Equal("Whole.None", (string?)parameters.Element("maxStars")!.Attribute("type"));
+        Assert.Equal("5", parameters.Element("maxStars")!.Value);
+        Assert.Empty((await PlanAsync(spec)).Steps);
+    }
+
+    [Fact]
+    public async Task Remove_control_on_one_form_factor_keeps_the_others_and_removing_all_drops_the_description()
+    {
+        AddControls();
+        await world.ApplyAsync(Family, Spec(StarsOn("websiteurl")));
+
+        await world.ApplyAsync(Family, Spec(new FormOperation { Op = FormOp.RemoveControl, Column = "websiteurl", FormFactors = [FormFactor.Phone] }));
+        Assert.Equal(["0", "1"], Xml.Descendants("customControl").Select(c => (string?)c.Attribute("formFactor")).OfType<string>());
+
+        var all = Spec(new FormOperation { Op = FormOp.RemoveControl, Column = "websiteurl" });
+        await world.ApplyAsync(Family, all);
+        Assert.Null(Xml.Root!.Element("controlDescriptions"));
+        Assert.Empty((await PlanAsync(all)).Steps);
+    }
+
+    [Fact]
+    public async Task Removing_a_field_takes_its_control_description_with_it()
+    {
+        AddControls();
+        await world.ApplyAsync(Family, Spec(StarsOn("websiteurl", FormFactor.Web)));
+
+        await world.ApplyAsync(Family, Spec(new FormOperation { Op = FormOp.RemoveField, Column = "websiteurl" }));
+
+        Assert.Null(Xml.Root!.Element("controlDescriptions"));
+    }
+
+    [Fact]
+    public async Task Set_control_refuses_a_missing_control_a_column_of_the_wrong_type_and_missing_or_unknown_parameters()
+    {
+        AddControls();
+
+        var missing = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec(new FormOperation { Op = FormOp.SetControl, Column = "websiteurl", Control = "con_Nope.Gone" })));
+        var type = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec(new FormOperation { Op = FormOp.SetControl, Column = "websiteurl", Control = "MscrmControls.FieldControls.ToggleControl" })));
+        var required = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec(new FormOperation { Op = FormOp.SetControl, Column = "websiteurl", Control = "con_Contoso.Stars" })));
+        var unknown = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Spec(new FormOperation
+        {
+            Op = FormOp.SetControl, Column = "websiteurl", Control = "con_Contoso.Stars", ControlParameters = new() { ["maxStars"] = "5", ["colour"] = "red" },
+        })));
+
+        Assert.Contains("con_Nope.Gone", missing.Problem.Message);
+        Assert.Contains("TwoOptions", type.Problem.Message);
+        Assert.Contains("maxStars", required.Problem.Message);
+        Assert.Contains("colour", unknown.Problem.Message);
+    }
+
     [Fact]
     public async Task A_form_changed_after_approval_is_refused()
     {

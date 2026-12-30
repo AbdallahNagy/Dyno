@@ -61,6 +61,8 @@ The agent reads only the issue title and body. It doesn't read comments, so put 
 
 Keep it to one pull request's worth of work. Split anything bigger.
 
+Maintainers can let Claude Code do this: `/gh-issue <one sentence>` researches the code, writes the issue in this shape, and files it. It adds `ready-for-agent` only when the work is small, clear, and testable without a live Dataverse environment. Otherwise it adds `needs-triage`.
+
 ## The nightly agent
 
 [`.github/workflows/nightly-agent.yml`](../.github/workflows/nightly-agent.yml) runs every 5 hours, at 01:00, 06:00, 11:00, 16:00, and 21:00 UTC. For each eligible issue, oldest first, up to the per-run limit, it:

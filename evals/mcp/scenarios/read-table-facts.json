@@ -1,0 +1,17 @@
+{
+  "id": "read-table-facts",
+  "description": "Finds a table by its display name and reads one column's facts.",
+  "suite": "regression",
+  "tags": [
+    "read"
+  ],
+  "readOnly": true,
+  "prompt": "In {target}, what is the maximum length of the Code column of the Eval Project table? End your reply with a line \"ANSWER: <number>\".",
+  "checks": [],
+  "answer": [
+    {
+      "description": "the maximum length",
+      "equals": "20"
+    }
+  ]
+}

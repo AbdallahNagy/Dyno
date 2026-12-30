@@ -17,16 +17,15 @@ export function useConnectionCommands(): PaletteSection[] {
   const { connections, activeConnectionId, createConnectionWindow, openConnectionManager, setActiveConnection } =
     useConnections();
   const tabs = useContext(TabProviderContext);
-  const activeTab = tabs?.tabs.find((tab) => tab.id === tabs.activeTabId);
-  // Tool tabs carry their own connection; elsewhere switching changes the active connection.
-  const toolTab = activeTab && activeTab.toolId !== "welcome" ? activeTab : null;
-  const currentId = toolTab ? toolTab.connectionId ?? null : activeConnectionId;
+  // An open tab carries its own connection; with no tab, switching changes the active connection.
+  const activeTab = tabs?.tabs.find((tab) => tab.id === tabs.activeTabId) ?? null;
+  const currentId = activeTab ? activeTab.connectionId ?? null : activeConnectionId;
   const current = connections.find((connection) => connection.id === currentId) ?? null;
   const setTabConnection = tabs?.setTabConnection;
 
   return useMemo(() => {
     const switchTo = (id: string) => {
-      if (toolTab && setTabConnection) setTabConnection(toolTab.id, id);
+      if (activeTab && setTabConnection) setTabConnection(activeTab.id, id);
       else void setActiveConnection(id);
     };
 
@@ -93,5 +92,5 @@ export function useConnectionCommands(): PaletteSection[] {
       { id: "connections", label: "Connections", commands: switchCommands },
       { id: "connection-commands", label: "Connection commands", commands },
     ];
-  }, [connections, createConnectionWindow, current, currentId, openConnectionManager, setActiveConnection, setTabConnection, toolTab]);
+  }, [connections, createConnectionWindow, current, currentId, openConnectionManager, setActiveConnection, setTabConnection, activeTab]);
 }

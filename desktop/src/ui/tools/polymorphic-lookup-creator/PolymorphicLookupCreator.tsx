@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { Spinner, ToastProvider, ToolSurface } from "../../shared/ui";
+import { ToastProvider, ToolSurface } from "../../shared/ui";
 import { useToolStatus } from "../../shared/status";
 import { usePolymorphicMetadata, useUnmanagedSolutions } from "./api/lookupApi";
 import { DeleteLookupModal, DiscardChangesModal, RemoveRelationshipsModal } from "./components/LookupModals";
@@ -123,7 +123,6 @@ function PolymorphicLookupPage() {
 
   // A new connection starts the tool over.
   useEffect(() => {
-    if (!connection.ready) return;
     if (seenConnection.current === connection.connectionId) return;
     const previous = seenConnection.current;
     seenConnection.current = connection.connectionId;
@@ -135,7 +134,7 @@ function PolymorphicLookupPage() {
     setModal(null);
     setExpandedPicker("solution");
     synced.current = null;
-  }, [connection.connectionId, connection.ready]);
+  }, [connection.connectionId]);
 
   // Load an existing lookup's relationships into the editor once its metadata is available.
   useEffect(() => {
@@ -181,8 +180,7 @@ function PolymorphicLookupPage() {
 
   const contextLine = [solution?.friendlyName, table?.displayName, openLookupName].filter(Boolean).join(", ");
   let status: string | null = null;
-  if (!connection.ready) status = null;
-  else if (!connection.connectionId) status = "No environment selected";
+  if (!connection.connectionId) status = "No environment selected";
   else if (writePhase) status = writePhase;
   else if (solutionsQuery.isLoading) status = "Loading solutions…";
   else if ((metadataQuery.isLoading || metadataQuery.isFetching) && table) status = "Loading lookups…";
@@ -198,11 +196,7 @@ function PolymorphicLookupPage() {
 
   return (
     <ToolSurface bleed className="text-fg-strong">
-      {!connection.ready ? (
-        <div className="flex flex-1 items-center justify-center p-6">
-          <Spinner />
-        </div>
-      ) : !connection.connectionId ? (
+      {!connection.connectionId ? (
         <div className="flex flex-1 items-center justify-center p-6 text-sm text-fg">
           Right-click this tab and choose Change connection.
         </div>

@@ -31,6 +31,9 @@ internal sealed class SchemaWorld
 
     public bool FileStorage { get; set; } = true;
 
+    /// <summary>Update a column without its required level, as UpdateAttribute does online.</summary>
+    public bool IgnoreRequiredLevel { get; set; }
+
     /// <summary>Throw from this to make a write fail.</summary>
     public Func<OrganizationRequest, Exception?>? Fail { get; set; }
 
@@ -65,8 +68,6 @@ internal sealed class SchemaWorld
         var preview = await kernel.PlanAsync(spec, CancellationToken.None);
         return await kernel.ApplyAsync(spec, preview.Hash, CancellationToken.None);
     }
-
-    // ── Building a starting state ────────────────────────────────────────────
 
     public EntityMetadata AddTable(string schemaName, string display = "Project", string plural = "Projects", bool user = true, string? primary = null)
     {
@@ -114,6 +115,10 @@ internal sealed class SchemaWorld
         });
         return table;
     }
+
+    /// <summary>A copy that can change without changing the environment.</summary>
+    private static AttributeMetadata Copy(AttributeMetadata attribute) =>
+        (AttributeMetadata)typeof(object).GetMethod("MemberwiseClone", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(attribute, null)!;
 
     public T AddColumn<T>(string table, T attribute) where T : AttributeMetadata
     {
@@ -185,8 +190,6 @@ internal sealed class SchemaWorld
         setter.Invoke(target, [value]);
     }
 
-    // ── Dataverse ────────────────────────────────────────────────────────────
-
     private OrganizationResponse Handle(OrganizationRequest request)
     {
         if (!request.RequestName.StartsWith("Retrieve", StringComparison.Ordinal) && Fail?.Invoke(request) is { } error) throw error;
@@ -201,7 +204,7 @@ internal sealed class SchemaWorld
             case RetrieveAttributeRequest attribute:
                 return new RetrieveAttributeResponse
                 {
-                    Results = new ParameterCollection { ["AttributeMetadata"] = Column(attribute.EntityLogicalName, attribute.LogicalName) },
+                    Results = new ParameterCollection { ["AttributeMetadata"] = IgnoreRequiredLevel ? Copy(Column(attribute.EntityLogicalName, attribute.LogicalName)) : Column(attribute.EntityLogicalName, attribute.LogicalName) },
                 };
             case RetrieveOptionSetRequest choice:
                 return GlobalChoices.TryGetValue(choice.Name, out var set)
@@ -221,7 +224,9 @@ internal sealed class SchemaWorld
                 AddColumn(create.EntityName, create.Attribute);
                 break;
             case UpdateAttributeRequest update:
-                AddColumn(update.EntityName, update.Attribute);
+                var sent = IgnoreRequiredLevel ? Copy(update.Attribute) : update.Attribute;
+                if (IgnoreRequiredLevel) sent.RequiredLevel = Column(update.EntityName, sent.LogicalName).RequiredLevel;
+                AddColumn(update.EntityName, sent);
                 break;
             case InsertOptionValueRequest insert:
                 OptionsOf(insert.EntityLogicalName, insert.AttributeLogicalName).Options.Add(new OptionMetadata(insert.Label, insert.Value));
@@ -339,8 +344,6 @@ internal sealed class SchemaWorld
         if (update.Parameters.Contains("HasNotes")) Set(table, "HasNotes", update.HasNotes);
         if (update.Parameters.Contains("HasActivities")) Set(table, "HasActivities", update.HasActivities);
     }
-
-    // ── Solution export and import, for status reason transitions ──────────
 
     /// <summary>An unmanaged export of a solution's tables, holding each one's statuscode column as Dataverse writes it.</summary>
     private byte[] Export(string solution)

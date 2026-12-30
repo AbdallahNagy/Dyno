@@ -1,0 +1,117 @@
+/* Above the app, below its menus and dialogs (z-50). */
+.dino-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  user-select: none;
+  font-size: var(--text-xs);
+  line-height: 17px;
+}
+
+.dino-layer [hidden] {
+  display: none;
+}
+
+.dino-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.dino-pet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 38px;
+  height: 34px;
+  border-radius: 8px;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.dino-pet.is-held {
+  cursor: grabbing;
+}
+
+.dino-pet.is-egg {
+  width: 18px;
+  height: 18px;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.dino-pet.is-egg:is(:hover, :focus-visible, .is-hatching) {
+  opacity: 1;
+}
+
+.dino-pet canvas {
+  position: absolute;
+  pointer-events: none;
+}
+
+.dino-say {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: 210px;
+  padding: 3px 9px;
+  color: var(--color-fg-strong);
+  background: var(--color-raised);
+  border: 1px solid var(--color-line-strong);
+  border-radius: 6px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.dino-say.is-on {
+  opacity: 1;
+}
+
+.dino-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 14px;
+  padding: 8px 14px;
+  color: var(--color-fg);
+  background: var(--color-raised);
+  border: 1px solid var(--color-line-strong);
+  border-radius: 6px;
+  pointer-events: auto;
+}
+
+.dino-toast button {
+  color: var(--color-accent-text);
+}
+
+.dino-toast button:hover {
+  text-decoration: underline;
+}
+
+.dino-menu {
+  position: absolute;
+  min-width: 150px;
+  padding: 4px 0;
+  color: var(--color-fg);
+  background: var(--color-raised);
+  border: 1px solid var(--color-line);
+  pointer-events: auto;
+}
+
+.dino-menu button {
+  display: block;
+  width: 100%;
+  padding: 4px 12px;
+  text-align: left;
+}
+
+.dino-menu button:is(:hover, :focus) {
+  color: var(--color-fg-strong);
+  background: var(--color-hover);
+}

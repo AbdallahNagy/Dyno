@@ -45,4 +45,17 @@ describe("useDeepLinks", () => {
     hook.unmount();
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
+
+  it("passes a launched view through to the tool", async () => {
+    const view = { id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", kind: "system" as const };
+    const { openTool } = setup([
+      { toolId: "fetchxml-builder", connectionId: "prod", table: "account", view },
+    ]);
+    await waitFor(() =>
+      expect(openTool).toHaveBeenCalledWith("fetchxml-builder", {
+        connectionId: "prod",
+        launch: { table: "account", view },
+      }),
+    );
+  });
 });

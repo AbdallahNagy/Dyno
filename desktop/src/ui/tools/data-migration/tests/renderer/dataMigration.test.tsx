@@ -315,6 +315,35 @@ describe("Data Migration", () => {
     expect(within(dialog).queryByText(/This page/)).not.toBeInTheDocument();
   });
 
+  it("shows the full record name in the preview instead of cutting it off", async () => {
+    const longName =
+      "[Recognition Certificate] - NT-RC-003 - Certificate Revoked - Outside the review window for the regional office";
+    mockMigrationApi();
+    httpServer.use(
+      http.post("http://localhost/api/migration/preview", () =>
+        HttpResponse.json({
+          records: [{ id: "11111111-1111-1111-1111-111111111111", name: longName }],
+          pagingCookie: null,
+          moreRecords: false,
+        }),
+      ),
+    );
+    renderMigration();
+
+    await selectAccountName();
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+
+    const dialog = await screen.findByRole("dialog");
+    const nameCell = await within(dialog).findByText(longName);
+    expect(nameCell.tagName).toBe("TD");
+    expect(nameCell).not.toHaveClass("truncate");
+    expect(nameCell).toHaveClass("whitespace-nowrap");
+    expect(nameCell).toHaveAttribute("title", longName);
+    const table = nameCell.closest("table") as HTMLElement;
+    expect(table).toHaveClass("w-max");
+    expect(table).not.toHaveClass("w-full");
+  });
+
   it("shows existing records as skipped when only Create is on", async () => {
     mockMigrationApi();
     httpServer.use(

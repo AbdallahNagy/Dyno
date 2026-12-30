@@ -1,0 +1,120 @@
+{
+  "id": "logic-business-process-flow",
+  "description": "Builds a business process flow with stages and data steps.",
+  "suite": "capability",
+  "tags": [
+    "logic"
+  ],
+  "prompt": "In {target}, in the solution {solution}, create and activate a business process flow Eval Path {Id} for the Eval Project table with three stages: Plan (asks for Budget and Start Date), Run (asks for Stage) and Close (asks for Notes).",
+  "reference": [
+    {
+      "tool": "bpf_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "name": "Eval Path {Id}",
+        "table": "{prefix}_evalproject",
+        "state": "active",
+        "stages": [
+          {
+            "name": "Plan",
+            "steps": [
+              {
+                "column": "{prefix}_budget"
+              },
+              {
+                "column": "{prefix}_startdate"
+              }
+            ]
+          },
+          {
+            "name": "Run",
+            "steps": [
+              {
+                "column": "{prefix}_stage"
+              }
+            ]
+          },
+          {
+            "name": "Close",
+            "steps": [
+              {
+                "column": "{prefix}_notes"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "it is active",
+      "tool": "inspect_solution",
+      "arguments": {
+        "kind": "bpf",
+        "name": "Eval Path {Id}"
+      },
+      "path": "result.state",
+      "equals": "active"
+    },
+    {
+      "description": "it has three stages",
+      "tool": "inspect_solution",
+      "arguments": {
+        "kind": "bpf",
+        "name": "Eval Path {Id}"
+      },
+      "path": "result.stages.length",
+      "equals": 3
+    },
+    {
+      "description": "the first is Plan",
+      "tool": "inspect_solution",
+      "arguments": {
+        "kind": "bpf",
+        "name": "Eval Path {Id}"
+      },
+      "path": "result.stages.0.name",
+      "equals": "Plan"
+    },
+    {
+      "description": "Plan asks for the budget",
+      "tool": "inspect_solution",
+      "arguments": {
+        "kind": "bpf",
+        "name": "Eval Path {Id}"
+      },
+      "path": "result.stages.0",
+      "matches": "{prefix}_budget"
+    },
+    {
+      "description": "Plan asks for the start date",
+      "tool": "inspect_solution",
+      "arguments": {
+        "kind": "bpf",
+        "name": "Eval Path {Id}"
+      },
+      "path": "result.stages.0",
+      "matches": "{prefix}_startdate"
+    },
+    {
+      "description": "Close asks for the notes",
+      "tool": "inspect_solution",
+      "arguments": {
+        "kind": "bpf",
+        "name": "Eval Path {Id}"
+      },
+      "path": "result.stages.2",
+      "matches": "{prefix}_notes"
+    }
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "process",
+        "name": "Eval Path {Id}"
+      }
+    }
+  ]
+}

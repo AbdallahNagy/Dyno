@@ -101,10 +101,79 @@ public sealed class PluginStepPlannerTests
 
         await world.ApplyAsync(Family, Spec(s => s.Enabled = false));
         var disabled = Step.GetAttributeValue<OptionSetValue>("statecode").Value;
-        var enable = await PlanAsync(Spec());
+        var enable = await PlanAsync(Spec(s => s.Enabled = true));
 
         Assert.Equal(1, disabled);
         Assert.Equal("enableStep", Assert.Single(enable.Steps).Op);
+    }
+
+    private static PluginStepApplySpec Bare(string message = "Update", string? table = null, bool? enabled = null, List<string>? filtering = null, string? configuration = null, string? description = null) => new()
+    {
+        Solution = "Core",
+        Steps = [new()
+        {
+            Name = "Account update", PluginType = "Contoso.Plugins.AccountPlugin", Message = message, Table = table, Stage = StepStage.PostOperation,
+            Enabled = enabled, FilteringAttributes = filtering, Configuration = configuration, Description = description,
+        }],
+    };
+
+    private async Task FullStepAsync() => await world.ApplyAsync(Family, new PluginStepApplySpec
+    {
+        Solution = "Core",
+        Steps = [new()
+        {
+            Name = "Account update", PluginType = "Contoso.Plugins.AccountPlugin", Message = "Update", Table = "account", Stage = StepStage.PostOperation,
+            Mode = StepMode.Async, Rank = 5, FilteringAttributes = ["name"], Configuration = "{}", Description = "Sets the code", AsyncAutoDelete = true, Enabled = false,
+            Images = [new() { Name = "pre", Alias = "before", Type = ImageType.Pre, Attributes = ["name"] }],
+        }],
+    });
+
+    [Fact]
+    public async Task An_existing_step_keeps_everything_the_spec_leaves_out()
+    {
+        await FullStepAsync();
+
+        var nothing = await PlanAsync(Bare());
+        var enable = await PlanAsync(Bare(enabled: true));
+
+        Assert.Empty(nothing.Steps);
+        Assert.Equal("enableStep", Assert.Single(enable.Steps).Op);
+    }
+
+    [Fact]
+    public async Task An_empty_value_clears_a_property_of_an_existing_step()
+    {
+        await FullStepAsync();
+
+        var plan = await PlanAsync(Bare(table: "", filtering: [], configuration: "", description: ""));
+
+        Assert.Equal("sdkmessagefilterid → none; filteringattributes → none; configuration → none; description → none", Assert.Single(plan.Steps).Detail);
+    }
+
+    [Fact]
+    public async Task Moving_a_step_to_another_message_needs_its_table_and_drops_the_filtering_columns()
+    {
+        await FullStepAsync();
+
+        var problem = await Assert.ThrowsAsync<AgentProblemException>(() => PlanAsync(Bare(message: "Retrieve")));
+        var plan = await PlanAsync(Bare(message: "Retrieve", table: "account"));
+
+        Assert.Contains("table", problem.Problem.Message);
+        Assert.Contains("filteringattributes → none", Assert.Single(plan.Steps).Detail);
+    }
+
+    [Fact]
+    public async Task An_image_keeps_its_alias_when_the_spec_leaves_it_out()
+    {
+        await FullStepAsync();
+        var spec = Bare();
+        var step = new StepDefinition
+        {
+            Name = "Account update", PluginType = spec.Steps[0].PluginType, Message = "Update", Stage = StepStage.PostOperation,
+            Images = [new() { Name = "pre", Type = ImageType.Pre, Attributes = ["name"] }],
+        };
+
+        Assert.Empty((await PlanAsync(new PluginStepApplySpec { Solution = "Core", Steps = [step] })).Steps);
     }
 
     [Fact]

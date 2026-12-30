@@ -1,0 +1,18 @@
+{
+  "id": "read-view-definition",
+  "description": "Reads the filter of a view.",
+  "suite": "regression",
+  "tags": [
+    "read",
+    "ui"
+  ],
+  "readOnly": true,
+  "prompt": "In {target}, the Eval Project table has a view called Eval Big Projects. What is the smallest budget a project needs to appear in it? End your reply with a line \"ANSWER: <number>\".",
+  "checks": [],
+  "answer": [
+    {
+      "description": "the threshold",
+      "equals": "100000"
+    }
+  ]
+}

@@ -1,10 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPageDom } from './dom'
+import { createPageDom, readViewFromLocation } from './dom'
 
 beforeEach(() => {
   document.body.innerHTML = `
     <div data-id="telephone1-FieldSectionItemContainer" style="outline: 1px solid red"><label>Phone</label></div>
     <li data-id="tablist-SUMMARY_TAB">Summary</li>`
+})
+
+describe('readViewFromLocation', () => {
+  const viewId = 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE'
+  const win = (search: string) => ({ location: { search } }) as unknown as Window
+
+  it('reads a system or personal view from the URL and normalizes the id', () => {
+    expect(readViewFromLocation(win(`?pagetype=entitylist&etn=account&viewid={${viewId}}&viewtype=1039`))).toEqual({
+      entityName: 'account',
+      viewId: viewId.toLowerCase(),
+      viewType: 'savedquery',
+    })
+    expect(readViewFromLocation(win(`?pagetype=entitylist&etn=contact&viewid=${viewId}&viewtype=4230`))).toEqual({
+      entityName: 'contact',
+      viewId: viewId.toLowerCase(),
+      viewType: 'userquery',
+    })
+  })
+
+  it('returns null when the URL is not a view or the id is not a GUID', () => {
+    expect(readViewFromLocation(win('?pagetype=entityrecord&etn=account'))).toBeNull()
+    expect(readViewFromLocation(win(`?pagetype=entitylist&etn=account&viewid=${viewId}&viewtype=1`))).toBeNull()
+    expect(readViewFromLocation(win('?pagetype=entitylist&etn=account&viewid=not-a-guid&viewtype=1039'))).toBeNull()
+    expect(readViewFromLocation(win(''))).toBeNull()
+  })
 })
 
 describe('createPageDom', () => {

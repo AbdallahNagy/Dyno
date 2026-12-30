@@ -145,12 +145,23 @@ public sealed class ApplyKernelTests
         var name = $"locked-{Guid.NewGuid()}";
         var preview = await kernel.PlanAsync(Spec(name), CancellationToken.None);
 
-        using (await Locks.HoldAsync($"item:{name}", CancellationToken.None))
+        using (await Locks.HoldAsync($"https://example.crm.dynamics.com|item:{name}", CancellationToken.None))
         {
             var result = await kernel.ApplyAsync(Spec(name), preview.Hash, CancellationToken.None);
             Assert.Equal(ApplyOutcome.Refused, result.Outcome);
             Assert.Equal(ApplyResult.LockTimeoutCode, result.Code);
         }
+    }
+
+    [Fact]
+    public async Task The_same_component_in_another_environment_does_not_hold_a_change_up()
+    {
+        var kernel = KernelFakes.Kernel(KernelFakes.Client(world), new ItemsPlanner(world), TimeSpan.FromMilliseconds(50));
+        var name = $"locked-{Guid.NewGuid()}";
+        var preview = await kernel.PlanAsync(Spec(name), CancellationToken.None);
+
+        using (await Locks.HoldAsync($"https://another.example|item:{name}", CancellationToken.None))
+            Assert.Equal(ApplyOutcome.Applied, (await kernel.ApplyAsync(Spec(name), preview.Hash, CancellationToken.None)).Outcome);
     }
 
     [Fact]

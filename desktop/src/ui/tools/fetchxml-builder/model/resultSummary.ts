@@ -1,7 +1,6 @@
 interface FetchResultSummaryInput {
   fetchedCount: number;
   totalEstimate: number | null;
-  moreRecords?: boolean;
 }
 
 const numberFormatter = new Intl.NumberFormat("en-US");

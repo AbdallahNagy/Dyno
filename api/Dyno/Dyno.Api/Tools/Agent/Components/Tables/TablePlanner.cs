@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
@@ -104,8 +105,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             if (solution.CheckSchemaName(schemaName) is { } problem) throw new AgentProblemException(problem);
         }
 
-        // ── Table ────────────────────────────────────────────────────────────
-
         public void NewTable()
         {
             var definition = spec.Table;
@@ -128,12 +127,14 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                 OwnershipType = ownership == TableOwnership.User ? OwnershipTypes.UserOwned : OwnershipTypes.OrganizationOwned,
                 IsActivity = false,
             };
+            // On-premises a new table has duplicate detection off, and then refuses its own rules.
+            var duplicateDetection = definition.DuplicateDetection ?? (spec.DuplicateRules is { Count: > 0 } ? true : null);
             if (definition.Description is { } description) entity.Description = Labels.Make(description, language);
             if (definition.AuditEnabled is { } audit) entity.IsAuditEnabled = new BooleanManagedProperty(audit);
             if (definition.ChangeTracking is { } tracking) entity.ChangeTrackingEnabled = tracking;
             if (definition.AccessTeams is { } accessTeams) entity.AutoCreateAccessTeams = accessTeams;
             if (definition.QuickCreate is { } quickCreate) entity.IsQuickCreateEnabled = quickCreate;
-            if (definition.DuplicateDetection is { } duplicates) entity.IsDuplicateDetectionEnabled = new BooleanManagedProperty(duplicates);
+            if (duplicateDetection is { } duplicates) entity.IsDuplicateDetectionEnabled = new BooleanManagedProperty(duplicates);
             if (definition.MailMerge is { } mailMerge) entity.IsMailMergeEnabled = new BooleanManagedProperty(mailMerge);
             if (definition.Connections is { } connections) entity.IsConnectionsEnabled = new BooleanManagedProperty(connections);
             if (definition.Queues is { } queues) entity.IsValidForQueue = new BooleanManagedProperty(queues);
@@ -164,7 +165,7 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             if (definition.ChangeTracking is { } trackingOn) detail.Add($"change tracking {OnOff(trackingOn)}");
             foreach (var (name, on) in new[]
             {
-                ("access teams", definition.AccessTeams), ("quick create", definition.QuickCreate), ("duplicate detection", definition.DuplicateDetection),
+                ("access teams", definition.AccessTeams), ("quick create", definition.QuickCreate), ("duplicate detection", duplicateDetection),
                 ("mail merge", definition.MailMerge), ("connections", definition.Connections), ("queues", definition.Queues),
             })
             {
@@ -275,12 +276,11 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             if (definition.PrimaryName is { } primary) PrimaryName(primary, existing);
         }
 
-        // ── Duplicate detection rules ────────────────────────────────────────
-
         public async Task DuplicateRulesAsync(List<DuplicateRuleDefinition> rules, CancellationToken ct)
         {
             var existing = current is null ? [] : await Tables.DuplicateRules.ReadAsync(context.Client, table, ct);
-            var adding = (spec.Columns ?? []).Select(c => c.SchemaName);
+            // newColumns also holds the primary name column of a table this spec creates.
+            var adding = (spec.Columns ?? []).Select(c => c.SchemaName).Concat(newColumns);
             var published = existing.Count(r => r.Published && !rules.Any(w => string.Equals(w.Name.Trim(), r.Name, StringComparison.OrdinalIgnoreCase)));
 
             foreach (var wanted in rules)
@@ -289,6 +289,18 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                 var matching = wanted.MatchingTable?.Trim().ToLowerInvariant() ?? table;
                 var matchingTable = matching == table ? current : await context.Metadata.TableAsync(matching, ct);
                 if (matching != table && matchingTable is null) throw TableSpecRules.Invalid($"Duplicate rule '{name}': table {matching} does not exist.");
+                if (current?.IsDuplicateDetectionEnabled is { Value: false } && spec.Table.DuplicateDetection != true)
+                {
+                    Steps.Add(PlanStep.Blocked("createDuplicateRule", name, $"Duplicate detection is off for {table}. Set duplicateDetection to true on the table in the same spec."));
+                    continue;
+                }
+
+                if (matching != table && matchingTable?.IsDuplicateDetectionEnabled is { Value: false })
+                {
+                    Steps.Add(PlanStep.Blocked("createDuplicateRule", name, $"Duplicate detection is off for {matching}. Turn it on with table_apply first (duplicateDetection true)."));
+                    continue;
+                }
+
                 var baseColumns = Tables.DuplicateRules.Columns(current, adding);
                 var matchColumns = matching == table ? baseColumns : Tables.DuplicateRules.Columns(matchingTable, []);
                 var conditions = wanted.Conditions.Select(c => (
@@ -415,8 +427,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                 });
             }
         }
-
-        // ── Business rules ───────────────────────────────────────────────────
 
         public async Task BusinessRulesAsync(List<BusinessRuleDefinition> rules, CancellationToken ct)
         {
@@ -554,8 +564,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             var lookupTargets = attribute is LookupAttributeMetadata lookup ? lookup.Targets?.ToList() : null;
             return new RuleColumn(true, Tables.BusinessRules.KindOf(attribute), options, lookupTargets);
         }
-
-        // ── Status reasons ───────────────────────────────────────────────────
 
         public void StatusReasons()
         {
@@ -722,8 +730,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             UpdateColumn(column, attribute);
         }
 
-        // ── Columns ──────────────────────────────────────────────────────────
-
         public async Task ColumnAsync(ColumnDefinition column, int index, CancellationToken ct)
         {
             var logical = column.SchemaName.ToLowerInvariant();
@@ -802,23 +808,31 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
 
             if (runnable.Count > 0)
             {
-                var detail = string.Join("; ", runnable.Select(c => $"{c.Field} {c.From} → {c.To}"));
+                var detail = string.Join("; ", runnable.Select(c => $"{c.Field} {c.From} → {c.To}{(c.LosesData ? " (longer values already stored can be cut)" : "")}"));
                 var entity = table;
                 Steps.Add(new PlanStep
                 {
                     Op = "updateColumn",
+                    Effect = runnable.Any(c => c.LosesData) ? PlanEffect.Destructive : PlanEffect.Change,
                     Target = logical,
                     Detail = detail,
                     Publishes = Publish,
                     // Read the column again just before the write and change only what the plan names.
                     Action = async (step, token) =>
                     {
-                        var read = (RetrieveAttributeResponse)await step.Client.ExecuteAsync(
-                            new RetrieveAttributeRequest { EntityLogicalName = entity, LogicalName = logical, RetrieveAsIfPublished = true }, token);
-                        var attribute = read.AttributeMetadata;
+                        var attribute = await ReadColumnAsync(step.Client, entity, logical, token);
                         foreach (var change in runnable) change.Apply(attribute);
                         var update = new UpdateAttributeRequest { EntityName = entity, Attribute = attribute, MergeLabels = true };
                         if (step.SolutionUniqueName is { } name) update.SolutionUniqueName = name;
+                        await step.Client.ExecuteAsync(update, token);
+                        if (!runnable.Any(c => c.Field == "required")) return;
+
+                        // Online, UpdateAttribute accepts a new required level and silently keeps the old one; the Web API
+                        // applies it. On-premises the SDK message is enough.
+                        var level = attribute.RequiredLevel.Value;
+                        if ((await ReadColumnAsync(step.Client, entity, logical, token)).RequiredLevel?.Value == level) return;
+                        await RequireWithWebApiAsync(step, entity, attribute, level, token);
+                        // The Web API starts from the published column, so send the unpublished rest again.
                         await step.Client.ExecuteAsync(update, token);
                     },
                 });
@@ -847,6 +861,27 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
 
             if (existing.IsCustomizable is { Value: false } && Steps.Count > stepsBefore)
                 BlockFrom(stepsBefore, $"Column {logical} is managed and not customizable.");
+        }
+
+        private static async Task<AttributeMetadata> ReadColumnAsync(IAgentClient client, string table, string column, CancellationToken ct) =>
+            ((RetrieveAttributeResponse)await client.ExecuteAsync(
+                new RetrieveAttributeRequest { EntityLogicalName = table, LogicalName = column, RetrieveAsIfPublished = true }, ct)).AttributeMetadata;
+
+        /// <summary>Sets a column's required level by sending its definition back whole, the only way the Web API updates one.</summary>
+        private static async Task RequireWithWebApiAsync(StepContext step, string table, AttributeMetadata column, AttributeRequiredLevel level, CancellationToken ct)
+        {
+            var type = $"Microsoft.Dynamics.CRM.{column.GetType().Name}";
+            var path = $"EntityDefinitions(LogicalName='{table}')/Attributes(LogicalName='{column.LogicalName}')";
+            var definition = JsonNode.Parse(await step.Client.WebApiAsync(HttpMethod.Get, $"{path}/{type}", null, null, ct))!.AsObject();
+            definition.Remove("@odata.context");
+            definition["@odata.type"] = $"#{type}";
+            definition["RequiredLevel"] = new JsonObject
+            {
+                ["Value"] = level.ToString(), ["CanBeChanged"] = true, ["ManagedPropertyLogicalName"] = "canmodifyrequirementlevelsettings",
+            };
+            var headers = new Dictionary<string, string> { ["MSCRM.MergeLabels"] = "true" };
+            if (step.SolutionUniqueName is { } solution) headers["MSCRM.SolutionUniqueName"] = solution;
+            await step.Client.WebApiAsync(HttpMethod.Put, path, definition.ToJsonString(), headers, ct);
         }
 
         private void BooleanLabel(string logical, OptionMetadata? option, int value, string? wanted)
@@ -1336,8 +1371,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             }
         }
 
-        // ── Many-to-many relationships ───────────────────────────────────────
-
         public async Task ManyToManyAsync(ManyToManyDefinition relationship, CancellationToken ct)
         {
             var name = relationship.SchemaName;
@@ -1392,8 +1425,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             Order = PolymorphicLookupRules.DefaultMenuOrder,
         };
 
-        // ── Keys ─────────────────────────────────────────────────────────────
-
         public void Key(KeyDefinition key, TablePlanner planner)
         {
             var logical = key.SchemaName.ToLowerInvariant();
@@ -1401,8 +1432,8 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
             var existing = current?.Keys?.FirstOrDefault(k => string.Equals(k.LogicalName ?? k.SchemaName, logical, StringComparison.OrdinalIgnoreCase));
             if (existing is not null)
             {
-                var now = (existing.KeyAttributes ?? []).Select(c => c.ToLowerInvariant()).Order().ToList();
-                if (!now.SequenceEqual(columns.Order()))
+                var now = (existing.KeyAttributes ?? []).Select(c => c.ToLowerInvariant()).Order(StringComparer.Ordinal).ToList();
+                if (!now.SequenceEqual(columns.Order(StringComparer.Ordinal)))
                 {
                     Steps.Add(PlanStep.Blocked("createKey", logical,
                         $"Key {logical} is on {string.Join(", ", now)}; a key's columns are fixed once created. Remove the key and apply again."));
@@ -1464,8 +1495,6 @@ public sealed class TablePlanner(Func<TimeSpan, CancellationToken, Task>? delay 
                 },
             });
         }
-
-        // ── Managed components ───────────────────────────────────────────────
 
         /// <summary>Turns every step from <paramref name="start"/> on into a blocked step with <paramref name="reason"/>.</summary>
         private void BlockFrom(int start, string reason)

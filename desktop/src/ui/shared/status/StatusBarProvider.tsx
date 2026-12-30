@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
   StatusActionsContext,
-  StatusContext,
   StatusItemsContext,
   type StatusItem,
 } from "./StatusContext";
@@ -25,15 +24,11 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const actions = useMemo(() => ({ setStatus, clearStatus }), [setStatus, clearStatus]);
-  const value = useMemo(
-    () => ({ items, setStatus, clearStatus }),
-    [items, setStatus, clearStatus],
-  );
 
   return (
     <StatusActionsContext.Provider value={actions}>
       <StatusItemsContext.Provider value={items}>
-        <StatusContext.Provider value={value}>{children}</StatusContext.Provider>
+        {children}
       </StatusItemsContext.Provider>
     </StatusActionsContext.Provider>
   );

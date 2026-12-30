@@ -232,7 +232,7 @@ public sealed class WorkflowActivitiesServiceTests
     }
 
     [Fact]
-    public async Task Processes_match_the_clr_type_and_do_not_return_xaml()
+    public async Task Processes_match_the_activity_reference_and_do_not_return_xaml()
     {
         const string marker = "xaml-only-marker";
         var fake = new FakeWorkflowActivitiesClient
@@ -253,11 +253,11 @@ public sealed class WorkflowActivitiesServiceTests
                 return Page(
                     false,
                     null,
-                    Workflow(WorkflowId, "Menu only", $"<Activity>{marker} Menu name</Activity>", 0, "Workflow"),
+                    Workflow(WorkflowId, "Mentions only", ProcessXaml($"{marker} Contoso.Activities.AddNote", "Other.Type, Asm"), 0, "Workflow"),
                     Workflow(
                         Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2"),
                         "Type match",
-                        "<Activity>contoso.activities.addnote</Activity>",
+                        ProcessXaml("Add a note", "Contoso.Activities.AddNote, Asm, Version=2.0.0.0, Culture=neutral, PublicKeyToken=abc123"),
                         3,
                         "Action"));
             },
@@ -271,7 +271,36 @@ public sealed class WorkflowActivitiesServiceTests
         Assert.False(result.Value.Truncated);
         var json = JsonSerializer.Serialize(result.Value);
         Assert.DoesNotContain(marker, json, StringComparison.Ordinal);
-        Assert.DoesNotContain("contoso.activities.addnote", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("ActivityReference", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("PublicKeyToken", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Processes_of_a_same_named_activity_in_another_assembly_are_not_returned()
+    {
+        const string type = "Contoso.Steps.Config.ServiceConfiguration";
+        var first = Workflow(WorkflowId, "Uses Config", ProcessXaml("Configure", $"{type}, Contoso.Steps.Config, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc123"), 0, "Workflow");
+        var second = Workflow(Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2"), "Uses Config2", ProcessXaml("Configure", $"{type}, Contoso.Steps.Config2, Version=1.0.0.0, Culture=neutral, PublicKeyToken=abc123"), 0, "Workflow");
+
+        async Task<string[]> NamesFor(string assemblyName)
+        {
+            var fake = new FakeWorkflowActivitiesClient
+            {
+                OnRetrieve = query =>
+                {
+                    var expression = Assert.IsType<QueryExpression>(query);
+                    return expression.EntityName == "plugintype"
+                        ? Page(false, null, Activity(TypeLow, AssemblyLow, "Service configuration", type, assemblyName))
+                        : Page(false, null, first, second);
+                },
+            };
+            var result = await new WorkflowActivitiesService(fake).GetProcessesAsync(TypeLow.ToString("D"), CancellationToken.None);
+            Assert.Null(result.Problem);
+            return result.Value!.Processes.Select(process => process.Name).ToArray();
+        }
+
+        Assert.Equal(["Uses Config"], await NamesFor("Contoso.Steps.Config"));
+        Assert.Equal(["Uses Config2"], await NamesFor("Contoso.Steps.Config2"));
     }
 
     [Fact]
@@ -296,7 +325,7 @@ public sealed class WorkflowActivitiesServiceTests
         var global = Workflow(
             WorkflowId,
             "Close anything",
-            "<Activity>Contoso.Activities.AddNote</Activity>",
+            AddNoteXaml,
             3,
             null);
         global.Attributes.Remove("primaryentity");
@@ -321,13 +350,13 @@ public sealed class WorkflowActivitiesServiceTests
         var labeled = Workflow(
             WorkflowId,
             "Desktop",
-            "<Activity>Contoso.Activities.AddNote</Activity>",
+            AddNoteXaml,
             6,
             "Desktop Flow");
         var unlabeled = Workflow(
             Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2"),
             "Unknown category",
-            "<Activity>Contoso.Activities.AddNote</Activity>",
+            AddNoteXaml,
             7,
             null);
         var fake = ProcessesReturning(labeled, unlabeled);
@@ -400,7 +429,7 @@ public sealed class WorkflowActivitiesServiceTests
                     return Page(false, null, Activity(TypeLow, AssemblyLow, "Add note", "Contoso.Activities.AddNote", "Asm"));
 
                 calls++;
-                return Page(true, $"cookie-{calls}", Workflow(WorkflowId, "Match", "<Activity>Contoso.Activities.AddNote</Activity>", 0, "Workflow"));
+                return Page(true, $"cookie-{calls}", Workflow(WorkflowId, "Match", AddNoteXaml, 0, "Workflow"));
             },
         };
 
@@ -429,13 +458,13 @@ public sealed class WorkflowActivitiesServiceTests
                     return Page(
                         true,
                         "keep-this-cookie",
-                        Workflow(WorkflowId, "First", "<Activity>Contoso.Activities.AddNote</Activity>", 1, "Dialog"));
+                        Workflow(WorkflowId, "First", AddNoteXaml, 1, "Dialog"));
                 }
 
                 return Page(
                     false,
                     null,
-                    Workflow(Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2"), "Second", "<Activity>Contoso.Activities.AddNote</Activity>", 0, "Workflow"));
+                    Workflow(Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2"), "Second", AddNoteXaml, 0, "Workflow"));
             },
         };
 
@@ -509,6 +538,10 @@ public sealed class WorkflowActivitiesServiceTests
         if (xml is not null) entity["customworkflowactivityinfo"] = xml;
         return entity;
     }
+
+    private static string AddNoteXaml => ProcessXaml("Add note", "Contoso.Activities.AddNote, Asm, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null");
+
+    private static string ProcessXaml(string displayName, string assemblyQualifiedName) => WorkflowActivityMatchingTests.ProcessXaml(displayName, assemblyQualifiedName);
 
     private static Entity Workflow(Guid id, string name, string? xaml, int category, string? categoryLabel)
     {

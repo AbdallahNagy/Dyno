@@ -13,7 +13,7 @@ function strip(...widths: number[]): TabSlot[] {
 }
 
 describe("tab drop index", () => {
-  // A narrow Welcome tab, then wider tool tabs: the strip the app starts with.
+  // A narrow tab, then wider ones.
   const tabs = strip(90, 130, 130, 180);
 
   it("keeps a tab in place until its edge passes a neighbor's middle", () => {
@@ -25,7 +25,7 @@ describe("tab drop index", () => {
   });
 
   it("moves a middle tab to the start, past a narrower first tab", () => {
-    // Pushed against the left end, a 130 wide tab's middle (65) is still right of Welcome's (45).
+    // Pushed against the left end, a 130 wide tab's middle (65) is still right of the first tab's (45).
     expect(tabDropIndex(tabs, 2, 0)).toBe(0);
     expect(tabDropIndex(tabs, 1, 0)).toBe(0);
   });

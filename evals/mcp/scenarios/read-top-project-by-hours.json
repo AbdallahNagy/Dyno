@@ -1,0 +1,18 @@
+{
+  "id": "read-top-project-by-hours",
+  "description": "Groups, sorts and looks up the winner across two tables.",
+  "suite": "capability",
+  "tags": [
+    "read",
+    "records"
+  ],
+  "readOnly": true,
+  "prompt": "In {target}, looking only at Eval Projects in stage Active, which one has the most hours of done Eval Tasks? Give the project's code. End your reply with a line \"ANSWER: <code>\".",
+  "checks": [],
+  "answer": [
+    {
+      "description": "the project",
+      "equals": "P-004"
+    }
+  ]
+}

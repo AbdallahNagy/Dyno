@@ -1,3 +1,5 @@
+export { ConnectionsBar } from "./ConnectionsBar";
+export { FetchXmlFilterModal } from "./FetchXmlFilterModal";
 export { Alert } from "./Alert";
 export { Badge } from "./Badge";
 export { Button } from "./Button";
@@ -6,12 +8,19 @@ export { cn } from "./cn";
 export { Combobox } from "./Combobox";
 export { filterComboboxOptions, type ComboboxOption } from "./comboboxFilter";
 export { DataTable } from "./DataTable";
+export { DynoMark } from "./DynoMark";
 export { EmptyState } from "./EmptyState";
 export { Field } from "./Field";
 export { Input, Select, Textarea } from "./Input";
-export { CodeEditor, type CodeEditorProps } from "./CodeEditor";
+export {
+  CodeEditor,
+  type CodeEditorHandle,
+  type CodeEditorProps,
+  type CodeSelection,
+  type CodeSuggestions,
+} from "./CodeEditor";
 export { preloadCodeEditor } from "./loadCodeEditor";
-export { Menu, type MenuItem } from "./Menu";
+export { ContextMenu, Menu, type MenuItem } from "./Menu";
 export { Modal, ModalTitle } from "./Modal";
 export { ProgressBar } from "./ProgressBar";
 export { SearchInput } from "./SearchInput";

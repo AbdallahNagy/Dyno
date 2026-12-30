@@ -9,6 +9,8 @@ using Dyno.Api.Tools.BulkWorkflowExecution;
 using Dyno.Api.Tools.CommunityToolApi;
 using Dyno.Api.Tools.Connection;
 using Dyno.Api.Tools.DataMigration;
+using Dyno.Api.Tools.ManyToManyMigration;
+using Dyno.Api.Tools.EarlyBound;
 using Dyno.Api.Tools.EnvironmentVariables;
 using Dyno.Api.Tools.Fetch;
 using Dyno.Api.Tools.Metadata;
@@ -17,10 +19,15 @@ using Dyno.Api.Tools.PluginRegistration.Gateway;
 using Dyno.Api.Tools.PolymorphicLookup;
 using Dyno.Api.Tools.SolutionComponentsMover;
 using Dyno.Api.Tools.SolutionLayers;
+using Dyno.Api.Tools.SqlQuery;
 using Dyno.Api.Tools.Translator;
 using Dyno.Api.Tools.WorkflowActivities;
 using Dyno.Api.Tools.PluginRegistration.Inspection;
 using Dyno.Api.Tools.PluginRegistration.Services;
+
+// Before anything else: .NET reads the setting once, when the first regular expression is used.
+SidecarRegex.LimitMatchTime();
+SidecarCulture.UseInvariant();
 
 // ── stdio connector mode ─────────────────────────────────────────────────────
 // Deprecated. MCP client setups made before Dyno.McpConnector.exe existed start this executable with
@@ -59,6 +66,8 @@ builder.Services.AddScoped<DataverseContextFilter>();
 builder.Services.AddScoped<DataverseTargetContextFilter>();
 builder.Services.AddSingleton<IMigrationJobStore, InMemoryMigrationJobStore>();
 builder.Services.AddHostedService<MigrationJobRunner>();
+builder.Services.AddSingleton<IManyToManyJobStore, InMemoryManyToManyJobStore>();
+builder.Services.AddHostedService<ManyToManyJobRunner>();
 builder.Services.AddSingleton<ISolutionCopyJobStore, InMemorySolutionCopyJobStore>();
 builder.Services.AddSingleton<ISolutionCopyDelay, SolutionCopyDelay>();
 builder.Services.AddHostedService<SolutionCopyJobRunner>();
@@ -80,6 +89,7 @@ builder.Services.AddScoped<ImageService>();
 builder.Services.AddSingleton<IPluginAssemblyInspector, PluginAssemblyInspector>();
 builder.Services.AddScoped<AssemblyService>();
 builder.Services.AddScoped<UnregisterService>();
+builder.Services.AddSqlQuery();
 builder.Services.AddSingleton<ISolutionLayersCache>(_ => new SolutionLayersCache());
 builder.Services.AddSingleton<Dyno.Api.Tools.Agent.Kernel.ICapabilitiesCache>(_ => new Dyno.Api.Tools.Agent.Kernel.CapabilitiesCache());
 Dyno.Api.Tools.Agent.Components.AgentComponentEndpoints.AddAgentApplyFamilies(builder.Services);
@@ -127,6 +137,7 @@ app.MapFetchEndpoints();
 app.MapDataMigrationEndpoints();
 app.MapPreviewEndpoints();
 app.MapMigrationEndpoints();
+app.MapManyToManyMigrationEndpoints();
 app.MapPluginRegistrationEndpoints();
 app.MapPolymorphicLookupEndpoints();
 app.MapWorkflowActivitiesEndpoints();
@@ -135,7 +146,9 @@ app.MapBulkDataUpdaterEndpoints();
 app.MapBulkWorkflowExecutionEndpoints();
 app.MapTranslatorEndpoints();
 app.MapSolutionLayersEndpoints();
+app.MapSqlQueryEndpoints();
 app.MapEnvironmentVariablesEndpoints();
+app.MapEarlyBoundEndpoints();
 app.MapCommunityToolEndpoints();
 app.MapAgentEndpoints();
 

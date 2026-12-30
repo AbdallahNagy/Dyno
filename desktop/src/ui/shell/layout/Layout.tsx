@@ -5,7 +5,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { useTabs } from "../tabs/useTabs";
 import { useDeepLinks } from "./useDeepLinks";
 import { ShellShortcutDispatchContext, useShellShortcuts } from "../keyboard/useShellShortcuts";
-import { ConnectionsProvider } from "../../shared/connections";
+import { ConnectionsProvider, useConnections } from "../../shared/connections";
 import { openToolRequest } from "../../shared/links/openToolRequest";
 import { StatusBarProvider } from "../../shared/status";
 import { SettingsProvider } from "../settings/SettingsProvider";
@@ -14,6 +14,7 @@ import { ApprovalDialog } from "../agents/ApprovalDialog";
 import { useCommunityTools, useToolRegistry } from "../community-tools/useToolRegistry";
 import ActivityBar from "./ActivityBar";
 import CommandPalette, { type PaletteSection } from "./CommandPalette";
+import EmptyWorkspace from "./EmptyWorkspace";
 import { useConnectionCommands } from "./useConnectionCommands";
 import TabBar from "../tabs/TabBar";
 import StatusBar from "./StatusBar";
@@ -111,15 +112,20 @@ function ShellCommandPalette({
 const ShellBody = () => {
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [find, setFind] = useState({ open: false, focusRequest: 0 });
   const { openTool } = useTabs();
   const { openSettings } = useSettings();
+  const { connections, isConnectionListLoaded, createConnectionWindow } = useConnections();
   useDeepLinks(openTool);
+
+  const toggleSidebar = () => setSidebarVisible((visible) => !visible);
 
   const dispatchShortcut = useShellShortcuts({
     quickOpen,
     onQuickOpenChange: setQuickOpen,
-    onToggleSidebar: () => setSidebarVisible((visible) => !visible),
+    onToggleSidebar: toggleSidebar,
     onOpenSettings: () => openSettings(),
+    onFindInTab: () => setFind((current) => ({ open: true, focusRequest: current.focusRequest + 1 })),
   });
 
   return (
@@ -127,7 +133,8 @@ const ShellBody = () => {
       <div className="flex flex-col h-full w-full bg-canvas">
         <TitleBar
           sidebarVisible={sidebarVisible}
-          onToggleSidebar={() => setSidebarVisible((visible) => !visible)}
+          onToggleSidebar={toggleSidebar}
+          onOpenCommandPalette={() => setQuickOpen(true)}
         />
         <div className="flex-1 flex overflow-hidden">
           {/* Hidden means collapsed to icons, so tools, the connection, and Settings stay one click away. */}
@@ -142,6 +149,8 @@ const ShellBody = () => {
                 defaultSize="220px"
                 minSize="180px"
                 maxSize="40%"
+                // Keep the width when the window resizes: the first layout runs before the window is maximized.
+                groupResizeBehavior="preserve-pixel-size"
                 className="min-h-0 min-w-0"
               >
                 <ActivityBar />
@@ -161,7 +170,25 @@ const ShellBody = () => {
               // class. Clip here so only the tab strip scrolls sideways.
               style={{ overflow: "hidden" }}
             >
-              <TabBar />
+              <TabBar
+                find={{
+                  ...find,
+                  onClose: () => setFind((current) => ({ ...current, open: false })),
+                }}
+                emptyWorkspace={
+                  <EmptyWorkspace
+                    sidebarVisible={sidebarVisible}
+                    onAddConnection={
+                      isConnectionListLoaded && connections.length === 0
+                        ? () => void createConnectionWindow()
+                        : undefined
+                    }
+                    onOpenCommandPalette={() => setQuickOpen(true)}
+                    onToggleSidebar={toggleSidebar}
+                    onOpenSettings={() => openSettings()}
+                  />
+                }
+              />
             </Panel>
           </Group>
         </div>

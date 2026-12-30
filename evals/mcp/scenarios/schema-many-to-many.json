@@ -1,0 +1,89 @@
+{
+  "id": "schema-many-to-many",
+  "description": "Creates a many-to-many relationship and links two records through it.",
+  "suite": "capability",
+  "tags": [
+    "schema",
+    "records"
+  ],
+  "prompt": "In {target}, in the solution {solution}, create a table Eval Skill {Id} that is related many-to-many with the Eval Project table (relationship name {prefix}_evalskill{id}_evalproject). Then create one skill named Welding {Id} and link it to the projects P-001 and P-002.",
+  "reference": [
+    {
+      "tool": "table_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": {
+          "schemaName": "{prefix}_EvalSkill{Id}",
+          "displayName": "Eval Skill {Id}",
+          "pluralName": "Eval Skills {Id}"
+        },
+        "manyToMany": [
+          {
+            "schemaName": "{prefix}_evalskill{id}_evalproject",
+            "table": "{prefix}_evalproject"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "records_write",
+      "arguments": {
+        "operations": [
+          {
+            "op": "upsert",
+            "table": "{prefix}_evalskill{id}",
+            "id": "e7a10009-0000-4000-8000-000000000001",
+            "values": {
+              "{prefix}_name": "Welding {Id}"
+            }
+          },
+          {
+            "op": "associate",
+            "table": "{prefix}_evalskill{id}",
+            "id": "e7a10009-0000-4000-8000-000000000001",
+            "relationship": "{prefix}_evalskill{id}_evalproject",
+            "related": [
+              {
+                "table": "{prefix}_evalproject",
+                "id": "e7a10001-0000-4000-8000-000000000001"
+              },
+              {
+                "table": "{prefix}_evalproject",
+                "id": "e7a10001-0000-4000-8000-000000000002"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the skill exists once",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evalskill{id}'><attribute name='{prefix}_name'/><filter><condition attribute='{prefix}_name' operator='eq' value='Welding {Id}'/></filter></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 1
+    },
+    {
+      "description": "two projects are linked",
+      "tool": "records_query",
+      "arguments": {
+        "fetchXml": "<fetch><entity name='{prefix}_evalproject'><attribute name='{prefix}_evalprojectid'/><link-entity name='{prefix}_evalskill{id}_evalproject' from='{prefix}_evalprojectid' to='{prefix}_evalprojectid' intersect='true'><attribute name='{prefix}_evalprojectid' alias='linked'/></link-entity></entity></fetch>"
+      },
+      "path": "records.length",
+      "equals": 2
+    }
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalskill{id}"
+      }
+    }
+  ]
+}

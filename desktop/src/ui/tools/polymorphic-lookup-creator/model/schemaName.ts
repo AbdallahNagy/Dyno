@@ -31,10 +31,6 @@ export function splitSchema(schemaName: string): { prefix: string; fragment: str
   };
 }
 
-export function isSchemaName(schemaName: string): boolean {
-  return /^[A-Za-z][A-Za-z0-9_]*$/.test(schemaName);
-}
-
 export function matchesQuery(query: string, values: Array<string | null | undefined>): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;

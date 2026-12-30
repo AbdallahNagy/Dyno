@@ -1,5 +1,4 @@
 export const registrationKeys = {
-  all: (connectionId: string) => ["plugin-registration", connectionId] as const,
   catalog: (connectionId: string) =>
     ["plugin-registration", connectionId, "catalog"] as const,
   stepOptions: (connectionId: string) =>

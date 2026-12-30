@@ -46,10 +46,6 @@ export function getUpdateActionHint(status: UpdateStatus) {
   }
 }
 
-export function isUpdateActionDisabled(status: UpdateStatus) {
-  return status.state === "downloading";
-}
-
 /** States where the update dialog opens by itself once per launch. */
 export function shouldPromptForUpdate(status: UpdateStatus) {
   return status.state === "available" || status.state === "downloaded";

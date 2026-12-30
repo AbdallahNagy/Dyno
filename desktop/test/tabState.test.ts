@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { TabData } from "../src/ui/shell/tabs/types";
 import {
+  EMPTY_TAB_STATE,
   activateTab,
   addTab,
   closeAllTabs,
   closeOtherTabs,
   closeTab,
-  createInitialTabState,
   moveTab,
   openToolTab,
   setTabConnection,
@@ -19,9 +19,9 @@ function TestTool() {
   return null;
 }
 
-const welcomeTool = defineTool({
-  id: "welcome",
-  title: "Welcome",
+const singletonTool = defineTool({
+  id: "single",
+  title: "Single",
   icon: "",
   showInActivityBar: false,
   component: TestTool,
@@ -37,20 +37,25 @@ const builderTool = defineTool({
   allowMultipleInstances: true,
 });
 
-const welcomeTab: TabData = {
-  id: "welcome",
-  toolId: "welcome",
-  title: "Welcome",
+const singletonTab: TabData = {
+  id: "single",
+  toolId: "single",
+  title: "Single",
 };
 
 const initialState: TabState = {
-  tabs: [welcomeTab],
-  activeTabId: "welcome",
+  tabs: [singletonTab],
+  activeTabId: "single",
 };
 
 describe("tab state", () => {
-  it("derives the initial tab from its tool definition", () => {
-    expect(createInitialTabState(welcomeTool)).toEqual(initialState);
+  it("opens the first tab from the empty state the app starts with", () => {
+    expect(openToolTab(EMPTY_TAB_STATE, builderTool, 100)).toEqual({
+      tabs: [
+        { id: "fetchxml-builder-100", toolId: "fetchxml-builder", title: "FetchXML Builder", connectionId: null },
+      ],
+      activeTabId: "fetchxml-builder-100",
+    });
   });
 
   it("opens and names multiple instances in order", () => {
@@ -59,7 +64,7 @@ describe("tab state", () => {
 
     expect(second).toEqual({
       tabs: [
-        welcomeTab,
+        singletonTab,
         {
           id: "fetchxml-builder-101",
           toolId: "fetchxml-builder",
@@ -83,7 +88,7 @@ describe("tab state", () => {
     const third = openToolTab(second, builderTool, 303);
 
     expect(third.tabs.map((tab) => tab.id)).toEqual([
-      "welcome",
+      "single",
       "fetchxml-builder-303",
       "fetchxml-builder-303-2",
       "fetchxml-builder-303-3",
@@ -153,7 +158,7 @@ describe("tab state", () => {
     const second = openToolTab(first, tool, 802);
 
     expect(second.tabs.map((tab) => tab.title)).toEqual([
-      "Welcome",
+      "Single",
       "Default Tool",
       "Default Tool 2",
     ]);
@@ -163,14 +168,14 @@ describe("tab state", () => {
   it("activates an existing singleton instead of adding another", () => {
     const withBuilder = openToolTab(initialState, builderTool, 404);
 
-    const reopened = openToolTab(withBuilder, welcomeTool, 405);
+    const reopened = openToolTab(withBuilder, singletonTool, 405);
 
     expect(reopened.tabs).toEqual(withBuilder.tabs);
-    expect(reopened.activeTabId).toBe("welcome");
+    expect(reopened.activeTabId).toBe("single");
   });
 
   it("returns the same state when the active singleton reopens", () => {
-    expect(openToolTab(initialState, welcomeTool, 406)).toBe(initialState);
+    expect(openToolTab(initialState, singletonTool, 406)).toBe(initialState);
   });
 
   it("adds a pre-built tab and activates it", () => {
@@ -182,7 +187,7 @@ describe("tab state", () => {
     };
 
     expect(addTab(initialState, tab)).toEqual({
-      tabs: [welcomeTab, tab],
+      tabs: [singletonTab, tab],
       activeTabId: "custom",
     });
   });
@@ -205,7 +210,7 @@ describe("tab state", () => {
   });
 
   it("returns the same state when the active pre-built tab already exists", () => {
-    expect(addTab(initialState, { ...welcomeTab, title: "Changed" })).toBe(
+    expect(addTab(initialState, { ...singletonTab, title: "Changed" })).toBe(
       initialState,
     );
   });
@@ -213,14 +218,14 @@ describe("tab state", () => {
   it("activates a tab without changing the open tabs", () => {
     const state = openToolTab(initialState, builderTool, 505);
 
-    expect(activateTab(state, "welcome")).toEqual({
+    expect(activateTab(state, "single")).toEqual({
       tabs: state.tabs,
-      activeTabId: "welcome",
+      activeTabId: "single",
     });
   });
 
   it("returns the same state when the active tab is activated again", () => {
-    expect(activateTab(initialState, "welcome")).toBe(initialState);
+    expect(activateTab(initialState, "single")).toBe(initialState);
   });
 
   it("activates the tab on the left when the active tab closes", () => {
@@ -228,7 +233,7 @@ describe("tab state", () => {
     const second = openToolTab(first, builderTool, 602);
 
     expect(closeTab(second, "fetchxml-builder-602")).toEqual({
-      tabs: [welcomeTab, first.tabs[1]],
+      tabs: [singletonTab, first.tabs[1]],
       activeTabId: "fetchxml-builder-601",
     });
   });
@@ -240,14 +245,14 @@ describe("tab state", () => {
     const closed = closeTab(second, "fetchxml-builder-701");
 
     expect(closed.tabs.map((tab) => tab.id)).toEqual([
-      "welcome",
+      "single",
       "fetchxml-builder-702",
     ]);
     expect(closed.activeTabId).toBe("fetchxml-builder-702");
   });
 
   it("clears the active ID when the final tab closes", () => {
-    expect(closeTab(initialState, "welcome")).toEqual({
+    expect(closeTab(initialState, "single")).toEqual({
       tabs: [],
       activeTabId: "",
     });
@@ -264,7 +269,7 @@ describe("tab state", () => {
   });
 
   it("returns the same state when closing others leaves nothing to close", () => {
-    expect(closeOtherTabs(initialState, "welcome")).toBe(initialState);
+    expect(closeOtherTabs(initialState, "single")).toBe(initialState);
     expect(closeOtherTabs(initialState, "missing")).toBe(initialState);
   });
 
@@ -282,12 +287,12 @@ describe("tab state", () => {
     const ids = (state: TabState) => state.tabs.map((tab) => tab.id);
 
     const moved = moveTab(second, "fetchxml-builder-1002", 0);
-    expect(ids(moved)).toEqual(["fetchxml-builder-1002", "welcome", "fetchxml-builder-1001"]);
+    expect(ids(moved)).toEqual(["fetchxml-builder-1002", "single", "fetchxml-builder-1001"]);
     expect(moved.activeTabId).toBe("fetchxml-builder-1002");
 
-    expect(ids(moveTab(second, "welcome", 1))).toEqual([
+    expect(ids(moveTab(second, "single", 1))).toEqual([
       "fetchxml-builder-1001",
-      "welcome",
+      "single",
       "fetchxml-builder-1002",
     ]);
   });
@@ -295,11 +300,11 @@ describe("tab state", () => {
   it("clamps a move to the strip and returns the same state when nothing moves", () => {
     const first = openToolTab(initialState, builderTool, 1101);
 
-    expect(moveTab(first, "welcome", 99).tabs.map((tab) => tab.id)).toEqual([
+    expect(moveTab(first, "single", 99).tabs.map((tab) => tab.id)).toEqual([
       "fetchxml-builder-1101",
-      "welcome",
+      "single",
     ]);
-    expect(moveTab(first, "welcome", -1)).toBe(first);
+    expect(moveTab(first, "single", -1)).toBe(first);
     expect(moveTab(first, "fetchxml-builder-1101", 1)).toBe(first);
     expect(moveTab(first, "missing", 0)).toBe(first);
   });

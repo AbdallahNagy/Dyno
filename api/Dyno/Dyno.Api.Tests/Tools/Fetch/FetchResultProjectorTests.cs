@@ -81,6 +81,25 @@ public sealed class FetchResultProjectorTests
 
         Assert.Empty(projection.Records);
         Assert.Empty(projection.Columns);
+        Assert.Null(projection.EntityLogicalName);
+        Assert.Empty(projection.RecordIds);
+    }
+
+    [Theory]
+    [InlineData(FetchValueModes.Raw)]
+    [InlineData(FetchValueModes.Formatted)]
+    [InlineData(FetchValueModes.Builder)]
+    public void Every_mode_returns_the_entity_name_and_record_ids_in_order(string valueMode)
+    {
+        var secondId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        var second = new Entity("account", secondId) { ["name"] = "Fabrikam" };
+        var aggregate = new Entity("account") { ["name"] = "Total" };
+
+        var projection = FetchResultProjector.Project([Account(), aggregate, second], valueMode);
+
+        Assert.Equal("account", projection.EntityLogicalName);
+        Assert.Equal([AccountId.ToString(), null, secondId.ToString()], projection.RecordIds);
+        Assert.Equal(projection.Records.Count, projection.RecordIds.Count);
     }
 
     // Builder lookups are anonymous objects, so read them by name.

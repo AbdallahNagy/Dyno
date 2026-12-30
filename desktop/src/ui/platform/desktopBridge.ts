@@ -147,6 +147,27 @@ export interface AppSettings {
   version: string;
   /** False in development builds, where checking for updates does nothing. */
   updatesEnabled: boolean;
+  /** Offer beta builds as well as stable releases. */
+  betaUpdates: boolean;
+}
+
+/** The kinds of file a tool can open and save. Mirrors KINDS in src/electron/textFileIpc.ts. */
+export type TextFileKind = "sql";
+
+/** A file the user picked. The desktop app keeps its path to itself. */
+export interface TextFile {
+  id: string;
+  name: string;
+  /** Says what the file held. Keep it with the text: saving needs the version that the text came from. */
+  version: string;
+}
+
+/** Unfinished work a tool tab left behind. Mirrors ToolWork in src/electron/toolWork.ts. */
+export interface ToolWork {
+  id: string;
+  savedAt: number;
+  connectionId: string | null;
+  data: unknown;
 }
 
 /** The MCP server's state for the Agents dialog. Mirrors McpStatusInfo in src/electron/mcp/mcpIpc.ts. */
@@ -207,9 +228,10 @@ export type CommunityToolOpenFileResult = { name: string; content: string } | { 
 
 /** A dyno:// link asked to open a tool. Mirrors DeepLinkRequest in src/electron/deepLink.ts. */
 export interface DeepLinkRequest {
-  toolId: "attribute-explorer";
+  toolId: "attribute-explorer" | "fetchxml-builder" | "fetchxml-tester";
   connectionId: string;
   table: string;
+  view?: { id: string; kind: "system" | "personal" };
 }
 
 export interface DesktopBridge {
@@ -272,9 +294,9 @@ export interface DesktopBridge {
   readCommunityToolStorage(id: string): Promise<Record<string, unknown>>;
   /** Rejects above 1 MB serialized. */
   writeCommunityToolStorage(id: string, data: Record<string, unknown>): Promise<void>;
-  /** Asks for a file and reads it as text. `null` when the user cancels. */
   /** Total size of the tool's folder, for the load log. */
   getCommunityToolBundleSize(id: string): Promise<{ bytes: number; files: number }>;
+  /** Asks for a file and reads it as text. `null` when the user cancels. */
   openFileForCommunityTool(id: string, filters: CommunityToolFileFilter[]): Promise<CommunityToolOpenFileResult | null>;
   /** Asks where to save and writes the text. `false` when the user cancels. */
   saveFileForCommunityTool(id: string, suggestedName: string, content: string): Promise<boolean>;
@@ -303,8 +325,32 @@ export interface DesktopBridge {
   setThemePreference(theme: ThemePreference): Promise<AppSettings>;
   setUsageStatsEnabled(enabled: boolean): Promise<AppSettings>;
   setCrashReportsEnabled(enabled: boolean): Promise<AppSettings>;
+  /** Also starts a new update check. */
+  setBetaUpdatesEnabled(enabled: boolean): Promise<AppSettings>;
   /** Opens a fixed app folder in the file manager. */
   openSettingsFolder(folder: SettingsFolder): Promise<void>;
+  /** Asks for a folder. `null` when the user cancels. */
+  chooseFolder(title: string): Promise<string | null>;
+  /** Asks where to save the text and writes it there. False when the user cancels. */
+  saveTextFile(suggestedName: string, content: string): Promise<boolean>;
+  /** Asks for a file and reads it. `null` when the user cancels. The same file always has the same id. */
+  openTextFile(kind: TextFileKind): Promise<TextFile & { content: string } | null>;
+  /**
+   * Reads a file again that the user picked before, also in an earlier session. `null` when it is gone, an error when it
+   * cannot be read now.
+   */
+  reopenTextFile(id: string): Promise<TextFile & { content: string } | null>;
+  /**
+   * Writes to a file that was opened or saved before, in the encoding it had, and gives back its new version. Refuses
+   * when the file is no longer at `version`, the one this text came from.
+   */
+  writeTextFile(id: string, content: string, version: string): Promise<string>;
+  /** Asks where to save the text, writes it there, and says which file it became. `null` when the user cancels. */
+  saveTextFileAs(kind: TextFileKind, suggestedName: string, content: string): Promise<TextFile | null>;
+  /** What tabs of this tool left behind, newest first. Tools use `useSavedWork` from shared/workspace instead. */
+  listToolWork(toolId: string): Promise<ToolWork[]>;
+  saveToolWork(toolId: string, id: string, connectionId: string | null, data: unknown): Promise<void>;
+  removeToolWork(toolId: string, id: string): Promise<void>;
   /** An agent call needs the user's answer. */
   onMcpApprovalPresent(callback: (request: McpApprovalRequest) => void): () => void;
   /** An approval request was answered elsewhere or gave up; take its dialog down. */
@@ -396,7 +442,17 @@ export const desktopBridge: DesktopBridge = {
   setThemePreference: (theme) => bridge().setThemePreference(theme),
   setUsageStatsEnabled: (enabled) => bridge().setUsageStatsEnabled(enabled),
   setCrashReportsEnabled: (enabled) => bridge().setCrashReportsEnabled(enabled),
+  setBetaUpdatesEnabled: (enabled) => bridge().setBetaUpdatesEnabled(enabled),
   openSettingsFolder: (folder) => bridge().openSettingsFolder(folder),
+  chooseFolder: (title) => bridge().chooseFolder(title),
+  saveTextFile: (suggestedName, content) => bridge().saveTextFile(suggestedName, content),
+  openTextFile: (kind) => bridge().openTextFile(kind),
+  reopenTextFile: (id) => bridge().reopenTextFile(id),
+  writeTextFile: (id, content, version) => bridge().writeTextFile(id, content, version),
+  saveTextFileAs: (kind, suggestedName, content) => bridge().saveTextFileAs(kind, suggestedName, content),
+  listToolWork: (toolId) => bridge().listToolWork(toolId),
+  saveToolWork: (toolId, id, connectionId, data) => bridge().saveToolWork(toolId, id, connectionId, data),
+  removeToolWork: (toolId, id) => bridge().removeToolWork(toolId, id),
   onMcpApprovalPresent: (callback) => bridge().onMcpApprovalPresent(callback),
   onMcpApprovalDismiss: (callback) => bridge().onMcpApprovalDismiss(callback),
   respondMcpApproval: (id, allow) => bridge().respondMcpApproval(id, allow),

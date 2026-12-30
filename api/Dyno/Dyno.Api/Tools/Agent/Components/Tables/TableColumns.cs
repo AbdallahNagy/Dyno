@@ -6,7 +6,11 @@ using Dyno.Api.Tools.Agent.Kernel;
 namespace Dyno.Api.Tools.Agent.Components.Tables;
 
 /// <summary>One difference between a column and its spec, and how to make it on the column's metadata.</summary>
-public sealed record ColumnChange(string Field, string From, string To, Action<AttributeMetadata> Apply, string? BlockedReason = null);
+public sealed record ColumnChange(string Field, string From, string To, Action<AttributeMetadata> Apply, string? BlockedReason = null)
+{
+    /// <summary>Values already stored can be cut, so the user is always asked first.</summary>
+    public bool LosesData { get; init; }
+}
 
 /// <summary>
 /// Column rules for table_apply: how a column type maps to Dataverse metadata, what a new column looks like, and
@@ -316,11 +320,11 @@ public static class TableColumns
         {
             case MemoAttributeMetadata memo:
                 if (column.MaxLength is { } memoLength && memo.MaxLength != memoLength)
-                    changes.Add(new ColumnChange("max length", $"{memo.MaxLength}", $"{memoLength}", a => ((MemoAttributeMetadata)a).MaxLength = memoLength));
+                    changes.Add(new ColumnChange("max length", $"{memo.MaxLength}", $"{memoLength}", a => ((MemoAttributeMetadata)a).MaxLength = memoLength) { LosesData = memoLength < memo.MaxLength });
                 break;
             case StringAttributeMetadata text:
                 if (column.MaxLength is { } length && text.MaxLength != length)
-                    changes.Add(new ColumnChange("max length", $"{text.MaxLength}", $"{length}", a => ((StringAttributeMetadata)a).MaxLength = length));
+                    changes.Add(new ColumnChange("max length", $"{text.MaxLength}", $"{length}", a => ((StringAttributeMetadata)a).MaxLength = length) { LosesData = length < text.MaxLength });
                 if (column.Format is { } format && FormatName(text.FormatName) != FormatName(Format(format)))
                 {
                     changes.Add(new ColumnChange("format", FormatName(text.FormatName), FormatName(Format(format)),

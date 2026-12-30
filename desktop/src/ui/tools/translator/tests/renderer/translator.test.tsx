@@ -24,6 +24,19 @@ import { renderWithProviders } from "../../../../../../test/support/render";
 
 const API = "http://localhost/api";
 
+const contosoSales = {
+  solutionId: "33333333-3333-3333-3333-333333333333",
+  uniqueName: "ContosoSales",
+  friendlyName: "Contoso Sales",
+  version: "3.0.0.0",
+  isManaged: false,
+  publisherName: "Contoso",
+};
+
+function optionNames() {
+  return screen.getAllByRole("option").map((option) => option.textContent);
+}
+
 const connection = legacyConnection("Dev Org", "https://dev.example.test", "online");
 
 const toolBridge = {
@@ -470,7 +483,7 @@ describe("Translator", () => {
     httpServer.use(
       http.get(`${API}/translator/solutions`, () => {
         solutionRequests += 1;
-        return HttpResponse.json({ solutions: solutionsFixture });
+        return HttpResponse.json({ solutions: [...solutionsFixture, contosoSales] });
       }),
     );
     const key = accountTableRows[0]!.key;
@@ -507,8 +520,24 @@ describe("Translator", () => {
     const picker = within(dialog).getByRole("combobox", { name: "Unmanaged solution" });
     fireEvent.blur(picker);
     expect(within(dialog).getByText("Choose a solution.")).toBeInTheDocument();
-    expect(within(picker).queryByRole("option", { name: "Vendor Pack" })).not.toBeInTheDocument();
-    fireEvent.change(picker, { target: { value: "ContosoCore" } });
+
+    // Managed solutions are not offered; typing narrows by display name or unique name.
+    fireEvent.click(picker);
+    expect(optionNames()).toEqual(["Contoso Core 1.0.0.0", "Contoso Sales 3.0.0.0"]);
+    fireEvent.change(picker, { target: { value: "SALES" } });
+    expect(optionNames()).toEqual(["Contoso Sales 3.0.0.0"]);
+    fireEvent.change(picker, { target: { value: "vendor" } });
+    expect(screen.getByText("No solution matches.")).toBeInTheDocument();
+    fireEvent.keyDown(picker, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+    expect(apply).toBeDisabled();
+
+    fireEvent.click(picker);
+    fireEvent.change(picker, { target: { value: "contosocore" } });
+    expect(optionNames()).toEqual(["Contoso Core 1.0.0.0"]);
+    fireEvent.keyDown(picker, { key: "Enter" });
+    expect(picker).toHaveValue("Contoso Core 1.0.0.0");
     expect(apply).toBeEnabled();
     const solutionsBeforeApply = solutionRequests;
     fireEvent.click(apply);

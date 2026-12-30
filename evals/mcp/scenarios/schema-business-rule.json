@@ -1,0 +1,102 @@
+{
+  "id": "schema-business-rule",
+  "description": "A rule in words becomes a business rule on a table.",
+  "suite": "capability",
+  "tags": [
+    "schema",
+    "logic"
+  ],
+  "prompt": "In {target}, in the solution {solution}, add a business rule Eval Rule {Id} to the Eval Project table: when Stage is Active, Budget is required; otherwise it is not. It should apply everywhere, not only on forms, and be active.",
+  "reference": [
+    {
+      "tool": "table_apply",
+      "arguments": {
+        "solution": "{solution}",
+        "table": {
+          "schemaName": "{prefix}_EvalProject"
+        },
+        "businessRules": [
+          {
+            "name": "Eval Rule {Id}",
+            "scope": "entity",
+            "active": true,
+            "branches": [
+              {
+                "when": [
+                  {
+                    "column": "{prefix}_stage",
+                    "operator": "equals",
+                    "value": 100000001
+                  }
+                ],
+                "then": [
+                  {
+                    "action": "require",
+                    "column": "{prefix}_budget"
+                  }
+                ]
+              }
+            ],
+            "otherwise": [
+              {
+                "action": "optional",
+                "column": "{prefix}_budget"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "description": "the rule exists",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalproject"
+      },
+      "path": "result.businessRules[name=Eval Rule {Id}]",
+      "exists": true
+    },
+    {
+      "description": "it is active",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalproject"
+      },
+      "path": "result.businessRules[name=Eval Rule {Id}].active",
+      "equals": true
+    },
+    {
+      "description": "it tests the stage",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalproject"
+      },
+      "path": "result.businessRules[name=Eval Rule {Id}]",
+      "matches": "{prefix}_stage"
+    },
+    {
+      "description": "it sets the budget",
+      "tool": "inspect_schema",
+      "arguments": {
+        "kind": "table",
+        "name": "{prefix}_evalproject"
+      },
+      "path": "result.businessRules[name=Eval Rule {Id}]",
+      "matches": "{prefix}_budget"
+    }
+  ],
+  "cleanup": [
+    {
+      "tool": "remove",
+      "arguments": {
+        "kind": "process",
+        "name": "Eval Rule {Id}"
+      }
+    }
+  ]
+}

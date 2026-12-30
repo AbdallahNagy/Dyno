@@ -63,7 +63,9 @@ internal sealed class RowWorld : IAgentClient
 
     public Guid CoreSolutionId => Table("solution").Single(s => s.GetAttributeValue<string>("uniquename") == "Core").Id;
 
-    public Capabilities Capabilities() => new("9.2", Features, ExportSolutionAsync: false);
+    public bool OnPremises { get; set; }
+
+    public Capabilities Capabilities() => new(OnPremises ? "9.1" : "9.2", Features, ExportSolutionAsync: false, OnPremises);
 
     public PlanContext Context() => new(this, Capabilities(), "https://rows.crm.dynamics.com");
 
@@ -91,8 +93,6 @@ internal sealed class RowWorld : IAgentClient
 
     public List<OrganizationRequest> Writes =>
         Executed.Where(r => !r.RequestName.StartsWith("Retrieve", StringComparison.Ordinal)).ToList();
-
-    // ── IAgentClient ─────────────────────────────────────────────────────────
 
     public Task<OrganizationResponse> ExecuteAsync(OrganizationRequest request, CancellationToken cancellationToken)
     {
@@ -357,8 +357,6 @@ internal sealed class RowWorld : IAgentClient
 
     public Task<string> WebApiAsync(HttpMethod method, string path, string? body, IReadOnlyDictionary<string, string>? headers, CancellationToken cancellationToken) =>
         throw new InvalidOperationException("The kernel never calls the Web API.");
-
-    // ── Rows ─────────────────────────────────────────────────────────────────
 
     private Guid Create(Entity entity)
     {

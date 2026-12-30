@@ -233,12 +233,19 @@
                     "type": "string"
                   },
                   "operator": {
+                    "description": "contains, beginsWith, endsWith and their not forms test text only.",
                     "enum": [
                       "equals",
                       "notEquals",
                       "null",
                       "notNull",
-                      "in"
+                      "in",
+                      "contains",
+                      "notContains",
+                      "beginsWith",
+                      "notBeginsWith",
+                      "endsWith",
+                      "notEndsWith"
                     ]
                   },
                   "value": true,
@@ -264,12 +271,19 @@
                           "type": "string"
                         },
                         "operator": {
+                          "description": "contains, beginsWith, endsWith and their not forms test text only.",
                           "enum": [
                             "equals",
                             "notEquals",
                             "null",
                             "notNull",
-                            "in"
+                            "in",
+                            "contains",
+                            "notContains",
+                            "beginsWith",
+                            "notBeginsWith",
+                            "endsWith",
+                            "notEndsWith"
                           ]
                         },
                         "value": true,
@@ -325,12 +339,19 @@
                           "type": "string"
                         },
                         "operator": {
+                          "description": "contains, beginsWith, endsWith and their not forms test text only.",
                           "enum": [
                             "equals",
                             "notEquals",
                             "null",
                             "notNull",
-                            "in"
+                            "in",
+                            "contains",
+                            "notContains",
+                            "beginsWith",
+                            "notBeginsWith",
+                            "endsWith",
+                            "notEndsWith"
                           ]
                         },
                         "value": true,

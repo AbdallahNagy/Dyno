@@ -20,21 +20,23 @@ public class DataverseClientFactory
         };
 
     /// <summary>
-    /// Creates a ServiceClient authenticated with the user's delegated token.
+    /// A client for work that outlives the request. The token is read on every call, so an online client keeps
+    /// working after the user's token is renewed. On-premises connections have no token.
     /// </summary>
-    /// <param name="accessToken">Bearer token acquired by MSAL in Electron for the D365 environment.</param>
-    /// <param name="environmentUrl">The Dynamics 365 environment URL, e.g. https://yourorg.crm.dynamics.com</param>
-    public IOrganizationServiceAsync2 Create(string accessToken, string environmentUrl) =>
-        CreateOnline(accessToken, environmentUrl);
+    public virtual IOrganizationServiceAsync2 Create(DataverseConnectionContext context, Func<string> currentToken) =>
+        context is OnlineConnectionContext online ? CreateOnline(currentToken, online.EnvironmentUrl) : Create(context);
 
-    public ServiceClient CreateOnline(string accessToken, string environmentUrl)
+    public ServiceClient CreateOnline(string accessToken, string environmentUrl) =>
+        CreateOnline(() => accessToken, environmentUrl);
+
+    private static ServiceClient CreateOnline(Func<string> currentToken, string environmentUrl)
     {
         var serviceUri = NormalizeServiceUri(environmentUrl);
 
         return new ServiceClient(new ConnectionOptions
         {
             AuthenticationType = Microsoft.PowerPlatform.Dataverse.Client.AuthenticationType.ExternalTokenManagement,
-            AccessTokenProviderFunctionAsync = _ => Task.FromResult(accessToken),
+            AccessTokenProviderFunctionAsync = _ => Task.FromResult(currentToken()),
             ServiceUri = serviceUri,
             RequireNewInstance = true,
             SkipDiscovery = true,

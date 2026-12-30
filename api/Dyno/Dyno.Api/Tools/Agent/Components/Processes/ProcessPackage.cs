@@ -53,19 +53,20 @@ public sealed record ProcessDefinition
 /// <summary>
 /// Builds the unmanaged solution file process_apply imports: one process, in a solution of its own made with the
 /// target solution's publisher. A solution import is how the classic designer's own exports move between
-/// environments, and it runs the same way online and on-premises.
+/// environments, and it runs the same way online and on-premises. The file says which of the two it is for: an
+/// on-premises server refuses one marked as online, and its own exports have no ModernFlowType.
 /// </summary>
 public static class ProcessPackage
 {
-    public static byte[] Build(string solutionName, PublisherInfo publisher, string organizationVersion, ProcessDefinition process)
+    public static byte[] Build(string solutionName, PublisherInfo publisher, string organizationVersion, bool onPremises, ProcessDefinition process)
     {
         var fileName = $"/Workflows/{SafeName(process.Name)}-{process.Id.ToString("D").ToUpperInvariant()}.xaml";
         using var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
         {
             Add(zip, "[Content_Types].xml", ContentTypes().ToString(SaveOptions.DisableFormatting));
-            Add(zip, "solution.xml", Solution(solutionName, publisher, organizationVersion, process).ToString(SaveOptions.DisableFormatting));
-            Add(zip, "customizations.xml", Customizations(process, fileName).ToString(SaveOptions.DisableFormatting));
+            Add(zip, "solution.xml", Solution(solutionName, publisher, organizationVersion, onPremises, process).ToString(SaveOptions.DisableFormatting));
+            Add(zip, "customizations.xml", Customizations(process, fileName, onPremises).ToString(SaveOptions.DisableFormatting));
             Add(zip, fileName.TrimStart('/'), process.Xaml);
         }
 
@@ -89,14 +90,14 @@ public static class ProcessPackage
             new XElement(ns + "Default", new XAttribute("Extension", "xaml"), new XAttribute("ContentType", "application/octet-stream")));
     }
 
-    private static XElement Solution(string solutionName, PublisherInfo publisher, string organizationVersion, ProcessDefinition process)
+    private static XElement Solution(string solutionName, PublisherInfo publisher, string organizationVersion, bool onPremises, ProcessDefinition process)
     {
         var version = Version(organizationVersion);
         return new XElement("ImportExportXml",
             new XAttribute("version", version),
             new XAttribute("SolutionPackageVersion", version.Major + "." + version.Minor),
             new XAttribute("languagecode", process.LanguageCode),
-            new XAttribute("generatedBy", "CrmLive"),
+            new XAttribute("generatedBy", onPremises ? "OnPremise" : "CrmLive"),
             new XAttribute(XNamespace.Xmlns + "xsi", Xsi.NamespaceName),
             new XElement("SolutionManifest",
                 new XElement("UniqueName", solutionName),
@@ -129,7 +130,7 @@ public static class ProcessPackage
     private static XElement Names(string name, int languageCode) =>
         new("LocalizedNames", new XElement("LocalizedName", new XAttribute("description", name), new XAttribute("languagecode", languageCode)));
 
-    private static XElement Customizations(ProcessDefinition process, string fileName)
+    private static XElement Customizations(ProcessDefinition process, string fileName, bool onPremises)
     {
         var action = process.Kind == ProcessKind.Action;
         var realtime = !action && process.Mode == ProcessMode.Realtime;
@@ -166,7 +167,7 @@ public static class ProcessPackage
             new XElement("IsCustomizable", "1"),
             new XElement("BusinessProcessType", "0"),
             new XElement("IsCustomProcessingStepAllowedForOtherPublishers", "1"),
-            new XElement("ModernFlowType", "0"),
+            onPremises ? null : new XElement("ModernFlowType", "0"),
             new XElement("PrimaryEntity", process.PrimaryEntity),
             Names(process.Name, process.LanguageCode));
         if (!string.IsNullOrEmpty(process.Description))
