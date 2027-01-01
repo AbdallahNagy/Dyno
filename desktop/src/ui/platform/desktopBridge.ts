@@ -306,7 +306,6 @@ export interface DesktopBridge {
   getMcpStatus(): Promise<McpStatusInfo>;
   /** Turns the MCP server on or off and remembers the choice. */
   setMcpEnabled(enabled: boolean): Promise<McpStatusInfo>;
-  getMcpActivity(limit: number): Promise<McpActivityEntry[]>;
   /** Turns a group of agent tools on or off. */
   setMcpGroup(group: string, enabled: boolean): Promise<McpStatusInfo>;
   /** Turns one agent tool on or off. */
@@ -430,7 +429,6 @@ export const desktopBridge: DesktopBridge = {
   onOpenCommunityTools: (callback) => bridge().onOpenCommunityTools(callback),
   getMcpStatus: () => bridge().getMcpStatus(),
   setMcpEnabled: (enabled) => bridge().setMcpEnabled(enabled),
-  getMcpActivity: (limit) => bridge().getMcpActivity(limit),
   setMcpGroup: (group, enabled) => bridge().setMcpGroup(group, enabled),
   setMcpTool: (name, enabled) => bridge().setMcpTool(name, enabled),
   onOpenAgents: (callback) => bridge().onOpenAgents(callback),

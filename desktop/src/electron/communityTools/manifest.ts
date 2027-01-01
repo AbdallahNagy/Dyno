@@ -1,6 +1,8 @@
 // Validation of a community tool's dyno-tool.json manifest.
 // Pure module with no Electron imports, so it stays unit-testable.
 
+import { FORBIDDEN_MESSAGES } from "./messageEffects.js";
+
 export interface CommunityToolManifest {
   manifestVersion: 1;
   id: string;
@@ -28,9 +30,6 @@ export const MANIFEST_PERMISSIONS: readonly string[] = [
   "metadata:write",
   "files",
 ];
-
-/** Wrapper messages a tool may never run; the broker and the sidecar refuse them too. */
-const FORBIDDEN_MESSAGES: readonly string[] = ["executemultiple", "executetransaction", "executeasync"];
 
 export const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+(-[a-z0-9]+)*$/;
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;

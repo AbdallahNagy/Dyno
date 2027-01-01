@@ -11,8 +11,6 @@ export function ChangeRow({
   usedColumns,
   connectionId,
   entities,
-  showErrors,
-  disabled,
   onChange,
   onRemove,
 }: {
@@ -21,13 +19,11 @@ export function ChangeRow({
   usedColumns: ReadonlySet<string>;
   connectionId: string;
   entities: readonly EntityInfo[];
-  showErrors: boolean;
-  disabled: boolean;
   onChange: (draft: ChangeDraft) => void;
   onRemove: () => void;
 }) {
   const column = columns.find((c) => c.logicalName === draft.column);
-  const error = showErrors ? changeError(draft, columns) : null;
+  const error = changeError(draft, columns);
   const columnError = error === "Choose a column." ? error : null;
   const valueError = columnError ? null : error;
   const actions = actionsFor(column);
@@ -57,13 +53,11 @@ export function ChangeRow({
             options={columnOptions}
             onChange={changeColumn}
             placeholder="Select a column"
-            disabled={disabled}
           />
         </Field>
         <Field label="Action" className="w-40 shrink-0">
           <Select
             value={draft.action}
-            disabled={disabled}
             onChange={(event) => onChange({ ...draft, action: event.target.value as ChangeAction })}
           >
             {actions.map((action) => (
@@ -74,7 +68,7 @@ export function ChangeRow({
           </Select>
         </Field>
         <Tooltip content="Remove">
-          <Button variant="ghost" size="sm" aria-label="Remove change" className="mt-5" disabled={disabled} onClick={onRemove}>
+          <Button variant="ghost" size="sm" aria-label="Remove change" className="mt-5" onClick={onRemove}>
             <X size={14} aria-hidden="true" />
           </Button>
         </Tooltip>
@@ -88,7 +82,6 @@ export function ChangeRow({
           connectionId={connectionId}
           entities={entities}
           error={valueError}
-          disabled={disabled}
           onChange={onChange}
         />
       ) : null}
@@ -101,7 +94,6 @@ export function ChangeRow({
       <label className="flex items-start gap-2 text-sm text-fg">
         <Checkbox
           checked={draft.onlyIfChanged}
-          disabled={disabled}
           onChange={(checked) => onChange({ ...draft, onlyIfChanged: checked })}
           className="mt-0.5"
         />
@@ -121,7 +113,6 @@ function ValueEditor({
   connectionId,
   entities,
   error,
-  disabled,
   onChange,
 }: {
   draft: ChangeDraft;
@@ -130,7 +121,6 @@ function ValueEditor({
   connectionId: string;
   entities: readonly EntityInfo[];
   error: string | null;
-  disabled: boolean;
   onChange: (draft: ChangeDraft) => void;
 }) {
   switch (draft.action) {
@@ -148,7 +138,6 @@ function ValueEditor({
             onChange={(value) => onChange({ ...draft, sourceColumn: value })}
             placeholder="Select a column"
             emptyMessage="No column on this table can be copied into this one."
-            disabled={disabled}
           />
         </Field>
       );
@@ -161,7 +150,6 @@ function ValueEditor({
             onChange={(event) => onChange({ ...draft, template: event.target.value })}
             placeholder="{firstname} {lastname}"
             className="font-mono"
-            disabled={disabled}
           />
         </Field>
       );
@@ -172,7 +160,6 @@ function ValueEditor({
           column={column}
           connectionId={connectionId}
           entities={entities}
-          disabled={disabled}
           onChange={onChange}
         />
       );
@@ -200,20 +187,18 @@ function SetValueEditor({
   column,
   connectionId,
   entities,
-  disabled,
   onChange,
 }: {
   draft: ChangeDraft;
   column: ColumnInfo;
   connectionId: string;
   entities: readonly EntityInfo[];
-  disabled: boolean;
   onChange: (draft: ChangeDraft) => void;
 }) {
   const setText = (text: string) => onChange({ ...draft, text });
   switch (column.kind) {
     case "memo":
-      return <Textarea rows={3} value={draft.text} disabled={disabled} onChange={(e) => setText(e.target.value)} />;
+      return <Textarea rows={3} value={draft.text} onChange={(e) => setText(e.target.value)} />;
     case "integer":
     case "bigint":
     case "decimal":
@@ -223,7 +208,6 @@ function SetValueEditor({
         <Input
           type="number"
           value={draft.text}
-          disabled={disabled}
           step={column.kind === "integer" || column.kind === "bigint" ? 1 : "any"}
           onChange={(e) => setText(e.target.value)}
         />
@@ -233,13 +217,12 @@ function SetValueEditor({
         <Input
           type={dateInputType(column)}
           value={draft.text}
-          disabled={disabled}
           onChange={(e) => setText(e.target.value)}
         />
       );
     case "boolean":
       return (
-        <Select value={draft.text} disabled={disabled} onChange={(e) => setText(e.target.value)}>
+        <Select value={draft.text} onChange={(e) => setText(e.target.value)}>
           <option value="">Select…</option>
           {(column.options ?? []).map((option) => (
             <option key={option.value} value={String(option.value)}>
@@ -255,7 +238,6 @@ function SetValueEditor({
           options={(column.options ?? []).map((o) => ({ value: String(o.value), label: o.label }))}
           onChange={setText}
           placeholder="Select an option"
-          disabled={disabled}
         />
       );
     case "choices":
@@ -265,7 +247,6 @@ function SetValueEditor({
             <label key={option.value} className="flex items-center gap-2 text-sm text-fg">
               <Checkbox
                 checked={draft.choices.includes(option.value)}
-                disabled={disabled}
                 onChange={(checked) =>
                   onChange({
                     ...draft,
@@ -291,6 +272,6 @@ function SetValueEditor({
         />
       );
     default:
-      return <Input value={draft.text} disabled={disabled} onChange={(e) => setText(e.target.value)} />;
+      return <Input value={draft.text} onChange={(e) => setText(e.target.value)} />;
   }
 }

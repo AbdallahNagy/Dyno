@@ -511,7 +511,6 @@ export function useTranslator() {
     selectScope,
     tab,
     setTab,
-    activeTab,
     rows,
     visibleRows,
     gridLoading,
@@ -547,5 +546,3 @@ export function useTranslator() {
     editedCount: drafts.size,
   };
 }
-
-export type TranslatorState = ReturnType<typeof useTranslator>;

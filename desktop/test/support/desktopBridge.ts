@@ -173,7 +173,6 @@ export function createFakeDesktopBridge(overrides: DesktopBridgeOverrides = {}):
     },
     getMcpStatus: async () => offlineMcpStatus,
     setMcpEnabled: async (enabled) => ({ ...offlineMcpStatus, enabled, running: enabled, port: enabled ? 51234 : null }),
-    getMcpActivity: async () => [],
     setMcpGroup: async (group, enabled) => ({
       ...offlineMcpStatus,
       groups: offlineMcpStatus.groups.map((g) => (g.group === group ? { ...g, enabled } : g)),

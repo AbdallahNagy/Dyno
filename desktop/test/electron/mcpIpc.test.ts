@@ -53,7 +53,6 @@ describe("mcp IPC", () => {
     const foreign = { id: 2 };
     await expect(call("mcp-get-status", foreign)).rejects.toThrow(/main window/);
     await expect(call("mcp-set-enabled", foreign, true)).rejects.toThrow(/main window/);
-    await expect(call("mcp-get-activity", foreign, 10)).rejects.toThrow(/main window/);
   });
 
   it("rejects a non-boolean enabled value without changing anything", async () => {
@@ -66,17 +65,6 @@ describe("mcp IPC", () => {
     const { call, mainContents, service } = setup();
     expect(await call("mcp-set-enabled", mainContents, true)).toMatchObject({ enabled: true, running: true });
     expect(service.setEnabled).toHaveBeenCalledWith(true);
-  });
-
-  it.each([0, 501, 1.5, "10", null])("rejects activity limit %j", async (limit) => {
-    const { call, mainContents } = setup();
-    await expect(call("mcp-get-activity", mainContents, limit)).rejects.toThrow(/Limit/);
-  });
-
-  it("reads activity for a valid limit", async () => {
-    const { call, mainContents, service } = setup();
-    await call("mcp-get-activity", mainContents, 20);
-    expect(service.recentActivity).toHaveBeenCalledWith(20);
   });
 });
 

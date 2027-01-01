@@ -13,8 +13,6 @@ export const FILTERING_ATTRIBUTE_MESSAGES = new Set([
   "UpdateMultiple",
 ]);
 
-export const STAGE_PRE_VALIDATION = 10;
-export const STAGE_PRE_OPERATION = 20;
 export const STAGE_POST_OPERATION = 40;
 export const MODE_SYNCHRONOUS = 0;
 export const MODE_ASYNCHRONOUS = 1;
@@ -67,7 +65,7 @@ export function createStepForm(step?: StepDto, pluginTypeId?: string): StepFormS
     impersonatingUserId: step?.impersonatingUserId ?? "",
     description: step?.description ?? "",
     configuration: step?.configuration ?? "",
-    secureConfigurationAction: step ? "keep" : "keep",
+    secureConfigurationAction: "keep",
     secureConfiguration: "",
   };
 }

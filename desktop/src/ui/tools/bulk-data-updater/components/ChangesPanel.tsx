@@ -108,8 +108,6 @@ export function ChangesPanel({
             usedColumns={used}
             connectionId={connectionId}
             entities={entities}
-            showErrors
-            disabled={false}
             onChange={(next) => onChangesChange(changes.map((c) => (c.key === draft.key ? next : c)))}
             onRemove={() => onChangesChange(changes.filter((c) => c.key !== draft.key))}
           />
