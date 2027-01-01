@@ -16,8 +16,6 @@ public sealed class FakeAgentClient : IAgentClient
     public Dictionary<(string Table, Guid Id), Entity> Records { get; } = [];
     public List<Entity> Publishers { get; } = [];
     public List<Entity> Solutions { get; } = [];
-    public List<Entity> SavedQueries { get; } = [];
-    public List<Entity> SystemForms { get; } = [];
     public Dictionary<string, List<Entity>> ByEntity { get; } = new(StringComparer.OrdinalIgnoreCase);
     public int LanguageCode { get; set; } = 1033;
 
@@ -44,10 +42,10 @@ public sealed class FakeAgentClient : IAgentClient
         {
             "publisher" => Publishers,
             "solution" => Solutions.Where(row => Matches(expression, row)).ToList(),
-            "solutioncomponent" => SolutionComponents,
+            "solutioncomponent" => [],
             "organization" => [new Entity("organization") { ["languagecode"] = LanguageCode }],
-            "savedquery" => SavedQueries,
-            "systemform" => SystemForms,
+            "savedquery" => [],
+            "systemform" => [],
             var other when ByEntity.TryGetValue(other, out var found) => found.Where(row => EqualConditionsMatch(expression, row)).ToList(),
             _ => [],
         };
@@ -73,7 +71,6 @@ public sealed class FakeAgentClient : IAgentClient
 
     public List<Entity> Created { get; } = [];
     public List<(string Table, Guid Id)> Deleted { get; } = [];
-    public List<Entity> SolutionComponents { get; } = [];
     public Func<Entity, Guid>? OnCreate { get; set; }
 
     public Task<Guid> CreateAsync(Entity entity, CancellationToken cancellationToken)

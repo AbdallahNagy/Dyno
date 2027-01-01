@@ -17,8 +17,6 @@ public static class RegistrationOptionValues
     public const int ModeAsynchronous = 1;
 
     public const int DeploymentServer = 0;
-    public const int DeploymentOffline = 1;
-    public const int DeploymentBoth = 2;
 
     public const int StateEnabled = 0;
     public const int StateDisabled = 1;

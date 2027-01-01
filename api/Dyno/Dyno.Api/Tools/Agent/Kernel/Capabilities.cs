@@ -84,8 +84,6 @@ public sealed record Capabilities(string Version, IReadOnlySet<string> Tables, b
 public interface ICapabilitiesCache
 {
     Task<Capabilities> GetAsync(string connectionKey, IAgentClient client, bool onPremises, CancellationToken ct);
-
-    void Forget(string connectionKey);
 }
 
 /// <summary>Probes a connection once and keeps the answer for an hour, keyed like the solution layers cache.</summary>
@@ -102,6 +100,4 @@ public sealed class CapabilitiesCache(TimeProvider? time = null, TimeSpan? lifet
         entries[connectionKey] = (time.GetUtcNow(), value);
         return value;
     }
-
-    public void Forget(string connectionKey) => entries.TryRemove(connectionKey, out _);
 }

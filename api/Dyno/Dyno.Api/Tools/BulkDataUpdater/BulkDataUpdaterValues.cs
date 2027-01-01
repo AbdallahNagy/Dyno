@@ -22,8 +22,6 @@ public static partial class BulkDataUpdaterValues
     public static readonly System.DateTime MinDate = new(1753, 1, 1);
     public static readonly System.DateTime MaxDate = new(9999, 12, 31, 23, 59, 59);
 
-    // ---------------------------------------------------------------- set value
-
     /// <summary>Converts a fixed value for "Set value". A missing or empty value is an error; Clear sets null.</summary>
     public static ValueResult FromJson(JsonElement? json, AttributeMetadata column)
     {
@@ -147,8 +145,6 @@ public static partial class BulkDataUpdaterValues
         return ValueResult.Ok(date);
     }
 
-    // ---------------------------------------------------------------- limits
-
     /// <summary>Checks a typed value against the column's limits, so one bad value never fails a whole batch.</summary>
     public static ValueResult Check(object? value, AttributeMetadata column)
     {
@@ -212,8 +208,6 @@ public static partial class BulkDataUpdaterValues
 
     private static bool HasOption(AttributeMetadata column, int value) =>
         BulkDataUpdaterColumns.Options(column)?.Any(o => o.Value == value) ?? true;
-
-    // ---------------------------------------------------------------- copy
 
     /// <summary>
     /// Null when a value can be copied from <paramref name="source"/> into <paramref name="target"/> on the same
@@ -281,8 +275,6 @@ public static partial class BulkDataUpdaterValues
         var other => other,
     };
 
-    // ---------------------------------------------------------------- template
-
     [GeneratedRegex(@"\{([^{}]*)\}")]
     private static partial Regex Placeholder();
 
@@ -326,8 +318,6 @@ public static partial class BulkDataUpdaterValues
             var other => other.ToString() ?? "",
         };
     }
-
-    // ---------------------------------------------------------------- compare
 
     /// <summary>
     /// Typed comparison for "only if changed". Money by amount, lookups by table and id, multi-select as a set,

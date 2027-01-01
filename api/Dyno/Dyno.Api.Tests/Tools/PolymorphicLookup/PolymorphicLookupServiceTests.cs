@@ -12,7 +12,6 @@ namespace Dyno.Api.Tests.Tools.PolymorphicLookup;
 public sealed class FakePolymorphicLookupClient : IPolymorphicLookupClient
 {
     public List<OrganizationRequest> Executed { get; } = [];
-    public List<QueryBase> Queries { get; } = [];
     public List<(int Page, string? Cookie, int Count)> SolutionPages { get; } = [];
 
     public Func<OrganizationRequest, OrganizationResponse>? OnExecute { get; set; }
@@ -27,7 +26,6 @@ public sealed class FakePolymorphicLookupClient : IPolymorphicLookupClient
 
     public Task<EntityCollection> RetrieveMultipleAsync(QueryBase query, CancellationToken cancellationToken)
     {
-        Queries.Add(query);
         if (query is QueryExpression expression && expression.EntityName == "solution")
         {
             SolutionPages.Add((

@@ -40,8 +40,6 @@ public sealed class FakeManyToManyDataverse : IManyToManyClient
 
     public List<AssociateRequest> Associates { get; } = [];
 
-    public List<DisassociateRequest> Disassociates { get; } = [];
-
     public FakeManyToManyDataverse AddTable(string logicalName, string primaryId, string? primaryName, string? displayName = null)
     {
         _tables[logicalName] = new FakeTable(logicalName, primaryId, primaryName, displayName ?? logicalName);
@@ -336,7 +334,6 @@ public sealed class FakeManyToManyDataverse : IManyToManyClient
 
     private OrganizationResponse ApplyDisassociate(DisassociateRequest request)
     {
-        Disassociates.Add(request);
         var schema = request.Relationship.SchemaName;
         var id1 = request.Target.Id;
         var id2 = request.RelatedEntities[0].Id;
