@@ -32,7 +32,6 @@ public sealed class FakeTranslatorClient : ITranslatorClient
     public List<QueryExpression> Queries { get; } = [];
     public List<(IReadOnlyList<LocLabelTarget> Targets, bool IncludeUnpublished)> LocLabelReads { get; } = [];
     public List<(string Table, EntityFilters Filters)> TableReads { get; } = [];
-    public List<string> OptionSetReads { get; } = [];
     public List<IReadOnlyList<OrganizationRequest>> Batches { get; } = [];
     public List<string> Published { get; } = [];
 
@@ -105,7 +104,6 @@ public sealed class FakeTranslatorClient : ITranslatorClient
 
     public Task<OptionSetMetadataBase> RetrieveOptionSetAsync(string name, CancellationToken cancellationToken)
     {
-        OptionSetReads.Add(name);
         var optionSet = OptionSets.FirstOrDefault(item => item.Name == name);
         return optionSet is not null
             ? Task.FromResult(optionSet)

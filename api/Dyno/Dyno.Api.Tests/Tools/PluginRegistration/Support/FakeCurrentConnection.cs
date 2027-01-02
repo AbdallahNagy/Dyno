@@ -6,7 +6,6 @@ namespace Dyno.Api.Tests.Tools.PluginRegistration.Support;
 public sealed class FakeCurrentConnection(DataverseConnectionContext context) : ICurrentConnection
 {
     public DataverseConnectionContext Context { get; } = context;
-    public string EnvironmentUrl => Context.EnvironmentUrl;
 
     public IOrganizationServiceAsync2 CreateClient() =>
         throw new NotSupportedException(

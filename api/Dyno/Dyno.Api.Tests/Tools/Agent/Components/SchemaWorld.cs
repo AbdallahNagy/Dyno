@@ -156,9 +156,6 @@ internal sealed class SchemaWorld
     public StatusOptionMetadata StatusReason(string table, int value) =>
         ((StatusAttributeMetadata)Column(table, "statuscode")).OptionSet.Options.OfType<StatusOptionMetadata>().Single(o => o.Value == value);
 
-    /// <summary>The solution files imported, in order.</summary>
-    public List<byte[]> Imports { get; } = [];
-
     /// <summary>The components added to solutions, in order.</summary>
     public List<AddSolutionComponentRequest> SolutionComponents { get; } = [];
 
@@ -389,7 +386,6 @@ internal sealed class SchemaWorld
     /// <summary>Imports the transitions and the enforcement flag of each table in the file, as an import job that succeeds.</summary>
     private OrganizationResponse Import(ImportSolutionRequest import)
     {
-        Imports.Add(import.CustomizationFile);
         using var zip = new ZipArchive(new MemoryStream(import.CustomizationFile), ZipArchiveMode.Read);
         using var stream = zip.GetEntry("customizations.xml")!.Open();
         foreach (var entity in XDocument.Load(stream).Descendants("entity"))
