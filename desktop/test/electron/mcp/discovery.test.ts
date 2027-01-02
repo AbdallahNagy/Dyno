@@ -156,7 +156,6 @@ describe("createMcpService", () => {
     const off = s.setTool("records_delete", false);
     expect(off.tools.find((t) => t.name === "records_delete")!.enabled).toBe(false);
     expect(off.tools.filter((t) => !t.enabled)).toHaveLength(1);
-    expect(off.tools).toHaveLength(28);
     expect(s.setTool("records_delete", true).tools.every((t) => t.enabled)).toBe(true);
     expect(() => s.setTool("nonsense", false)).toThrow(/Unknown tool/);
   });

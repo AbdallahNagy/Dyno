@@ -41,7 +41,7 @@ const project = {
 };
 
 describe("the first release tool set", () => {
-  it("is 28 tools in their Settings groups, within the tool budget", () => {
+  it("lists the tools in their Settings groups, within the tool budget", () => {
     expect(measureToolBudget(AGENT_TOOLS).problems).toEqual([]);
     expect(registry.tools().map((t) => [t.name, t.group, t.effect])).toEqual([
       ["connections_list", "connections", "read"],

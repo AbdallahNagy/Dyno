@@ -5,7 +5,6 @@ import { AGENT_TOOL_GROUPS, type AgentTool, type AgentToolGroup } from "./types.
 
 const NAME_PATTERN = /^[a-z0-9_]{1,64}$/;
 const EFFECT_MARKERS = ["Read-only.", "Changes the environment.", "Destructive:"];
-const MAX_DESCRIPTION = 400;
 
 /** How Settings groups a tool: the effect class its description states. Per-call tools can ask for more on a given call. */
 export type AgentToolEffectLabel = EffectClass;
@@ -63,9 +62,6 @@ export function createAgentToolRegistry(tools: AgentTool[], options: RegistryOpt
   for (const tool of tools) {
     if (!NAME_PATTERN.test(tool.name)) throw new Error(`Invalid agent tool name "${tool.name}"`);
     if (byName.has(tool.name)) throw new Error(`Duplicate agent tool name "${tool.name}"`);
-    if (tool.description.length > MAX_DESCRIPTION) {
-      throw new Error(`Description of "${tool.name}" is longer than ${MAX_DESCRIPTION} characters`);
-    }
     if (!EFFECT_MARKERS.some((marker) => tool.description.includes(marker))) {
       throw new Error(`Description of "${tool.name}" must state its effect class`);
     }

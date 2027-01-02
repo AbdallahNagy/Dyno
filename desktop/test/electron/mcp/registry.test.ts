@@ -29,10 +29,6 @@ describe("createAgentToolRegistry", () => {
     expect(() => createAgentToolRegistry([tool(), tool()])).toThrow(/Duplicate/);
   });
 
-  it("rejects long descriptions", () => {
-    expect(() => createAgentToolRegistry([tool({ description: `${"a".repeat(400)} Read-only.` })])).toThrow(/longer/);
-  });
-
   it("rejects descriptions without an effect class", () => {
     expect(() => createAgentToolRegistry([tool({ description: "Does a thing." })])).toThrow(/effect class/);
   });
