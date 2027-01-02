@@ -210,7 +210,7 @@ export function PreviewModal({
           disabled={page <= 1 || preview.isLoading}
           className="text-xs text-fg-muted hover:text-fg-strong disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          ← Previous
+          Previous
         </button>
         <span className="text-xs text-fg-muted">Page {page}</span>
         <button
@@ -219,7 +219,7 @@ export function PreviewModal({
           disabled={!preview.data?.moreRecords || preview.isLoading}
           className="text-xs text-fg-muted hover:text-fg-strong disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          Next →
+          Next
         </button>
       </div>
     </Modal>

@@ -169,11 +169,11 @@ describe("Data Migration", () => {
     await waitFor(() => expect(sourceSelect).toHaveValue(sourceConnection.id));
     await addTarget("Migration Target");
     await selectAccountName();
-    fireEvent.click(screen.getByRole("button", { name: "▶ Migrate to Migration Target" }));
+    fireEvent.click(screen.getByRole("button", { name: "Migrate to Migration Target" }));
 
     await waitFor(() =>
       expect(screen.getByRole("status", { name: "tool statuses" })).toHaveTextContent(
-        "✓ account → Migration Target: 1 created · 0 updated",
+        "account to Migration Target: 1 created · 0 updated",
       ),
     );
     expect(requests).toEqual([
@@ -235,7 +235,7 @@ describe("Data Migration", () => {
     expect(nameBox).not.toBeChecked();
 
     fireEvent.click(selectAll);
-    fireEvent.click(screen.getByRole("button", { name: "▶ Migrate to Migration Target" }));
+    fireEvent.click(screen.getByRole("button", { name: "Migrate to Migration Target" }));
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0].body).toMatchObject({ attributes: ["accountid", "name"] });
   });
@@ -247,7 +247,7 @@ describe("Data Migration", () => {
     await addTarget("Migration Target");
     await addTarget("Migration UAT");
     await selectAccountName();
-    fireEvent.click(screen.getByRole("button", { name: "▶ Migrate to Migration Target" }));
+    fireEvent.click(screen.getByRole("button", { name: "Migrate to Migration Target" }));
 
     const banner = await screen.findByText("account migrated to Migration Target");
     expect(banner.closest("[data-tone]")).toHaveAttribute("data-tone", "ok");
@@ -259,12 +259,12 @@ describe("Data Migration", () => {
     );
 
     expect(within(banner.closest("[data-tone]") as HTMLElement).queryByRole("button")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "▶ Migrate to Migration UAT" }));
+    fireEvent.click(screen.getByRole("button", { name: "Migrate to Migration UAT" }));
 
     await screen.findByText("account migrated to Migration UAT");
     expect(screen.getByText(/1 failed\. Open Migration UAT above to see why\./)).toBeVisible();
     expect(screen.getByRole("button", { name: "Migration UAT, Migrated with errors" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "▶ All targets migrated" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "All targets migrated" })).toBeDisabled();
     expect(requests.map((r) => r.target)).toEqual([targetConnection.envUrl, uatConnection.envUrl]);
     expect(requests[1].body).toEqual(requests[0].body);
     expect(requests[1].source).toBe(sourceConnection.envUrl);
@@ -285,14 +285,14 @@ describe("Data Migration", () => {
     await addTarget("Migration Target");
     await addTarget("Migration UAT");
     await selectAccountName();
-    fireEvent.click(screen.getByRole("button", { name: "▶ Migrate to Migration Target" }));
+    fireEvent.click(screen.getByRole("button", { name: "Migrate to Migration Target" }));
     await screen.findByText("account migrated to Migration Target");
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Create" }));
 
     expect(screen.queryByText("account migrated to Migration Target")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Migration Target, Next" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "▶ Migrate to Migration Target" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Migrate to Migration Target" })).toBeEnabled();
   });
 
   it("previews action, id, and name for each record with the total to migrate", async () => {
@@ -459,7 +459,7 @@ describe("Data Migration", () => {
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: "▶ Migrate to Migration Target" }));
+    fireEvent.click(screen.getByRole("button", { name: "Migrate to Migration Target" }));
 
     const confirm = await screen.findByRole("dialog", { name: "Delete records in Migration Target?" });
     expect(await within(confirm).findByText("2 records will be deleted")).toBeVisible();
@@ -507,7 +507,7 @@ describe("Data Migration", () => {
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: "▶ Migrate to Migration Target" }));
+    fireEvent.click(screen.getByRole("button", { name: "Migrate to Migration Target" }));
 
     const confirm = await screen.findByRole("dialog", { name: "Delete records in Migration Target?" });
     expect(await within(confirm).findByText("The source returned no records")).toBeVisible();

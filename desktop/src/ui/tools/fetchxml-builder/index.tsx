@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { usePrimaryAction } from "../../shared/keyboard";
+import { useToolStatus } from "../../shared/status";
 import { Button, Combobox, Field, Spinner, ToastProvider, ToolSurface, useToast, type ComboboxOption } from "../../shared/ui";
 import type { EntityInfo } from "../../shared/contracts/dataverse";
 import { useConnections, useTabConnection } from "../../shared/connections";
@@ -22,6 +23,7 @@ import { knownColumns } from "./model/columns";
 import { planConnectionSwitch } from "./model/connectionSwitch";
 import { parseViewFilters } from "./model/viewFilters";
 import { buildFetchXml } from "./model/fetchxml";
+import { formatFetchResultSummary } from "./model/resultSummary";
 import { validateTree } from "./model/validation";
 
 type RightView = "results" | "fetchxml";
@@ -300,10 +302,20 @@ function FetchXmlBuilderPage() {
     run: () => handleRun(1),
   });
   const resultData: FetchResult | null = result ?? null;
+  useToolStatus(
+    isPending
+      ? "Running FetchXML…"
+      : resultData
+        ? formatFetchResultSummary({
+            fetchedCount: resultData.records.length,
+            totalEstimate: resultData.totalEstimate,
+          })
+        : null,
+  );
 
   return (
     <FetchXmlBuilderProvider connectionId={connectionId || null} tables={tables ?? []}>
-      <ToolSurface className="gap-4">
+      <ToolSurface bleed className="gap-4">
       {/* Top bar */}
       <div className="flex items-end gap-4 flex-wrap">
         <div className="ml-auto flex items-center gap-2">

@@ -288,15 +288,17 @@ describe("shared connections", () => {
     const getActiveConnectionId = vi.fn(async () => null);
     renderWithProviders(
       <ConnectionsProvider>
-        <ToolHost
-          tab={{
-            id: "fetchxml-builder-load",
-            toolId: "fetchxml-builder",
-            title: "FetchXML Builder",
-            connectionId: null,
-          }}
-          definition={TOOL_REGISTRY["fetchxml-builder"]}
-        />
+        <StatusBarProvider>
+          <ToolHost
+            tab={{
+              id: "fetchxml-builder-load",
+              toolId: "fetchxml-builder",
+              title: "FetchXML Builder",
+              connectionId: null,
+            }}
+            definition={TOOL_REGISTRY["fetchxml-builder"]}
+          />
+        </StatusBarProvider>
       </ConnectionsProvider>,
       { bridgeOverrides: { getActiveConnectionId, listConnections } },
     );

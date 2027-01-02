@@ -1,4 +1,6 @@
+import { CircleCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Spinner } from "../../../shared/ui";
 import type { MigrationJobStatus } from "../api/useMigrationJob";
 import { createdUpdatedSummary } from "../model/recordAction";
 
@@ -27,21 +29,28 @@ export function MigrationStatusItem({
   }, [open]);
 
   const running = job.status === "queued" || job.status === "running";
-  const subject = `${entityLogicalName} → ${targetName}`;
+  const subject = `${entityLogicalName} to ${targetName}`;
   const counts = createdUpdatedSummary(job);
   const label = running
-    ? `⟳ ${subject} ${job.processed}/${job.total || "?"} · ${counts} · ${job.failed} failed`
+    ? `${subject} ${job.processed}/${job.total || "?"} · ${counts} · ${job.failed} failed`
     : job.failed > 0
-      ? `⚠ ${subject}: ${counts} · ${job.failed} failed`
-      : `✓ ${subject}: ${counts}`;
+      ? `${subject}: ${counts} · ${job.failed} failed`
+      : `${subject}: ${counts}`;
 
   return (
     <div className="relative" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="hover:bg-accent-fg/15 px-1 rounded cursor-pointer"
+        className="inline-flex items-center gap-1 hover:bg-accent-fg/15 px-1 rounded cursor-pointer"
       >
+        {running ? (
+          <Spinner size={12} />
+        ) : job.failed > 0 ? (
+          <TriangleAlert size={12} className="text-warn shrink-0" aria-hidden="true" />
+        ) : (
+          <CircleCheck size={12} className="text-ok shrink-0" aria-hidden="true" />
+        )}
         {label}
       </button>
 

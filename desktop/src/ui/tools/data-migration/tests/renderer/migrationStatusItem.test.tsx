@@ -31,7 +31,7 @@ describe("MigrationStatusItem", () => {
       </div>,
     );
 
-    const statusButton = screen.getByRole("button", { name: /account → Contoso · QC.*1 failed/i });
+    const statusButton = screen.getByRole("button", { name: /account to Contoso · QC.*1 failed/i });
     fireEvent.click(statusButton);
 
     expect(statusButton.nextElementSibling).toHaveStyle({ userSelect: "text" });
@@ -60,7 +60,7 @@ describe("MigrationStatusItem", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: "✓ account → Contoso · QC: 3 created · 2 updated" }),
+      screen.getByRole("button", { name: "account to Contoso · QC: 3 created · 2 updated" }),
     ).toBeVisible();
   });
 
@@ -86,7 +86,7 @@ describe("MigrationStatusItem", () => {
 
     expect(
       screen.getByRole("button", {
-        name: "⟳ account → Contoso · QC 4/10 · 1 created · 2 updated · 1 failed",
+        name: "account to Contoso · QC 4/10 · 1 created · 2 updated · 1 failed",
       }),
     ).toBeVisible();
   });

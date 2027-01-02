@@ -199,11 +199,11 @@ export function ResultsGrid({
       {/* Paging */}
       <div className="flex items-center gap-2">
         <Button variant="ghost" className="text-xs py-0.5 px-2" onClick={() => onPageChange(page - 1)} disabled={page <= 1}>
-          ← Prev
+          Prev
         </Button>
         <span className="text-xs text-fg-muted">Page {page}</span>
         <Button variant="ghost" className="text-xs py-0.5 px-2" onClick={() => onPageChange(page + 1)} disabled={!result.moreRecords}>
-          Next →
+          Next
         </Button>
         <span className="text-xs text-fg-muted ml-auto">{PAGE_SIZE} per page</span>
       </div>

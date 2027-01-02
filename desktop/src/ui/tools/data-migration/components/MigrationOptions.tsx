@@ -1,3 +1,4 @@
+import { Circle, Play } from "lucide-react";
 import { Button, Checkbox, Spinner } from "../../../shared/ui";
 
 interface MigrationOptionsProps {
@@ -62,7 +63,8 @@ export function MigrationOptions({
           onClick={onOpenFilter}
           disabled={filterDisabled}
         >
-          Filter{hasFilter && <span className="ml-1 text-accent-text">●</span>}
+          Filter
+          {hasFilter ? <Circle size={8} className="ml-1 fill-current text-accent-text" aria-hidden="true" /> : null}
         </Button>
         <Button
           variant="secondary"
@@ -78,7 +80,10 @@ export function MigrationOptions({
               &nbsp;Starting…
             </>
           ) : (
-            <>▶ {startLabel}</>
+            <>
+              <Play size={14} aria-hidden="true" className="fill-current" />
+              {startLabel}
+            </>
           )}
         </Button>
       </div>
