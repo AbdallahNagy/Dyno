@@ -47,8 +47,6 @@ public sealed class WebResourcePlanner : IComponentPlanner<WebResourceApplySpec>
 {
     public const string Family = "webresource";
 
-    public const int MaxFiles = 200;
-
     private const int DefaultMaxBytes = 5 * 1024 * 1024;
 
     /// <summary>webresourcetype by extension.</summary>
@@ -79,7 +77,6 @@ public sealed class WebResourcePlanner : IComponentPlanner<WebResourceApplySpec>
 
         var files = Collect(spec, basePath);
         if (files.Count == 0) throw Invalid("Give files or folder with at least one file of a known type.");
-        if (files.Count > MaxFiles) throw Invalid($"At most {MaxFiles} web resources per call; this call has {files.Count}. Split the folder.");
         var duplicate = files.GroupBy(f => f.Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
         if (duplicate is not null) throw Invalid($"Two files would both be the web resource {duplicate.Key}.");
 

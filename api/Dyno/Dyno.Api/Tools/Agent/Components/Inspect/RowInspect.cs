@@ -28,7 +28,7 @@ public sealed class InspectBody
 internal static class RowInspect
 {
     public const int DefaultTop = 100;
-    public const int MaxTop = 500;
+    public const int MaxTop = 5000;
 
     public static int Top(int? top) => top is null ? DefaultTop : Math.Clamp(top.Value, 1, MaxTop);
 
