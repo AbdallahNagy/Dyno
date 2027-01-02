@@ -73,24 +73,6 @@ test.each([
   expect(xml).toBe(`<fetch><entity name="account"><filter type="and"><condition attribute="name" operator="${operator === "not-like" ? "not-like" : "like"}" value="${expectedValue}" /></filter></entity></fetch>`);
 });
 
-test("renders one-hop many-to-one related field conditions as link-entity filters", () => {
-  const xml = buildFetchXml(
-    "contact",
-    group([condition("c1", { kind: "related", path: accountPath, field: "name" }, "like", "Contoso")]),
-  );
-
-  expect(xml).toBe('<fetch><entity name="contact"><link-entity name="account" from="accountid" to="parentcustomerid" alias="rel_parentcustomerid_account" link-type="inner"><filter type="and"><condition attribute="name" operator="like" value="%Contoso%" /></filter></link-entity></entity></fetch>');
-});
-
-test("renders one-to-many child relationship filters with child join direction", () => {
-  const xml = buildFetchXml(
-    "account",
-    group([condition("c1", { kind: "related", path: contactChildPath, field: "statecode" }, "eq", "0")]),
-  );
-
-  expect(xml).toBe('<fetch><entity name="account"><link-entity name="contact" from="parentcustomerid" to="accountid" alias="rel_contact_parentcustomerid" link-type="inner"><filter type="and"><condition attribute="statecode" operator="eq" value="0" /></filter></link-entity></entity></fetch>');
-});
-
 test("creates deterministic path segments from relationship schema names", () => {
   const segment = fetchxmlModel.createRelationshipPathSegment(
     {
@@ -137,41 +119,6 @@ test("creates unique aliases for the same relationship reached through different
   const second = fetchxmlModel.createRelationshipPathSegment(relationship, contactChildPath);
 
   expect(first.alias).not.toBe(second.alias);
-});
-
-test("renders relationship filters nested three levels deep", () => {
-  const threeHopPath = [
-    accountPath[0],
-    {
-      relationshipSchemaName: "account_primary_contact",
-      relationshipType: "many-to-one",
-      sourceEntity: "account",
-      targetEntity: "contact",
-      sourceAttribute: "primarycontactid",
-      targetAttribute: "contactid",
-      linkFromAttribute: "contactid",
-      linkToAttribute: "primarycontactid",
-      alias: "rel_1_account_primary_contact",
-    },
-    {
-      relationshipSchemaName: "contact_parent_contact",
-      relationshipType: "many-to-one",
-      sourceEntity: "contact",
-      targetEntity: "contact",
-      sourceAttribute: "parentcontactid",
-      targetAttribute: "contactid",
-      linkFromAttribute: "contactid",
-      linkToAttribute: "parentcontactid",
-      alias: "rel_2_contact_parent_contact",
-    },
-  ];
-
-  const xml = buildFetchXml(
-    "contact",
-    group([condition("c1", { kind: "related", path: threeHopPath, field: "lastname" }, "eq", "Smith")]),
-  );
-
-  expect(xml).toBe('<fetch><entity name="contact"><link-entity name="account" from="accountid" to="parentcustomerid" alias="rel_parentcustomerid_account" link-type="inner"><link-entity name="contact" from="contactid" to="primarycontactid" alias="rel_1_account_primary_contact" link-type="inner"><link-entity name="contact" from="contactid" to="parentcontactid" alias="rel_2_contact_parent_contact" link-type="inner"><filter type="and"><condition attribute="lastname" operator="eq" value="Smith" /></filter></link-entity></link-entity></link-entity></entity></fetch>');
 });
 
 test("renders an explicit relationship scope with local field conditions", () => {
@@ -294,48 +241,3 @@ test("rejects relationship scopes nested anywhere inside OR groups", () => {
   ]);
 });
 
-test("shares one link-entity for multiple conditions on the same relationship path", () => {
-  const xml = buildFetchXml(
-    "contact",
-    group([
-      condition("c1", { kind: "related", path: accountPath, field: "name" }, "like", "Contoso"),
-      condition("c2", { kind: "related", path: accountPath, field: "accountnumber" }, "eq", "123"),
-    ]),
-  );
-
-  expect(xml).toBe('<fetch><entity name="contact"><link-entity name="account" from="accountid" to="parentcustomerid" alias="rel_parentcustomerid_account" link-type="inner"><filter type="and"><condition attribute="name" operator="like" value="%Contoso%" /><condition attribute="accountnumber" operator="eq" value="123" /></filter></link-entity></entity></fetch>');
-});
-
-test("preserves OR groups when all related conditions use the same path", () => {
-  const xml = buildFetchXml(
-    "contact",
-    group(
-      [
-        condition("c1", { kind: "related", path: accountPath, field: "name" }, "like", "Contoso"),
-        condition("c2", { kind: "related", path: accountPath, field: "accountnumber" }, "eq", "123"),
-      ],
-      "or",
-    ),
-  );
-
-  expect(xml).toBe('<fetch><entity name="contact"><link-entity name="account" from="accountid" to="parentcustomerid" alias="rel_parentcustomerid_account" link-type="inner"><filter type="or"><condition attribute="name" operator="like" value="%Contoso%" /><condition attribute="accountnumber" operator="eq" value="123" /></filter></link-entity></entity></fetch>');
-});
-
-test("rejects OR groups that mix root and related scopes", () => {
-  const errors = validateTree(
-    group(
-      [
-        condition("c1", { kind: "root", field: "lastname" }, "eq", "Smith"),
-        condition("c2", { kind: "related", path: accountPath, field: "name" }, "like", "Contoso"),
-      ],
-      "or",
-    ),
-  );
-
-  expect(errors).toEqual([
-    {
-      nodeId: "root",
-      message: "OR groups can only combine conditions from the same table path.",
-    },
-  ]);
-});

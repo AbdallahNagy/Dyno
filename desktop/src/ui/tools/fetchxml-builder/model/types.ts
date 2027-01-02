@@ -125,17 +125,10 @@ export type RelativeCountOperator =
   | "olderthan-x-months"
   | "olderthan-x-years";
 
-export type FieldReference =
-  | {
-      kind: "root";
-      field: string;
-    }
-  | {
-      kind: "related";
-      path: RelationshipPathSegment[];
-      field: string;
-      fieldMetadata?: FieldMetadata;
-    };
+export type FieldReference = {
+  kind: "root";
+  field: string;
+};
 
 export interface RelationshipPathSegment {
   relationshipSchemaName: string;
