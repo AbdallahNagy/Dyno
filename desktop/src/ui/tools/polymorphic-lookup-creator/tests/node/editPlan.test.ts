@@ -6,7 +6,7 @@ import {
   presetCascade,
   referentialCascade,
 } from "../../model/cascade";
-import { buildEditPlan, canCreateLookup, editOperationOrder } from "../../model/editPlan";
+import { buildEditPlan, canCreateLookup } from "../../model/editPlan";
 import { suggestSchemaFragment } from "../../model/schemaName";
 import type { RelationshipDraft } from "../../model/types";
 
@@ -65,7 +65,6 @@ describe("polymorphic lookup edit plan", () => {
     expect(result.plan?.adds.map((item) => item.referencedLogicalName)).toEqual(["lead"]);
     expect(result.plan?.deletes.map((item) => item.referencedLogicalName)).toEqual(["contact"]);
     expect(result.plan?.updates.map((item) => item.referencedLogicalName)).toEqual(["account"]);
-    expect(result.plan ? editOperationOrder(result.plan) : []).toEqual(["add", "delete", "update"]);
   });
 
   it("offers the plugin cascade behaviors and custom actions", () => {

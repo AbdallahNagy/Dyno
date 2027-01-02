@@ -2,9 +2,8 @@ import tableSpec from "../schemas/table_apply.input.json" with { type: "json" };
 import { dataverseResult } from "../results.js";
 import type { AgentTool } from "../types.js";
 import { applyTool } from "./applyTool.js";
-import { AGENT_API, bodyOf, connectionProp } from "./common.js";
+import { AGENT_API, bodyOf, connectionProp, str } from "./common.js";
 
-const str = (value: unknown) => String(value);
 const tableOf = (args: Record<string, unknown>) => str((args.table as { schemaName?: unknown } | undefined)?.schemaName ?? "").toLowerCase();
 
 /** table_apply: one table and everything on it, from a spec. The plan decides the effect. */

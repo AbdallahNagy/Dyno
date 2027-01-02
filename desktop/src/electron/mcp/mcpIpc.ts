@@ -78,12 +78,4 @@ export function registerMcpIpc({ ipcMain, service, getMainWindow, connector }: M
     assertMainWindow(event);
     return service.pendingApproval();
   });
-
-  ipcMain.handle("mcp-get-activity", async (event, limit: unknown) => {
-    assertMainWindow(event);
-    if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 500) {
-      throw new Error("Limit must be a whole number from 1 to 500");
-    }
-    return service.recentActivity(limit);
-  });
 }

@@ -163,14 +163,6 @@ export function canCreateLookup(input: {
   return new Set(input.referencedLogicalNames).size === input.referencedLogicalNames.length;
 }
 
-export function editOperationOrder(plan: EditPlan): Array<"add" | "delete" | "update"> {
-  return [
-    ...plan.adds.map(() => "add" as const),
-    ...plan.deletes.map(() => "delete" as const),
-    ...plan.updates.map(() => "update" as const),
-  ];
-}
-
 export function lookupSignature(entity: PolymorphicEntity, lookup: LookupColumn): string {
   const relationships = entity.manyToOne
     .filter((item) => item.referencingAttribute === lookup.logicalName)

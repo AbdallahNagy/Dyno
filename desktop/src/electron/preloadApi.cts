@@ -129,7 +129,6 @@ export function createPreloadApi(ipcRenderer: PreloadIpcRenderer, argv: readonly
     },
     getMcpStatus: () => ipcRenderer.invoke("mcp-get-status"),
     setMcpEnabled: (enabled: boolean) => ipcRenderer.invoke("mcp-set-enabled", enabled),
-    getMcpActivity: (limit: number) => ipcRenderer.invoke("mcp-get-activity", limit),
     setMcpGroup: (group: string, enabled: boolean) => ipcRenderer.invoke("mcp-set-group", group, enabled),
     setMcpTool: (name: string, enabled: boolean) => ipcRenderer.invoke("mcp-set-tool", name, enabled),
     onMcpApprovalPresent: (callback: (request: any) => void) => {

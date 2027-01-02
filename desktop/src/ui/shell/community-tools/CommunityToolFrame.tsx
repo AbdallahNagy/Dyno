@@ -5,9 +5,8 @@ import { desktopBridge, type LoadedCommunityTool } from "../../platform/desktopB
 import { useConnection, useOpenInBrowser, useTabConnection } from "../../shared/connections";
 import { useToolStatus } from "../../shared/status";
 import { Button, EmptyState, Modal, ToastProvider, useToast } from "../../shared/ui";
+import { useIsShownTab } from "../../shared/workspace";
 import { ShellShortcutDispatchContext } from "../keyboard/useShellShortcuts";
-import { TabProviderContext } from "../tabs/TabProviderContext";
-import { useToolRuntime } from "../tool-runtime/useToolRuntime";
 import { createBroker } from "./broker";
 import { connectionSnapshot, createHostServices } from "./hostServices";
 import { CommunityToolsContext } from "./CommunityToolsContext";
@@ -67,10 +66,7 @@ function ManifestFrame({
   const toast = useToast();
   const openInBrowser = useOpenInBrowser();
   const shellDispatch = useContext(ShellShortcutDispatchContext);
-  const { instanceId } = useToolRuntime();
-  // Outside a tab provider there is no other tab to be hidden behind.
-  const tabs = useContext(TabProviderContext);
-  const isActiveTab = tabs === undefined || tabs.activeTabId === instanceId;
+  const isActiveTab = useIsShownTab();
 
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
