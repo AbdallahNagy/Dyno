@@ -73,7 +73,7 @@ public sealed record TableDescription(
 public sealed class SchemaInspector(IAgentClient client)
 {
     public const int DefaultTop = 100;
-    public const int MaxTop = 500;
+    public const int MaxTop = 5000;
 
     public static readonly string[] Kinds = ["table", "column", "relationship", "key", "choice", "role"];
 

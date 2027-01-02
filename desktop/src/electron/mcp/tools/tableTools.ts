@@ -35,7 +35,7 @@ export const inspectSchema: AgentTool = {
       name: { type: "string", minLength: 1, description: "Describe the one with this name (logical name; schema name for relationships and keys). Without it, list." },
       table: { type: "string", pattern: "^[a-z_][a-z0-9_]*$", description: "Table logical name, for column, relationship and key." },
       filter: { type: "string", description: "When listing: only names or display names that contain this text." },
-      top: { type: "integer", minimum: 1, maximum: 500, description: "When listing: at most this many. Default 100." },
+      top: { type: "integer", minimum: 1, maximum: 5000, description: "When listing: at most this many. Default 100." },
       connection: connectionProp,
     },
     required: ["kind"],

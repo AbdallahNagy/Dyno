@@ -37,7 +37,6 @@ const API_VERSION = "api-version=2016-11-01";
 const CONNECTOR_NAME = /^[A-Za-z0-9_-]{1,128}$/;
 const HTTP_METHODS = ["get", "put", "post", "delete", "patch", "head", "options"];
 const CACHE_MS = 30 * 60 * 1000;
-const MAX_LIST = 200;
 
 /** Connector definitions are large and rarely change, so they are kept per environment for half an hour. */
 const definitions = new Map<string, { at: number; value: ConnectorDefinition }>();
@@ -254,7 +253,7 @@ export const connectorInspect: AgentTool = {
         return { name: text(obj(item).name), displayName: text(p.displayName), tier: text(p.tier), custom: p.isCustomApi === true, publisher: text(p.publisher) };
       });
       const found = all.filter((c) => matches(filter, c.name, c.displayName));
-      return dataverseResult(`${found.length} connector(s).`, { connectors: found.slice(0, MAX_LIST), truncated: found.length > MAX_LIST }, conn.displayName);
+      return dataverseResult(`${found.length} connector(s).`, { connectors: found, truncated: false }, conn.displayName);
     }
 
     const name = connectorName(args.connector);
@@ -268,7 +267,7 @@ export const connectorInspect: AgentTool = {
         .filter((entry) => !args.kind || (args.kind === "trigger") === (operationKind(entry.operation) !== "action"))
         .filter((entry) => matches(filter, entry.id, text(entry.operation.summary), text(entry.operation.description)))
         .map(summaryOf);
-      return dataverseResult(`${found.length} operation(s) of ${connector.name}.`, { connector: connector.name, displayName: connector.displayName, operations: found.slice(0, MAX_LIST), truncated: found.length > MAX_LIST }, conn.displayName);
+      return dataverseResult(`${found.length} operation(s) of ${connector.name}.`, { connector: connector.name, displayName: connector.displayName, operations: found, truncated: false }, conn.displayName);
     }
 
     const operationId = typeof args.operation === "string" ? args.operation.trim() : "";
