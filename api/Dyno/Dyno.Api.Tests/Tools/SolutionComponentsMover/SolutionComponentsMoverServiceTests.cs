@@ -196,7 +196,7 @@ public sealed class SolutionComponentsMoverServiceTests
             ComponentTypes = empty == "types" ? [] : [1],
         };
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(body, CancellationToken.None);
+        var result = await new SolutionComponentsMoverService(fake).PrepareAsync(body, CancellationToken.None);
 
         Assert.Null(result.Value);
         Assert.Equal(400, result.Problem!.Status);
@@ -211,7 +211,7 @@ public sealed class SolutionComponentsMoverServiceTests
             Solution(SourceId, "alpha", "Alpha", "Contoso", false),
             Solution(ManagedId, "managed", "Managed", "Contoso", true));
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(
+        var result = await new SolutionComponentsMoverService(fake).PrepareAsync(
             CopyBody([SourceId], [ManagedId]),
             CancellationToken.None);
 
@@ -227,7 +227,7 @@ public sealed class SolutionComponentsMoverServiceTests
     {
         var fake = SolutionsFake(Solution(SourceId, "alpha", "Alpha", "Contoso", false));
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(
+        var result = await new SolutionComponentsMoverService(fake).PrepareAsync(
             CopyBody([SourceId], [TargetId]),
             CancellationToken.None);
 
@@ -242,9 +242,9 @@ public sealed class SolutionComponentsMoverServiceTests
         var fake = CopyFake("8.2.0.0", component);
         var service = new SolutionComponentsMoverService(fake);
 
-        var result = await service.ExecuteAsync(
-            CopyBody([SourceId], [TargetId], checkBestPractice: false),
-            CancellationToken.None);
+        var result = await CopyAsync(
+            service,
+            CopyBody([SourceId], [TargetId], checkBestPractice: false));
 
         Assert.Null(result.Problem);
         var add = Assert.Single(fake.Executes.OfType<AddSolutionComponentRequest>());
@@ -264,9 +264,9 @@ public sealed class SolutionComponentsMoverServiceTests
         var component = Component(ObjectA, 1, behavior: 0, sourceManaged: true);
         var fake = CopyFake("8.2.0.0", component);
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(
-            CopyBody([SourceId], [TargetId], checkBestPractice: true),
-            CancellationToken.None);
+        var result = await CopyAsync(
+            new SolutionComponentsMoverService(fake),
+            CopyBody([SourceId], [TargetId], checkBestPractice: true));
 
         Assert.Null(result.Problem);
         Assert.Single(fake.Executes.OfType<AddSolutionComponentRequest>());
@@ -294,9 +294,9 @@ public sealed class SolutionComponentsMoverServiceTests
                 Table(ObjectB, "contact", null, "Contact", true));
         };
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(
-            CopyBody([SourceId], [TargetId], checkBestPractice: null),
-            CancellationToken.None);
+        var result = await CopyAsync(
+            new SolutionComponentsMoverService(fake),
+            CopyBody([SourceId], [TargetId], checkBestPractice: null));
 
         Assert.Null(result.Problem);
         Assert.Empty(fake.Executes.OfType<AddSolutionComponentRequest>());
@@ -328,9 +328,9 @@ public sealed class SolutionComponentsMoverServiceTests
             return Metadata(Table(id, logical, id == ObjectA ? "Account" : null, schema, true));
         };
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(
-            CopyBody([SourceId], [TargetId], checkBestPractice: true),
-            CancellationToken.None);
+        var result = await CopyAsync(
+            new SolutionComponentsMoverService(fake),
+            CopyBody([SourceId], [TargetId], checkBestPractice: true));
 
         Assert.Null(result.Problem);
         Assert.Empty(fake.Executes.OfType<AddSolutionComponentRequest>());
@@ -351,9 +351,9 @@ public sealed class SolutionComponentsMoverServiceTests
             Component(ObjectB, 2, 1, false),
             Component(ObjectC, 2, 2, false));
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(
-            CopyBody([SourceId], [TargetId], allComponents: true, checkBestPractice: false),
-            CancellationToken.None);
+        var result = await CopyAsync(
+            new SolutionComponentsMoverService(fake),
+            CopyBody([SourceId], [TargetId], allComponents: true, checkBestPractice: false));
 
         Assert.Null(result.Problem);
         var adds = fake.Executes.OfType<AddSolutionComponentRequest>().ToList();
@@ -375,9 +375,9 @@ public sealed class SolutionComponentsMoverServiceTests
     {
         var fake = CopyFake("7.2.0.0", Component(ObjectA, 380, behavior: 1, sourceManaged: false));
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(
-            CopyBody([SourceId], [TargetId], allComponents: true, checkBestPractice: false),
-            CancellationToken.None);
+        var result = await CopyAsync(
+            new SolutionComponentsMoverService(fake),
+            CopyBody([SourceId], [TargetId], allComponents: true, checkBestPractice: false));
 
         Assert.Null(result.Problem);
         var add = Assert.Single(fake.Executes.OfType<AddSolutionComponentRequest>());
@@ -402,9 +402,9 @@ public sealed class SolutionComponentsMoverServiceTests
             return new OrganizationResponse();
         };
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(
-            CopyBody([SourceId], [TargetId], allComponents: false, types: [29], checkBestPractice: false),
-            CancellationToken.None);
+        var result = await CopyAsync(
+            new SolutionComponentsMoverService(fake),
+            CopyBody([SourceId], [TargetId], allComponents: false, types: [29], checkBestPractice: false));
 
         Assert.Null(result.Problem);
         var componentQuery = Assert.Single(fake.Queries, query => query.EntityName == "solutioncomponent");
@@ -434,9 +434,9 @@ public sealed class SolutionComponentsMoverServiceTests
             Component(ObjectA, 29, null, false),
             Component(ObjectA, 29, null, false));
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(
-            CopyBody([SourceId], [TargetId, OtherTargetId], allComponents: true, checkBestPractice: false),
-            CancellationToken.None);
+        var result = await CopyAsync(
+            new SolutionComponentsMoverService(fake),
+            CopyBody([SourceId], [TargetId, OtherTargetId], allComponents: true, checkBestPractice: false));
 
         Assert.Null(result.Problem);
         var adds = fake.Executes.OfType<AddSolutionComponentRequest>().ToList();
@@ -470,9 +470,9 @@ public sealed class SolutionComponentsMoverServiceTests
                 : Page(false, null, second);
         };
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(
-            CopyBody([SourceId], [TargetId], allComponents: true, checkBestPractice: false),
-            CancellationToken.None);
+        var result = await CopyAsync(
+            new SolutionComponentsMoverService(fake),
+            CopyBody([SourceId], [TargetId], allComponents: true, checkBestPractice: false));
 
         Assert.Null(result.Problem);
         Assert.Contains(fake.Pages, page => page == ("solutioncomponent", 1, null, 5000));
@@ -507,9 +507,9 @@ public sealed class SolutionComponentsMoverServiceTests
             return new OrganizationResponse();
         };
 
-        var result = await new SolutionComponentsMoverService(fake, delay).ExecuteAsync(
-            CopyBody([SourceId], [TargetId], allComponents: true, checkBestPractice: false),
-            CancellationToken.None);
+        var result = await CopyAsync(
+            new SolutionComponentsMoverService(fake, delay),
+            CopyBody([SourceId], [TargetId], allComponents: true, checkBestPractice: false));
 
         Assert.Null(result.Problem);
         Assert.Equal(
@@ -541,9 +541,9 @@ public sealed class SolutionComponentsMoverServiceTests
             return new OrganizationResponse();
         };
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(
-            CopyBody([SourceId], [TargetId], allComponents: true, checkBestPractice: false),
-            CancellationToken.None);
+        var result = await CopyAsync(
+            new SolutionComponentsMoverService(fake),
+            CopyBody([SourceId], [TargetId], allComponents: true, checkBestPractice: false));
 
         Assert.Null(result.Problem);
         Assert.Equal(["target"], fake.Executes.OfType<AddSolutionComponentRequest>().Select(add => add.SolutionUniqueName).Distinct().ToArray());
@@ -614,9 +614,9 @@ public sealed class SolutionComponentsMoverServiceTests
             return null;
         };
 
-        var result = await new SolutionComponentsMoverService(fake).ExecuteAsync(
-            CopyBody([SourceId], [TargetId], allComponents: true, checkBestPractice: false),
-            CancellationToken.None);
+        var result = await CopyAsync(
+            new SolutionComponentsMoverService(fake),
+            CopyBody([SourceId], [TargetId], allComponents: true, checkBestPractice: false));
 
         Assert.Null(result.Problem);
         var entry = Assert.Single(result.Value!.Entries);
@@ -662,6 +662,20 @@ public sealed class SolutionComponentsMoverServiceTests
         Assert.NotNull(queued);
         Assert.Equal(queuedId, queued.Id);
         Assert.Equal("queued", queued.Status);
+    }
+
+    private static async Task<SolutionComponentsResult<CopyJobDto>> CopyAsync(
+        SolutionComponentsMoverService service,
+        StartCopyBody body)
+    {
+        var prepared = await service.PrepareAsync(body, CancellationToken.None);
+        if (prepared.Problem is not null)
+            return SolutionComponentsResult<CopyJobDto>.Fail(prepared.Problem);
+
+        var job = SolutionCopyJob.Create(prepared.Value!, new OnlineConnectionContext("https://example.test", "token"));
+        if (job.Status == "queued")
+            await service.AddAsync(job, CancellationToken.None);
+        return SolutionComponentsResult<CopyJobDto>.Ok(job.ToDto());
     }
 
     private static void AssertBehaviorUnset(AddSolutionComponentRequest add)

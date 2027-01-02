@@ -1,6 +1,5 @@
 using System.Globalization;
 using Microsoft.Crm.Sdk.Messages;
-using Dyno.Api.Services;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
@@ -146,20 +145,6 @@ public sealed class SolutionComponentsMoverService(
         {
             return SolutionComponentsResult<PreparedCopy>.Fail(SolutionComponentsMoverFaults.From(ex));
         }
-    }
-
-    public async Task<SolutionComponentsResult<CopyJobDto>> ExecuteAsync(
-        StartCopyBody body,
-        CancellationToken cancellationToken)
-    {
-        var prepared = await PrepareAsync(body, cancellationToken);
-        if (prepared.Problem is not null)
-            return SolutionComponentsResult<CopyJobDto>.Fail(prepared.Problem);
-
-        var job = SolutionCopyJob.Create(prepared.Value!, new OnlineConnectionContext("https://example.test", "token"));
-        if (job.Status == "queued")
-            await AddAsync(job, cancellationToken);
-        return SolutionComponentsResult<CopyJobDto>.Ok(job.ToDto());
     }
 
     public async Task AddAsync(SolutionCopyJob job, CancellationToken cancellationToken)

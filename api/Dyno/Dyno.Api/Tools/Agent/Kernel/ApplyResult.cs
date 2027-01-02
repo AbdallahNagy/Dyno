@@ -28,7 +28,6 @@ public enum ApplyOutcome
 public enum StepStatus
 {
     [JsonStringEnumMemberName("done")] Done,
-    [JsonStringEnumMemberName("skipped")] Skipped,
     [JsonStringEnumMemberName("failed")] Failed,
     [JsonStringEnumMemberName("notRun")] NotRun,
     [JsonStringEnumMemberName("unsupported")] Unsupported,

@@ -46,10 +46,7 @@ public class DataverseClientFactory
     public IOrganizationServiceAsync2 CreateOnPremises(OnPremisesConnectionContext connection)
     {
         var serviceUrl = NormalizeOnPremisesServiceUrl(connection.EnvironmentUrl);
-        var username = NormalizeOnPremisesUsername(
-            connection.AuthMode,
-            connection.Domain,
-            connection.Username);
+        var username = NormalizeOnPremisesUsername(connection.Domain, connection.Username);
         return new OnPremiseClient(serviceUrl, username, connection.Password);
     }
 
@@ -84,7 +81,7 @@ public class DataverseClientFactory
         return $"{trimmed}{serviceSuffix}";
     }
 
-    public static string NormalizeOnPremisesUsername(string _, string domain, string username)
+    public static string NormalizeOnPremisesUsername(string domain, string username)
     {
         var trimmedUsername = username.Trim();
         if (string.IsNullOrWhiteSpace(domain)

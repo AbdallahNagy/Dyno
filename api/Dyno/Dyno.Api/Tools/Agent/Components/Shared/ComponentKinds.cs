@@ -108,9 +108,6 @@ public static class ComponentKinds
     /// <summary>The feature table a kind needs, or null when every environment has it.</summary>
     public static string? Feature(ComponentKind kind) => Rows.TryGetValue(kind, out var row) ? row.Feature : null;
 
-    /// <summary>The table rows of a kind are stored in, or null for metadata kinds.</summary>
-    public static string? RowTable(ComponentKind kind) => Rows.TryGetValue(kind, out var row) ? row.Table : null;
-
     /// <summary>Finds one component, or answers null when it does not exist. Several rows with the name is a bad request.</summary>
     public static async Task<FoundComponent?> FindAsync(
         IAgentClient client, ComponentKind kind, string name, string? table, CancellationToken ct)
